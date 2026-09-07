@@ -9,6 +9,7 @@ import {
 import { db } from '../App';
 import { motion } from 'motion/react';
 import PortalManager from './PortalManager';
+import { AccountManager } from './AccountManager';
 import { 
   Users, 
   Activity, 
@@ -24,7 +25,8 @@ import {
   ShieldCheck, 
   TrendingUp, 
   Activity as ActivityIcon, 
-  Globe
+  Globe,
+  KeyRound
 } from 'lucide-react';
 import {
   BarChart as ReBarChart,
@@ -49,8 +51,16 @@ interface ActivityLog {
   timestamp: any;
 }
 
-export const AdminMonitor: React.FC = () => {
-  const [activeTab, setActiveTab] = useState<'logs' | 'portal'>('logs');
+// Chỉ tài khoản quản trị cao nhất mới thấy tab đặt lại mật khẩu. Đây chỉ là
+// tiện dụng giao diện — quyền thật được Edge Function kiểm tra lại phía máy chủ.
+const SUPER_ADMIN_EMAIL = 'admin@ialy.local';
+
+export const AdminMonitor: React.FC<{
+  currentEmail?: string | null;
+  logActivity?: (a: string, d: string) => void;
+}> = ({ currentEmail, logActivity }) => {
+  const [activeTab, setActiveTab] = useState<'logs' | 'portal' | 'accounts'>('logs');
+  const canResetPassword = (currentEmail || '').toLowerCase() === SUPER_ADMIN_EMAIL;
   const [logs, setLogs] = useState<ActivityLog[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
@@ -255,6 +265,14 @@ export const AdminMonitor: React.FC = () => {
           >
             <Globe size={14} /> CỔNG THÔNG TIN
           </button>
+          {canResetPassword && (
+            <button
+              onClick={() => setActiveTab('accounts')}
+              className={`flex items-center gap-2 px-6 py-2.5 rounded-xl text-xs font-black transition-all ${activeTab === 'accounts' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-400 hover:text-slate-600'}`}
+            >
+              <KeyRound size={14} /> TÀI KHOẢN
+            </button>
+          )}
         </div>
       </div>
 
@@ -533,6 +551,10 @@ export const AdminMonitor: React.FC = () => {
         </div>
       </div>
     </>
+  ) : activeTab === 'portal' ? (
+    <PortalManager />
+  ) : canResetPassword ? (
+    <AccountManager logActivity={logActivity} />
   ) : (
     <PortalManager />
   )}

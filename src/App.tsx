@@ -1583,7 +1583,7 @@ export default function App() {
           >
             <div className="max-w-7xl mx-auto pb-16">
               {isAdmin && <AdminManager currentEmail={user?.email ?? null} />}
-              <AdminMonitor />
+              <AdminMonitor currentEmail={user.email} logActivity={logActivity} />
             </div>
           </motion.div>
         ) : (
