@@ -150,6 +150,43 @@ interface ActivityLog {
 // bao giờ thấy hay cần nhập email.
 const LOGIN_DOMAIN = 'ialy.local';
 const usernameToEmail = (u: string) => `${u.trim().toLowerCase()}@${LOGIN_DOMAIN}`;
+
+// ---------------------------------------------------------------------------
+//  KHOÁ TẠM THỜI KHI NHẬP SAI MẬT KHẨU
+//  Sai 5 lần liên tiếp thì khoá 10 phút, tính riêng cho từng tên đăng nhập.
+//  Lưu ở localStorage của máy — mục đích là chặn dò mật khẩu thủ công trên
+//  chính thiết bị đó, KHÔNG phải hàng rào bảo mật phía máy chủ.
+// ---------------------------------------------------------------------------
+const MAX_LOGIN_FAILS = 5;
+const LOCK_MINUTES = 10;
+const lockKey = (u: string) => `ialy.lock.${u.trim().toLowerCase()}`;
+
+type LockState = { fails: number; until: number };
+
+const readLock = (u: string): LockState => {
+  try {
+    const raw = localStorage.getItem(lockKey(u));
+    if (!raw) return { fails: 0, until: 0 };
+    const v = JSON.parse(raw);
+    return { fails: Number(v.fails) || 0, until: Number(v.until) || 0 };
+  } catch { return { fails: 0, until: 0 }; }
+};
+
+const writeLock = (u: string, v: LockState) => {
+  try { localStorage.setItem(lockKey(u), JSON.stringify(v)); } catch { /* bỏ qua */ }
+};
+
+const clearLock = (u: string) => {
+  try { localStorage.removeItem(lockKey(u)); } catch { /* bỏ qua */ }
+};
+
+// "9 phút 5 giây" — để hiện đồng hồ đếm ngược cho dễ hiểu.
+const fmtRemain = (ms: number) => {
+  const total = Math.max(0, Math.ceil(ms / 1000));
+  const m = Math.floor(total / 60);
+  const sec = total % 60;
+  return m > 0 ? `${m} phút ${sec} giây` : `${sec} giây`;
+};
 const displayUsername = (email: string | null | undefined) =>
   (email || '').replace(new RegExp(`@${LOGIN_DOMAIN}$`), '');
 
@@ -275,6 +312,9 @@ export default function App() {
   // Lỗi đăng nhập phải hiện NGAY TRONG thẻ đăng nhập: toast dùng chung được vẽ
   // trong phần giao diện sau khi đã đăng nhập, nên ở màn hình này không thấy gì.
   const [loginError, setLoginError] = useState('');
+  // Thời điểm hết khoá (mốc thời gian) và bộ đếm để câu thông báo tự cập nhật.
+  const [lockUntil, setLockUntil] = useState(0);
+  const [nowTick, setNowTick] = useState(() => Date.now());
   // Ghi nhớ đăng nhập: lưu tên đăng nhập + mật khẩu vào localStorage để tự
   // điền ở lần sau. Đọc ngay khi khởi tạo để không nhấp nháy ô trống.
   const [rememberMe, setRememberMe] = useState(() => {
@@ -973,6 +1013,26 @@ export default function App() {
   }, [user]);
 
 
+  // Đồng hồ đếm ngược khi đang bị khoá: chạy mỗi giây, dừng khi hết khoá.
+  useEffect(() => {
+    if (!lockUntil || lockUntil <= Date.now()) return;
+    const id = setInterval(() => {
+      const now = Date.now();
+      setNowTick(now);
+      // Hết giờ khoá: dừng đếm và xoá thông báo cũ để nhập lại được ngay.
+      if (now >= lockUntil) { setLockUntil(0); setLoginError(''); }
+    }, 1000);
+    return () => clearInterval(id);
+  }, [lockUntil]);
+
+  // Đổi sang tên đăng nhập khác thì soi lại trạng thái khoá của tên đó.
+  useEffect(() => {
+    const u = loginEmail.trim();
+    if (!u) { setLockUntil(0); return; }
+    const l = readLock(u);
+    setLockUntil(l.until > Date.now() ? l.until : 0);
+  }, [loginEmail]);
+
   const handleLogin = async (e?: React.FormEvent) => {
     // Đăng nhập bằng Email + Mật khẩu (tài khoản do admin tạo sẵn trong
     // Supabase). onAuthStateChange sẽ nhận phiên; ghi nhật ký truy cập ở effect
@@ -984,6 +1044,15 @@ export default function App() {
       setLoginError('Vui lòng nhập đầy đủ tên đăng nhập và mật khẩu.');
       return;
     }
+    // Đang trong thời gian bị khoá thì không gọi máy chủ nữa.
+    const lock = readLock(username);
+    if (lock.until > Date.now()) {
+      setLockUntil(lock.until);
+      setLoginError(
+        `Bạn đã nhập sai mật khẩu ${MAX_LOGIN_FAILS} lần. Vui lòng thử lại sau ${fmtRemain(lock.until - Date.now())}.`
+      );
+      return;
+    }
     setLoginLoading(true);
     try {
       const { error } = await supabase.auth.signInWithPassword({
@@ -991,6 +1060,8 @@ export default function App() {
         password: loginPassword,
       });
       if (error) throw error;
+      clearLock(username);        // đăng nhập được thì xoá bộ đếm sai
+      setLockUntil(0);
       // Đánh dấu đây là lần đăng nhập chủ động để effect ghi nhật ký "Đăng nhập".
       freshLoginRef.current = true;
       // Ghi nhớ hoặc xoá thông tin đăng nhập theo lựa chọn của người dùng.
@@ -1009,7 +1080,25 @@ export default function App() {
     } catch (error: any) {
       console.error("Login failed:", error);
       const raw = error?.message || '';
-      const msg = /invalid login credentials/i.test(raw)
+      // Chỉ tính là "nhập sai" khi máy chủ báo sai thông tin đăng nhập —
+      // lỗi mạng hay tài khoản chưa kích hoạt thì không nên bị khoá.
+      let lockMsg = '';
+      if (/invalid login credentials/i.test(raw)) {
+        const prev = readLock(username);
+        const fails = prev.fails + 1;
+        if (fails >= MAX_LOGIN_FAILS) {
+          const until = Date.now() + LOCK_MINUTES * 60 * 1000;
+          writeLock(username, { fails, until });
+          setLockUntil(until);
+          lockMsg = `Bạn đã nhập sai mật khẩu ${MAX_LOGIN_FAILS} lần. Tài khoản tạm khoá ${LOCK_MINUTES} phút, vui lòng thử lại sau.`;
+        } else {
+          writeLock(username, { fails, until: 0 });
+          lockMsg = `Tên đăng nhập hoặc mật khẩu không đúng. Còn ${MAX_LOGIN_FAILS - fails} lần thử trước khi bị khoá ${LOCK_MINUTES} phút.`;
+        }
+      }
+      const msg = lockMsg
+        ? lockMsg
+        : /invalid login credentials/i.test(raw)
         ? 'Tên đăng nhập hoặc mật khẩu không đúng.'
         : /email not confirmed/i.test(raw)
         ? 'Tài khoản chưa được kích hoạt. Liên hệ quản trị viên.'
@@ -1180,6 +1269,9 @@ export default function App() {
     );
   }
 
+  const lockRemainMs = lockUntil - nowTick;
+  const locked = lockRemainMs > 0;
+
   if (!user) {
     // Màn hình đăng nhập theo nhận diện EVN: thẻ trắng bo tròn, logo ngôi sao
     // bốn cánh, tiêu đề in hoa xanh đậm, ô nhập nền xám nhạt có icon.
@@ -1278,19 +1370,23 @@ export default function App() {
               <span className="text-[12px] font-bold tracking-[0.07em] text-[#475569]">GHI NHỚ ĐĂNG NHẬP</span>
             </label>
 
-            {loginError && (
+            {(locked || loginError) && (
               <div
                 role="alert"
                 className="flex items-start gap-2.5 px-3.5 py-3 rounded-xl bg-[#fdecec] border border-[#f5c2c2] text-[13.5px] leading-snug text-[#b3261e]"
               >
                 <AlertCircle size={16} className="shrink-0 mt-0.5" />
-                <span>{loginError}</span>
+                <span>
+                  {locked
+                    ? `Đã nhập sai mật khẩu ${MAX_LOGIN_FAILS} lần. Vui lòng thử lại sau ${fmtRemain(lockRemainMs)}.`
+                    : loginError}
+                </span>
               </div>
             )}
 
             <button
               type="submit"
-              disabled={loginLoading}
+              disabled={loginLoading || locked}
               className="w-full flex items-center justify-center gap-2.5 py-3.5 rounded-xl text-white text-[15px] font-bold tracking-[0.07em] bg-gradient-to-b from-[#1565c0] to-[#0d47a1] shadow-[0_10px_22px_-8px_rgba(13,71,161,0.6)] hover:from-[#1976d2] hover:to-[#1057b8] active:translate-y-px disabled:opacity-60 disabled:cursor-not-allowed transition"
             >
               {loginLoading ? (
