@@ -12,7 +12,7 @@ import {
   deleteDoc,
   Timestamp,
 } from '../lib/fireshim';
-import { db } from '../App';
+import { db, FORUM_MEDIA_TTL_DAYS } from '../App';
 import { supabase } from '../lib/supabase';
 import { motion, AnimatePresence } from 'motion/react';
 import {
@@ -36,6 +36,8 @@ import {
   FileText,
   FileSpreadsheet,
   Download,
+  Eye,
+  ChevronDown,
 } from 'lucide-react';
 import { cn } from '../lib/utils';
 import { SurveyBoard } from './SurveyBoard';
@@ -174,6 +176,13 @@ const DOC_ACCEPT =
 function fileExt(name: string): string {
   return (name.split('.').pop() || '').toLowerCase();
 }
+// Tệp quá hạn đã bị dọn khỏi Storage — không cần gọi mạng, cứ tính theo tuổi
+// tin nhắn rồi báo cho người dùng biết.
+function isMediaExpired(createdAt: any): boolean {
+  const d = tsToDate(createdAt);
+  if (!d) return false;
+  return Date.now() - d.getTime() > FORUM_MEDIA_TTL_DAYS * 24 * 60 * 60 * 1000;
+}
 function fmtSize(bytes?: number | null): string {
   if (!bytes || bytes <= 0) return '';
   if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(0) + ' KB';
@@ -264,6 +273,10 @@ function Forum({ user, isAdmin }: { user: any; isAdmin: boolean }) {
   const [file, setFile] = useState<File | null>(null);
   const [uploading, setUploading] = useState(false);
   const [mediaErr, setMediaErr] = useState('');
+  // Ai đã xem tin nhắn nào
+  const [reads, setReads] = useState<any[]>([]);
+  const [openReadsFor, setOpenReadsFor] = useState<string | null>(null);
+  const markedRef = useRef<Set<string>>(new Set());
   const fileInputRef = useRef<HTMLInputElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
 
@@ -283,6 +296,49 @@ function Forum({ user, isAdmin }: { user: any; isAdmin: boolean }) {
     const el = scrollRef.current;
     if (el) el.scrollTop = el.scrollHeight;
   }, [messages]);
+
+  // Theo dõi dấu "đã xem" của mọi người (realtime).
+  useEffect(() => {
+    const q = query(collection(db, 'forum_message_reads'), orderBy('readAt', 'desc'), limit(1000));
+    return onSnapshot(
+      q,
+      (snap) => setReads(snap.docs.map((d) => ({ id: d.id, ...d.data() }))),
+      // Chưa chạy supabase-forum-reads.sql thì lặng lẽ bỏ qua, phần còn lại vẫn chạy.
+      () => {}
+    );
+  }, []);
+
+  // Đang mở tab Thông báo nghĩa là đã đọc: đánh dấu các tin của NGƯỜI KHÁC.
+  useEffect(() => {
+    if (messages.length === 0) return;
+    const rows = messages
+      .filter((m) => m.userId !== user.uid && !markedRef.current.has(m.id))
+      .map((m) => ({
+        message_id: m.id,
+        userId: user.uid,
+        userName: user.displayName || user.email?.split('@')[0] || 'Ẩn danh',
+      }));
+    if (rows.length === 0) return;
+    rows.forEach((r) => markedRef.current.add(r.message_id));
+    // ignoreDuplicates: mở lại tab nhiều lần không tạo bản ghi trùng.
+    supabase
+      .from('forum_message_reads')
+      .upsert(rows, { onConflict: 'message_id,userId', ignoreDuplicates: true })
+      .then(({ error }) => {
+        if (error) console.warn('Không ghi được dấu đã xem:', error.message);
+      });
+  }, [messages, user]);
+
+  // Gom danh sách người đã xem theo từng tin nhắn.
+  const readsByMessage = useMemo(() => {
+    const map = new Map<string, { userId: string; userName: string; readAt: any }[]>();
+    reads.forEach((r) => {
+      const arr = map.get(r.message_id) || [];
+      arr.push({ userId: r.userId, userName: r.userName, readAt: r.readAt });
+      map.set(r.message_id, arr);
+    });
+    return map;
+  }, [reads]);
 
   // Chọn tệp: chỉ ảnh/video, ≤50MB, video ≤60s.
   const onPickFile = useCallback(async (f: File | null) => {
@@ -433,13 +489,23 @@ function Forum({ user, isAdmin }: { user: any; isAdmin: boolean }) {
                     <span className="text-[11px] text-ink-400">{fmtTime(m.createdAt)}</span>
                   </div>
                   {m.mediaPath && (
-                    <div className={cn('mb-1', m.text ? '' : '')}>
-                      <ForumMedia
-                        path={m.mediaPath}
-                        type={m.mediaType || 'image'}
-                        name={m.mediaName}
-                        size={m.mediaSize}
-                      />
+                    <div className="mb-1">
+                      {isMediaExpired(m.createdAt) ? (
+                        <div className="flex items-center gap-2 px-3.5 py-2.5 rounded-lg bg-ink-50 border border-dashed border-ink-300 text-caption text-ink-400 min-w-[220px]">
+                          <Clock size={14} className="shrink-0" />
+                          <span>
+                            {m.mediaName ? `“${m.mediaName}” — ` : ''}
+                            tệp đã hết hạn sau {FORUM_MEDIA_TTL_DAYS} ngày
+                          </span>
+                        </div>
+                      ) : (
+                        <ForumMedia
+                          path={m.mediaPath}
+                          type={m.mediaType || 'image'}
+                          name={m.mediaName}
+                          size={m.mediaSize}
+                        />
+                      )}
                     </div>
                   )}
                   {m.text && (
@@ -450,6 +516,43 @@ function Forum({ user, isAdmin }: { user: any; isAdmin: boolean }) {
                       {m.text}
                     </div>
                   )}
+
+                  {/* Ai đã xem — chỉ hiện dưới tin nhắn của chính mình */}
+                  {mine && (() => {
+                    const viewers = readsByMessage.get(m.id) || [];
+                    if (viewers.length === 0) {
+                      return <span className="text-[11px] text-ink-400 mt-1 px-1">Chưa ai xem</span>;
+                    }
+                    const open = openReadsFor === m.id;
+                    return (
+                      <div className="mt-1 px-1 flex flex-col items-end">
+                        <button
+                          onClick={() => setOpenReadsFor(open ? null : m.id)}
+                          className="inline-flex items-center gap-1 text-[11px] text-ink-400 hover:text-brand-600 transition-colors"
+                          title="Xem ai đã đọc"
+                        >
+                          <Eye size={12} />
+                          {viewers.length} đã xem
+                          <ChevronDown size={11} className={cn('transition-transform', open && 'rotate-180')} />
+                        </button>
+                        {open && (
+                          <div className="mt-1.5 w-max max-w-[240px] bg-white border border-ink-200 rounded-lg shadow-sm p-2.5 text-left">
+                            <p className="text-[10px] font-semibold uppercase tracking-wide text-ink-400 mb-1.5">
+                              Đã xem ({viewers.length})
+                            </p>
+                            <ul className="space-y-1 max-h-40 overflow-y-auto custom-scrollbar">
+                              {viewers.map((v) => (
+                                <li key={v.userId} className="flex items-center justify-between gap-3 text-caption">
+                                  <span className="text-ink-700 truncate">{v.userName || 'Ẩn danh'}</span>
+                                  <span className="text-[10px] text-ink-400 shrink-0">{fmtTime(v.readAt)}</span>
+                                </li>
+                              ))}
+                            </ul>
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })()}
                 </div>
                 {(mine || isAdmin) && (
                   <button

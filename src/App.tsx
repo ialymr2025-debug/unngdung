@@ -19,6 +19,10 @@ import {
 import { supabase } from './lib/supabase';
 
 // Kiểu người dùng nội bộ (thay cho firebase User) — giữ đúng các trường code đang đọc
+// Tệp đính kèm ở tab Thông báo chỉ giữ trong Storage 5 ngày, sau đó admin mở
+// app sẽ tự dọn. Giao diện dùng chính hằng số này để biết khi nào coi là hết hạn.
+export const FORUM_MEDIA_TTL_DAYS = 5;
+
 type AppUser = {
   uid: string;
   email: string | null;
@@ -1116,6 +1120,27 @@ export default function App() {
       }
       if (totalRemoved > 0) {
         console.log(`🧹 Đã xoá ${totalRemoved} lịch sử đăng nhập cũ hơn 1 tháng.`);
+      }
+
+      // --- Xoá tệp đính kèm ở tab Thông báo quá 5 ngày ---
+      // Chỉ xoá TỆP trong Storage, giữ nguyên tin nhắn. Giao diện tự tính tuổi
+      // tin nhắn để hiện "tệp đã hết hạn", nên không cần sửa bản ghi (tin nhắn
+      // vẫn bất biến, không cần policy update).
+      const fiveDaysAgo = new Date();
+      fiveDaysAgo.setDate(fiveDaysAgo.getDate() - FORUM_MEDIA_TTL_DAYS);
+      const { data: oldMsgs, error: qErr } = await supabase
+        .from('forum_messages')
+        .select('id, mediaPath, createdAt')
+        .not('mediaPath', 'is', null)
+        .lt('createdAt', fiveDaysAgo.toISOString())
+        .limit(500);
+      if (!qErr && oldMsgs && oldMsgs.length > 0) {
+        const paths = oldMsgs.map((m: any) => m.mediaPath).filter(Boolean);
+        // Xoá theo lô 100 tệp. Xoá lại tệp đã xoá là vô hại nên chạy lại được.
+        for (let i = 0; i < paths.length; i += 100) {
+          await supabase.storage.from('forum-media').remove(paths.slice(i, i + 100));
+        }
+        console.log(`🧹 Đã xoá ${paths.length} tệp đính kèm quá ${FORUM_MEDIA_TTL_DAYS} ngày.`);
       }
     } catch (error) {
       console.error("Lỗi khi dọn dẹp dữ liệu cũ:", error);
