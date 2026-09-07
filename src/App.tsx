@@ -268,6 +268,9 @@ export default function App() {
   });
   const [loginLoading, setLoginLoading] = useState(false);
   const [showPw, setShowPw] = useState(false);   // hiện/ẩn mật khẩu ở ô đăng nhập
+  // Lỗi đăng nhập phải hiện NGAY TRONG thẻ đăng nhập: toast dùng chung được vẽ
+  // trong phần giao diện sau khi đã đăng nhập, nên ở màn hình này không thấy gì.
+  const [loginError, setLoginError] = useState('');
   // Ghi nhớ đăng nhập: lưu tên đăng nhập + mật khẩu vào localStorage để tự
   // điền ở lần sau. Đọc ngay khi khởi tạo để không nhấp nháy ô trống.
   const [rememberMe, setRememberMe] = useState(() => {
@@ -972,9 +975,9 @@ export default function App() {
     // "Khôi phục phiên" khi `user` sẵn sàng.
     if (e) e.preventDefault();
     const username = loginEmail.trim();
+    setLoginError('');
     if (!username || !loginPassword) {
-      setNotification({ message: 'Vui lòng nhập tên đăng nhập và mật khẩu.', type: 'error' });
-      setTimeout(() => setNotification(null), 4000);
+      setLoginError('Vui lòng nhập đầy đủ tên đăng nhập và mật khẩu.');
       return;
     }
     setLoginLoading(true);
@@ -1004,9 +1007,12 @@ export default function App() {
       const raw = error?.message || '';
       const msg = /invalid login credentials/i.test(raw)
         ? 'Tên đăng nhập hoặc mật khẩu không đúng.'
+        : /email not confirmed/i.test(raw)
+        ? 'Tài khoản chưa được kích hoạt. Liên hệ quản trị viên.'
+        : /network|fetch/i.test(raw)
+        ? 'Không kết nối được máy chủ. Kiểm tra lại mạng.'
         : `Đăng nhập thất bại: ${raw || 'Không xác định'}`;
-      setNotification({ message: msg, type: 'error' });
-      setTimeout(() => setNotification(null), 5000);
+      setLoginError(msg);
     } finally {
       setLoginLoading(false);
     }
@@ -1196,7 +1202,7 @@ export default function App() {
                   type="text"
                   autoComplete="username"
                   value={loginEmail}
-                  onChange={(e) => setLoginEmail(e.target.value)}
+                  onChange={(e) => { setLoginEmail(e.target.value); if (loginError) setLoginError(''); }}
                   placeholder="Tên đăng nhập"
                   className="w-full pl-11 pr-4 py-3 rounded-xl bg-[#f1f5f9] border border-transparent text-[15px] text-[#1e293b] placeholder:text-[#a3b0c2] focus:outline-none focus:bg-white focus:border-[#0d52a8] focus:ring-4 focus:ring-[#0d52a8]/10 transition"
                 />
@@ -1214,7 +1220,7 @@ export default function App() {
                   type={showPw ? 'text' : 'password'}
                   autoComplete="current-password"
                   value={loginPassword}
-                  onChange={(e) => setLoginPassword(e.target.value)}
+                  onChange={(e) => { setLoginPassword(e.target.value); if (loginError) setLoginError(''); }}
                   placeholder="••••••••"
                   className="w-full pl-11 pr-12 py-3 rounded-xl bg-[#f1f5f9] border border-transparent text-[15px] text-[#1e293b] placeholder:text-[#a3b0c2] focus:outline-none focus:bg-white focus:border-[#0d52a8] focus:ring-4 focus:ring-[#0d52a8]/10 transition"
                 />
@@ -1246,6 +1252,16 @@ export default function App() {
               </span>
               <span className="text-[12px] font-bold tracking-[0.07em] text-[#475569]">GHI NHỚ ĐĂNG NHẬP</span>
             </label>
+
+            {loginError && (
+              <div
+                role="alert"
+                className="flex items-start gap-2.5 px-3.5 py-3 rounded-xl bg-[#fdecec] border border-[#f5c2c2] text-[13.5px] leading-snug text-[#b3261e]"
+              >
+                <AlertCircle size={16} className="shrink-0 mt-0.5" />
+                <span>{loginError}</span>
+              </div>
+            )}
 
             <button
               type="submit"
