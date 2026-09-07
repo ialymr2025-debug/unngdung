@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { supabase } from '../lib/supabase';
 import { KeyRound, Search, ShieldAlert, Loader2, CheckCircle2, RefreshCw } from 'lucide-react';
 import { cn } from '../lib/utils';
@@ -59,6 +59,13 @@ export const AccountManager: React.FC<{ logActivity?: (a: string, d: string) => 
   }, []);
 
   useEffect(() => { load(); }, [load]);
+
+  // Trên điện thoại biểu mẫu nằm DƯỚI danh sách dài, nên khi chọn một tài
+  // khoản phải cuộn tới nơi nhập mật khẩu, nếu không sẽ tưởng bấm không ăn.
+  const formRef = useRef<HTMLFormElement>(null);
+  useEffect(() => {
+    if (target) formRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }, [target]);
 
   const filtered = useMemo(() => {
     const k = search.trim().toLowerCase();
@@ -136,7 +143,7 @@ export const AccountManager: React.FC<{ logActivity?: (a: string, d: string) => 
               <input
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                placeholder="Tìm theo tên đăng nhập hoặc họ tên…"
+                placeholder="Tìm tên đăng nhập, họ tên…"
                 className="w-full pl-9 pr-3 h-11 rounded-md bg-white border border-ink-200 text-body-sm text-ink-800 outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/15"
               />
             </div>
@@ -178,11 +185,11 @@ export const AccountManager: React.FC<{ logActivity?: (a: string, d: string) => 
         </div>
 
         {/* Biểu mẫu đặt lại */}
-        <form onSubmit={submit} className="ui-card p-5 space-y-4">
+        <form ref={formRef} onSubmit={submit} className="ui-card p-5 space-y-4 scroll-mt-4">
           <p className="overline">Mật khẩu mới</p>
           {!target ? (
             <p className="text-body-sm text-ink-400 py-6 text-center">
-              Chọn một tài khoản ở danh sách bên cạnh để đặt lại mật khẩu.
+              Chọn một tài khoản trong danh sách để đặt lại mật khẩu.
             </p>
           ) : (
             <>

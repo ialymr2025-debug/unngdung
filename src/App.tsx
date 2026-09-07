@@ -1620,7 +1620,7 @@ export default function App() {
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -10 }}
-            className="flex-1 overflow-y-auto bg-fog-white p-8 custom-scrollbar"
+            className="flex-1 overflow-y-auto bg-fog-white p-4 sm:p-8 custom-scrollbar"
           >
             <div className="max-w-7xl mx-auto pb-16">
               {isAdmin && <AdminManager currentEmail={user?.email ?? null} />}

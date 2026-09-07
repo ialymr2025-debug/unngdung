@@ -1058,8 +1058,8 @@ function FeedbackDetail({
           </div>
         ) : (
           <>
-            <div className="flex items-start justify-between gap-4">
-              <div className="min-w-0">
+            <div className="flex flex-col sm:flex-row items-start sm:justify-between gap-3 sm:gap-4">
+              <div className="min-w-0 w-full sm:w-auto">
                 <span className={cn('inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold mb-2', meta.cls)}>
                   {meta.icon} {meta.label}
                 </span>
@@ -1069,7 +1069,7 @@ function FeedbackDetail({
                   {thread.updatedAt && <span className="italic"> · đã sửa</span>}
                 </p>
               </div>
-              <div className="shrink-0 flex items-center gap-1.5 flex-wrap justify-end">
+              <div className="w-full sm:w-auto sm:shrink-0 flex items-center gap-1.5 flex-wrap justify-start sm:justify-end">
                 {canEdit && (
                   <>
                     <button onClick={startEdit} className="ui-btn ui-btn-quiet h-9 px-3 text-caption" title="Sửa góp ý">
