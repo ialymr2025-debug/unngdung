@@ -6,7 +6,6 @@ import {
   query,
   orderBy,
   limit,
-  where,
   serverTimestamp,
   doc,
   updateDoc,
@@ -33,6 +32,7 @@ import {
   ImagePlus,
   Loader2,
   Film,
+  Pencil,
 } from 'lucide-react';
 import { cn } from '../lib/utils';
 import { SurveyBoard } from './SurveyBoard';
@@ -430,17 +430,14 @@ function Feedback({
   const [creating, setCreating] = useState(false);
 
   useEffect(() => {
-    // Admin thấy tất cả; người dùng chỉ thấy góp ý của mình (rules bắt buộc lọc)
-    const base = collection(db, 'feedback_threads');
-    const q = isAdmin
-      ? query(base, orderBy('createdAt', 'desc'), limit(100))
-      : query(base, where('authorId', '==', user.uid), orderBy('createdAt', 'desc'), limit(100));
+    // Góp ý là thảo luận chung: mọi người đăng nhập đều thấy tất cả.
+    const q = query(collection(db, 'feedback_threads'), orderBy('createdAt', 'desc'), limit(100));
     return onSnapshot(
       q,
       (snap) => setThreads(snap.docs.map((d) => ({ id: d.id, ...d.data() }))),
       (err) => console.error('Feedback listen error:', err)
     );
-  }, [isAdmin, user.uid]);
+  }, []);
 
   // Số việc cần chú ý: Admin = số góp ý chờ xử lý; người dùng = số góp ý đã được phản hồi
   useEffect(() => {
@@ -460,7 +457,7 @@ function Feedback({
         <div className="px-5 py-4 border-b border-hairline flex items-center justify-between gap-3">
           <div>
             <h2 className="ui-heading text-[20px] text-ink-800 leading-none">Góp ý</h2>
-            <p className="text-caption text-ink-400 mt-1">{isAdmin ? 'Tất cả góp ý' : 'Góp ý của bạn'}</p>
+            <p className="text-caption text-ink-400 mt-1">Thảo luận chung của phân xưởng</p>
           </div>
           <button onClick={() => { setCreating(true); setSelectedId(null); }} className="ui-btn ui-btn-primary h-10 px-3.5">
             <Plus size={16} /> Tạo
@@ -493,7 +490,7 @@ function Feedback({
                   </div>
                   <div className="text-body-sm font-medium text-ink-800 truncate">{t.title}</div>
                   <div className="text-caption text-ink-400 truncate mt-0.5">
-                    {t.category} · {isAdmin ? t.authorName : 'Bạn'}
+                    {t.category} · {t.authorId === user.uid ? 'Bạn' : t.authorName}
                   </div>
                 </button>
               );
@@ -512,7 +509,13 @@ function Feedback({
             logActivity={logActivity}
           />
         ) : selected ? (
-          <FeedbackDetail thread={selected} user={user} isAdmin={isAdmin} logActivity={logActivity} />
+          <FeedbackDetail
+            thread={selected}
+            user={user}
+            isAdmin={isAdmin}
+            logActivity={logActivity}
+            onDeleted={() => setSelectedId(null)}
+          />
         ) : (
           <div className="h-full flex flex-col items-center justify-center text-center p-8">
             <Inbox size={40} className="text-ink-300 mb-3" strokeWidth={1.25} />
@@ -609,7 +612,7 @@ function FeedbackCreate({
             />
           </div>
           <div className="flex items-center gap-2 text-caption text-ink-400">
-            <Lock size={13} /> Chỉ bạn và quản trị viên đọc được góp ý này.
+            <MessagesSquare size={13} /> Mọi người trong phân xưởng đều xem và cùng trao đổi được.
           </div>
           <div className="flex gap-3 pt-1">
             <button onClick={submit} disabled={!title.trim() || !content.trim() || saving} className="ui-btn ui-btn-primary disabled:opacity-40 disabled:cursor-not-allowed">
@@ -628,15 +631,23 @@ function FeedbackDetail({
   user,
   isAdmin,
   logActivity,
+  onDeleted,
 }: {
   thread: any;
   user: any;
   isAdmin: boolean;
   logActivity?: (action: string, details: string) => void;
+  onDeleted?: () => void;
 }) {
   const [replies, setReplies] = useState<any[]>([]);
   const [text, setText] = useState('');
   const [sending, setSending] = useState(false);
+  // Sửa góp ý (tác giả hoặc admin)
+  const [editing, setEditing] = useState(false);
+  const [eTitle, setETitle] = useState('');
+  const [eCategory, setECategory] = useState(FEEDBACK_CATEGORIES[0]);
+  const [eContent, setEContent] = useState('');
+  const [savingEdit, setSavingEdit] = useState(false);
   const listRef = useRef<HTMLDivElement>(null);
   const meta = STATUS_META[(thread.status as FeedbackStatus) || 'open'];
 
@@ -654,7 +665,47 @@ function FeedbackDetail({
     if (el) el.scrollTop = el.scrollHeight;
   }, [replies]);
 
-  const canReply = isAdmin || thread.authorId === user.uid;
+  // Ai đăng nhập cũng tham gia trả lời được (trừ khi góp ý đã đóng).
+  const canReply = true;
+  // Sửa / xoá vẫn chỉ dành cho người tạo hoặc quản trị viên.
+  const canEdit = isAdmin || thread.authorId === user.uid;
+
+  const startEdit = () => {
+    setETitle(thread.title || '');
+    setECategory(thread.category || FEEDBACK_CATEGORIES[0]);
+    setEContent(thread.content || '');
+    setEditing(true);
+  };
+
+  const saveEdit = async () => {
+    if (!eTitle.trim() || !eContent.trim() || savingEdit) return;
+    setSavingEdit(true);
+    try {
+      await updateDoc(doc(db, 'feedback_threads', thread.id), {
+        title: eTitle.trim().slice(0, 200),
+        category: eCategory,
+        content: eContent.trim().slice(0, 8000),
+        updatedAt: serverTimestamp(),
+      });
+      logActivity?.('Sửa góp ý', `"${eTitle.trim().slice(0, 80)}"`);
+      setEditing(false);
+    } catch (e) {
+      console.error('Edit feedback failed:', e);
+    } finally {
+      setSavingEdit(false);
+    }
+  };
+
+  const removeThread = async () => {
+    if (!window.confirm('Xoá góp ý này? Toàn bộ phản hồi bên trong cũng bị xoá và không khôi phục được.')) return;
+    try {
+      await deleteDoc(doc(db, 'feedback_threads', thread.id));
+      logActivity?.('Xoá góp ý', `"${(thread.title || '').slice(0, 80)}"`);
+      onDeleted?.();
+    } catch (e) {
+      console.error('Delete feedback failed:', e);
+    }
+  };
 
   const sendReply = async () => {
     const body = text.trim();
@@ -694,40 +745,94 @@ function FeedbackDetail({
     <div className="h-full flex flex-col min-h-0">
       {/* Header góp ý */}
       <div className="shrink-0 px-6 lg:px-8 pt-6 pb-4 border-b border-hairline bg-white">
-        <div className="flex items-start justify-between gap-4">
-          <div className="min-w-0">
-            <span className={cn('inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold mb-2', meta.cls)}>
-              {meta.icon} {meta.label}
-            </span>
-            <h2 className="ui-heading text-h3 text-ink-800 leading-tight break-words">{thread.title}</h2>
-            <p className="text-caption text-ink-400 mt-1.5">
-              {thread.category} · {thread.authorName} · {fmtTime(thread.createdAt)}
-            </p>
-          </div>
-          {isAdmin && (
-            <div className="shrink-0 flex items-center gap-1.5">
-              {thread.status !== 'answered' && (
-                <button onClick={() => setStatus('answered')} className="ui-btn ui-btn-quiet h-9 px-3 text-caption">Đã phản hồi</button>
-              )}
-              {thread.status !== 'closed' && (
-                <button onClick={() => setStatus('closed')} className="ui-btn ui-btn-quiet h-9 px-3 text-caption">Đóng</button>
-              )}
-              {thread.status === 'closed' && (
-                <button onClick={() => setStatus('open')} className="ui-btn ui-btn-quiet h-9 px-3 text-caption">Mở lại</button>
-              )}
+        {editing ? (
+          /* ---- Chế độ sửa góp ý ---- */
+          <div className="space-y-3">
+            <p className="overline">Sửa góp ý</p>
+            <input
+              value={eTitle}
+              onChange={(e) => setETitle(e.target.value)}
+              maxLength={200}
+              placeholder="Tiêu đề góp ý…"
+              className="w-full h-11 px-3.5 rounded-md bg-white border border-ink-200 text-body-sm text-ink-800 outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/15"
+            />
+            <select
+              value={eCategory}
+              onChange={(e) => setECategory(e.target.value)}
+              className="w-full h-11 px-3.5 rounded-md bg-white border border-ink-200 text-body-sm text-ink-800 outline-none focus:border-brand-500"
+            >
+              {FEEDBACK_CATEGORIES.map((c) => <option key={c} value={c}>{c}</option>)}
+            </select>
+            <textarea
+              value={eContent}
+              onChange={(e) => setEContent(e.target.value)}
+              maxLength={8000}
+              rows={5}
+              placeholder="Nội dung chi tiết…"
+              className="w-full px-3.5 py-2.5 rounded-md bg-white border border-ink-200 text-body-sm text-ink-800 outline-none resize-y focus:border-brand-500 focus:ring-2 focus:ring-brand-500/15"
+            />
+            <div className="flex gap-2">
+              <button
+                onClick={saveEdit}
+                disabled={!eTitle.trim() || !eContent.trim() || savingEdit}
+                className="ui-btn ui-btn-primary h-9 px-4 text-caption disabled:opacity-40 disabled:cursor-not-allowed"
+              >
+                {savingEdit ? 'Đang lưu…' : 'Lưu thay đổi'}
+              </button>
+              <button onClick={() => setEditing(false)} className="ui-btn ui-btn-ghost h-9 px-4 text-caption">Huỷ</button>
             </div>
-          )}
-        </div>
-        <div className="mt-4 p-4 rounded-md bg-fog-white border border-ink-200 text-body-sm text-ink-700 whitespace-pre-wrap break-words">
-          {thread.content}
-        </div>
+          </div>
+        ) : (
+          <>
+            <div className="flex items-start justify-between gap-4">
+              <div className="min-w-0">
+                <span className={cn('inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold mb-2', meta.cls)}>
+                  {meta.icon} {meta.label}
+                </span>
+                <h2 className="ui-heading text-h3 text-ink-800 leading-tight break-words">{thread.title}</h2>
+                <p className="text-caption text-ink-400 mt-1.5">
+                  {thread.category} · {thread.authorName} · {fmtTime(thread.createdAt)}
+                  {thread.updatedAt && <span className="italic"> · đã sửa</span>}
+                </p>
+              </div>
+              <div className="shrink-0 flex items-center gap-1.5 flex-wrap justify-end">
+                {canEdit && (
+                  <>
+                    <button onClick={startEdit} className="ui-btn ui-btn-quiet h-9 px-3 text-caption" title="Sửa góp ý">
+                      <Pencil size={14} /> Sửa
+                    </button>
+                    <button
+                      onClick={removeThread}
+                      className="ui-btn ui-btn-quiet h-9 px-3 text-caption text-danger hover:bg-danger/5"
+                      title="Xoá góp ý"
+                    >
+                      <Trash2 size={14} /> Xoá
+                    </button>
+                  </>
+                )}
+                {isAdmin && thread.status !== 'answered' && (
+                  <button onClick={() => setStatus('answered')} className="ui-btn ui-btn-quiet h-9 px-3 text-caption">Đã phản hồi</button>
+                )}
+                {isAdmin && thread.status !== 'closed' && (
+                  <button onClick={() => setStatus('closed')} className="ui-btn ui-btn-quiet h-9 px-3 text-caption">Đóng</button>
+                )}
+                {isAdmin && thread.status === 'closed' && (
+                  <button onClick={() => setStatus('open')} className="ui-btn ui-btn-quiet h-9 px-3 text-caption">Mở lại</button>
+                )}
+              </div>
+            </div>
+            <div className="mt-4 p-4 rounded-md bg-fog-white border border-ink-200 text-body-sm text-ink-700 whitespace-pre-wrap break-words">
+              {thread.content}
+            </div>
+          </>
+        )}
       </div>
 
       {/* Luồng phản hồi */}
       <div ref={listRef} className="flex-1 overflow-y-auto custom-scrollbar px-6 lg:px-8 py-5 space-y-4">
         <p className="overline">Phản hồi ({replies.length})</p>
         {replies.length === 0 ? (
-          <p className="text-body-sm text-ink-400 py-4">Chưa có phản hồi. {isAdmin ? 'Hãy gửi phản hồi cho người góp ý.' : 'Quản trị viên sẽ phản hồi và gửi lại thông tin cho bạn.'}</p>
+          <p className="text-body-sm text-ink-400 py-4">Chưa có phản hồi nào. Hãy là người đầu tiên tham gia trao đổi.</p>
         ) : (
           replies.map((r) => {
             const mine = r.authorId === user.uid;
@@ -767,7 +872,7 @@ function FeedbackDetail({
               onChange={(e) => setText(e.target.value)}
               onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendReply(); } }}
               rows={1}
-              placeholder={isAdmin ? 'Phản hồi cho người góp ý…' : 'Trao đổi thêm với quản trị viên…'}
+              placeholder={isAdmin ? 'Phản hồi cho người góp ý…' : 'Tham gia trao đổi…'}
               className="flex-1 resize-none max-h-28 px-3 py-2 text-body-sm text-ink-800 bg-transparent outline-none placeholder:text-ink-400"
             />
             <button onClick={sendReply} disabled={!text.trim() || sending} className="ui-btn ui-btn-primary h-10 px-4 disabled:opacity-40 disabled:cursor-not-allowed">

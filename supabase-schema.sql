@@ -142,7 +142,7 @@ create policy forum_delete on public.forum_messages
 -- (không có policy update → tin nhắn bất biến)
 
 -- =====================================================================
---  FEEDBACK THREADS  (góp ý riêng tư: chỉ người tạo & admin đọc)
+--  FEEDBACK THREADS  (góp ý: mọi người đọc & cùng trả lời; sửa/xoá = tác giả hoặc admin)
 -- =====================================================================
 create table if not exists public.feedback_threads (
   id           uuid primary key default gen_random_uuid(),
@@ -164,7 +164,7 @@ drop policy if exists fb_insert on public.feedback_threads;
 drop policy if exists fb_update on public.feedback_threads;
 drop policy if exists fb_delete on public.feedback_threads;
 create policy fb_read   on public.feedback_threads
-  for select to authenticated using ("authorId" = auth.uid() or public.is_admin());
+  for select to authenticated using (true);   -- thảo luận chung: ai đăng nhập cũng đọc
 create policy fb_insert on public.feedback_threads
   for insert to authenticated with check ("authorId" = auth.uid() and status = 'open');
 create policy fb_update on public.feedback_threads
@@ -181,8 +181,13 @@ create table if not exists public.feedback_replies (
   text         text not null check (char_length(text) between 1 and 4000),
   "authorId"   uuid not null,
   "authorName" text,
+  "authorEmail" text,
+  "isAdmin"    boolean default false,
   "createdAt"  timestamptz default now()
 );
+-- Bổ sung cột cho DB đã tạo trước đó (idempotent).
+alter table public.feedback_replies add column if not exists "authorEmail" text;
+alter table public.feedback_replies add column if not exists "isAdmin" boolean default false;
 
 create index if not exists feedback_replies_thread_idx on public.feedback_replies(thread_id);
 
@@ -191,22 +196,16 @@ alter table public.feedback_replies enable row level security;
 drop policy if exists reply_read   on public.feedback_replies;
 drop policy if exists reply_insert on public.feedback_replies;
 create policy reply_read on public.feedback_replies
-  for select to authenticated using (
-    public.is_admin() or exists (
-      select 1 from public.feedback_threads t
-      where t.id = thread_id and t."authorId" = auth.uid()
-    )
-  );
+  for select to authenticated using (true);
 create policy reply_insert on public.feedback_replies
   for insert to authenticated with check (
-    "authorId" = auth.uid() and (
-      public.is_admin() or exists (
-        select 1 from public.feedback_threads t
-        where t.id = thread_id and t."authorId" = auth.uid()
-      )
-    )
+    "authorId" = auth.uid()
+    and ("isAdmin" is not true or public.is_admin())   -- chặn giả mạo cờ quản trị
   );
--- (không có update/delete → phản hồi bất biến)
+drop policy if exists reply_delete on public.feedback_replies;
+create policy reply_delete on public.feedback_replies
+  for delete to authenticated using ("authorId" = auth.uid() or public.is_admin());
+-- (không có policy update → nội dung phản hồi bất biến)
 
 -- =====================================================================
 --  SURVEYS  (khảo sát: câu hỏi Có/Không + trả lời tự do — chỉ admin tạo)
