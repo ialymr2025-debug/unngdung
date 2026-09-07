@@ -1177,7 +1177,7 @@ export default function App() {
             <h1 className="mt-5 text-[24px] sm:text-[27px] font-extrabold uppercase leading-[1.16] tracking-[-0.01em] text-[#0b3d91]">
               Ứng dụng dùng chung
               <br />
-              Phân xưởng Vận hành
+              VHIaly
             </h1>
           </div>
 
