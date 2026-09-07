@@ -1,0 +1,570 @@
+@import "tailwindcss";
+
+/* He sang thuan tuy: khoa bien the dark: sau class .dark (khong ton tai trong app)
+   de prefers-color-scheme khong lat mau. */
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* Font nap bang <link> trong index.html:
+   Be Vietnam Pro (display/heading) + Inter (body/UI) — ho tro day du dau tieng Viet. */
+
+@theme {
+  /* ==============================================================
+     DESIGN SYSTEM — CORPORATE / ENGINEERING / ENERGY
+     Deep Teal · Signal Amber · Graphite   (TOKENS_TAILWIND.md)
+     ============================================================== */
+
+  /* ---------- BRAND: Deep Teal ---------- */
+  --color-brand-50:  #eff9f7;
+  --color-brand-100: #d8f0eb;
+  --color-brand-200: #ade0d6;
+  --color-brand-300: #6fc7b9;
+  --color-brand-400: #35a896;
+  --color-brand-500: #16897a;
+  --color-brand-600: #127065;
+  --color-brand-700: #0e564f;
+  --color-brand-800: #0a403c;
+  --color-brand-900: #06302d;
+  --color-brand-950: #04211f;
+
+  /* ---------- ACCENT: Signal Amber ---------- */
+  --color-accent-50:  #fff6e9;
+  --color-accent-100: #ffedd1;
+  --color-accent-200: #ffdba0;
+  --color-accent-300: #ffc66b;
+  --color-accent-400: #ffab2e;
+  --color-accent-500: #f59102;
+  --color-accent-600: #d97400;
+  --color-accent-700: #b25e00;
+  --color-accent-800: #8f4b00;
+  --color-accent-900: #6e3a00;
+
+  /* ---------- NEUTRAL: Graphite ---------- */
+  --color-ink-50:  #f2f5f4;
+  --color-ink-100: #e3e8e7;
+  --color-ink-200: #cbd2d1;
+  --color-ink-300: #a5aead;
+  --color-ink-400: #7c8786;
+  --color-ink-500: #5a6564;
+  --color-ink-600: #3b4645;
+  --color-ink-700: #232c2c;
+  --color-ink-800: #141a1a;
+  --color-ink-900: #0b0f0f;
+  --color-ink-950: #060909;
+
+  /* ---------- SEMANTIC ---------- */
+  --color-success: #1f9d55;
+  --color-warning: #e0a800;
+  --color-danger:  #c2382c;
+
+  /* Alias tuong thich nguoc: cac token thoi "Steep" con trong markup
+     -> tro ve he Deep Teal de khong pha vo giao dien giua cac phase.
+     Phase 4 se thay dan cac class nay bang token brand/ink/accent. */
+  --color-ink-black:    #141a1a; /* -> ink-800 (chu chinh / be mat toi) */
+  --color-paper-white:  #ffffff;
+  --color-mist-gray:    #e3e8e7; /* -> ink-100 (be mat long nhau) */
+  --color-fog-white:    #f2f5f4; /* -> ink-50  (dai section xen ke) */
+  --color-slate-gray:   #5a6564; /* -> ink-500 (chu mo) */
+  --color-ash-gray:     #7c8786; /* -> ink-400 (nhan phu) */
+  --color-smoke-gray:   #a5aead; /* -> ink-300 (placeholder) */
+  --color-hairline:     #cbd2d1; /* -> ink-200 (vien) */
+  --color-blush-peach:  #ffedd1; /* -> accent-100 (highlight am) */
+  --color-sienna-brown: #8f4b00; /* -> accent-800 (chu tren nen highlight) */
+
+  /* Legacy aliases (bg-bg, bg-panel, border-border... van hoat dong) */
+  --color-bg: #ffffff;
+  --color-bg2: #f2f5f4;
+  --color-bg3: #e3e8e7;
+  --color-panel: #ffffff;
+  --color-border: #cbd2d1;
+  --color-border2: #e3e8e7;
+  --color-accent2: #f59102;
+  --color-ialy-red: #c2382c;
+  --color-ialy-grn: #1f9d55;
+  --color-ialy-blu: #16897a;
+  --color-ialy-dark: #04211f;
+
+  /* ---------- FONTS ---------- */
+  --font-sans: "Inter", "Be Vietnam Pro", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-display: "Be Vietnam Pro", "Inter", system-ui, sans-serif;
+  /* alias tuong thich nguoc voi code cu */
+  --font-serif: "Be Vietnam Pro", "Inter", system-ui, sans-serif;
+  --font-signifier: "Be Vietnam Pro", "Inter", system-ui, sans-serif;
+  --font-sohne: "Inter", "Be Vietnam Pro", system-ui, sans-serif;
+
+  /* ---------- FLUID TYPE SCALE ---------- */
+  --text-overline:   0.75rem;
+  --text-caption:    0.8125rem;
+  --text-body-sm:    0.875rem;
+  --text-body:       clamp(0.9375rem, 0.9rem + 0.2vw, 1rem);
+  --text-body-lg:    clamp(1rem, 0.95rem + 0.3vw, 1.125rem);
+  --text-h4:         clamp(1.125rem, 1.05rem + 0.35vw, 1.25rem);
+  --text-h3:         clamp(1.375rem, 1.25rem + 0.6vw, 1.625rem);
+  --text-h2:         clamp(1.625rem, 1.35rem + 1.4vw, 2.125rem);
+  --text-h1:         clamp(1.875rem, 1.35rem + 2.6vw, 2.75rem);
+  --text-display-lg: clamp(2.125rem, 1.5rem + 3.2vw, 3.5rem);
+  --text-display-xl: clamp(2.5rem, 1.6rem + 4.5vw, 4.5rem);
+  --text-stat:       clamp(2.625rem, 1.8rem + 4vw, 4rem);
+
+  /* ---------- WEIGHTS (khoi phuc thang chuan) ---------- */
+  --font-weight-thin: 300;
+  --font-weight-extralight: 300;
+  --font-weight-light: 400;
+  --font-weight-normal: 400;
+  --font-weight-medium: 500;
+  --font-weight-semibold: 600;
+  --font-weight-bold: 700;
+  --font-weight-extrabold: 800;
+  --font-weight-black: 800;
+
+  /* ---------- RADIUS (corporate: sac net vua phai) ---------- */
+  --radius-xs: 3px;
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 8px;
+  --radius-xl: 12px;
+  --radius-2xl: 16px;
+  --radius-3xl: 20px;
+  --radius-4xl: 24px;
+
+  /* ---------- SHADOW (teal-tinted, tinh te) ---------- */
+  --shadow-2xs: 0 1px 2px rgb(4 33 31 / 0.05);
+  --shadow-xs:  0 1px 2px rgb(4 33 31 / 0.06);
+  --shadow-sm:  0 1px 2px rgb(4 33 31 / 0.06);
+  --shadow-md:  0 4px 12px rgb(4 33 31 / 0.08);
+  --shadow-lg:  0 8px 24px rgb(4 33 31 / 0.12);
+  --shadow-xl:  0 12px 40px rgb(4 33 31 / 0.16);
+  --shadow-2xl: 0 20px 60px rgb(4 33 31 / 0.20);
+  --shadow-inner: inset 0 2px 4px rgb(4 33 31 / 0.06);
+
+  /* ---------- MOTION ---------- */
+  --ease-out-quint: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-standard:  cubic-bezier(0.4, 0, 0.2, 1);
+
+  /* ==============================================================
+     REMAP thang mau mac dinh cua Tailwind ve he Deep Teal
+     -> moi class san co (bg-blue-600, text-slate-400, ...)
+        tu dong doi mau, khong phai sua tay tung component.
+     ============================================================== */
+
+  /* Neutrals -> Graphite */
+  --color-slate-50: #f2f5f4;  --color-slate-100: #e3e8e7; --color-slate-200: #cbd2d1;
+  --color-slate-300: #a5aead; --color-slate-400: #7c8786; --color-slate-500: #5a6564;
+  --color-slate-600: #3b4645; --color-slate-700: #232c2c; --color-slate-800: #141a1a;
+  --color-slate-900: #0b0f0f; --color-slate-950: #060909;
+
+  --color-gray-50: #f2f5f4;  --color-gray-100: #e3e8e7; --color-gray-200: #cbd2d1;
+  --color-gray-300: #a5aead; --color-gray-400: #7c8786; --color-gray-500: #5a6564;
+  --color-gray-600: #3b4645; --color-gray-700: #232c2c; --color-gray-800: #141a1a;
+  --color-gray-900: #0b0f0f; --color-gray-950: #060909;
+
+  --color-zinc-50: #f2f5f4;  --color-zinc-100: #e3e8e7; --color-zinc-200: #cbd2d1;
+  --color-zinc-300: #a5aead; --color-zinc-400: #7c8786; --color-zinc-500: #5a6564;
+  --color-zinc-600: #3b4645; --color-zinc-700: #232c2c; --color-zinc-800: #141a1a;
+  --color-zinc-900: #0b0f0f; --color-zinc-950: #060909;
+
+  --color-neutral-50: #f2f5f4;  --color-neutral-100: #e3e8e7; --color-neutral-200: #cbd2d1;
+  --color-neutral-300: #a5aead; --color-neutral-400: #7c8786; --color-neutral-500: #5a6564;
+  --color-neutral-600: #3b4645; --color-neutral-700: #232c2c; --color-neutral-800: #141a1a;
+  --color-neutral-900: #0b0f0f; --color-neutral-950: #060909;
+
+  --color-stone-50: #f2f5f4;  --color-stone-100: #e3e8e7; --color-stone-200: #cbd2d1;
+  --color-stone-300: #a5aead; --color-stone-400: #7c8786; --color-stone-500: #5a6564;
+  --color-stone-600: #3b4645; --color-stone-700: #232c2c; --color-stone-800: #141a1a;
+  --color-stone-900: #0b0f0f; --color-stone-950: #060909;
+
+  /* Primary interactive: blue/sky/cyan/indigo/violet/purple/fuchsia -> Deep Teal */
+  --color-blue-50: #eff9f7;  --color-blue-100: #d8f0eb; --color-blue-200: #ade0d6;
+  --color-blue-300: #6fc7b9; --color-blue-400: #35a896; --color-blue-500: #16897a;
+  --color-blue-600: #127065; --color-blue-700: #0e564f; --color-blue-800: #0a403c;
+  --color-blue-900: #06302d; --color-blue-950: #04211f;
+
+  --color-sky-50: #eff9f7;  --color-sky-100: #d8f0eb; --color-sky-200: #ade0d6;
+  --color-sky-300: #6fc7b9; --color-sky-400: #35a896; --color-sky-500: #16897a;
+  --color-sky-600: #127065; --color-sky-700: #0e564f; --color-sky-800: #0a403c;
+  --color-sky-900: #06302d; --color-sky-950: #04211f;
+
+  --color-cyan-50: #eff9f7;  --color-cyan-100: #d8f0eb; --color-cyan-200: #ade0d6;
+  --color-cyan-300: #6fc7b9; --color-cyan-400: #35a896; --color-cyan-500: #16897a;
+  --color-cyan-600: #127065; --color-cyan-700: #0e564f; --color-cyan-800: #0a403c;
+  --color-cyan-900: #06302d;
+
+  --color-teal-50: #eff9f7;  --color-teal-100: #d8f0eb; --color-teal-200: #ade0d6;
+  --color-teal-300: #6fc7b9; --color-teal-400: #35a896; --color-teal-500: #16897a;
+  --color-teal-600: #127065; --color-teal-700: #0e564f; --color-teal-800: #0a403c;
+  --color-teal-900: #06302d;
+
+  --color-indigo-50: #eff9f7;  --color-indigo-100: #d8f0eb; --color-indigo-200: #ade0d6;
+  --color-indigo-300: #6fc7b9; --color-indigo-400: #35a896; --color-indigo-500: #16897a;
+  --color-indigo-600: #127065; --color-indigo-700: #0e564f; --color-indigo-800: #0a403c;
+  --color-indigo-900: #06302d;
+
+  --color-violet-50: #eff9f7;  --color-violet-100: #d8f0eb; --color-violet-400: #35a896;
+  --color-violet-500: #16897a; --color-violet-600: #127065; --color-violet-700: #0e564f;
+
+  --color-purple-50: #eff9f7;  --color-purple-100: #d8f0eb; --color-purple-200: #ade0d6;
+  --color-purple-300: #6fc7b9; --color-purple-400: #35a896; --color-purple-500: #16897a;
+  --color-purple-600: #127065; --color-purple-700: #0e564f; --color-purple-800: #0a403c;
+  --color-purple-900: #06302d;
+
+  --color-fuchsia-50: #eff9f7; --color-fuchsia-500: #16897a; --color-fuchsia-600: #127065;
+
+  /* "Hoan thanh / ben vung": emerald/green/lime -> Success Green */
+  --color-emerald-50: #e8f6ee;  --color-emerald-100: #c9ead5; --color-emerald-200: #9bd8b4;
+  --color-emerald-300: #63c089; --color-emerald-400: #38ac68; --color-emerald-500: #1f9d55;
+  --color-emerald-600: #178048; --color-emerald-700: #12673a; --color-emerald-800: #0e4e2d;
+  --color-emerald-900: #0a3a22;
+
+  --color-green-50: #e8f6ee;  --color-green-100: #c9ead5; --color-green-200: #9bd8b4;
+  --color-green-300: #63c089; --color-green-400: #38ac68; --color-green-500: #1f9d55;
+  --color-green-600: #178048; --color-green-700: #12673a; --color-green-800: #0e4e2d;
+  --color-green-900: #0a3a22;
+
+  --color-lime-50: #e8f6ee;  --color-lime-100: #c9ead5; --color-lime-400: #38ac68;
+  --color-lime-500: #1f9d55; --color-lime-600: #178048; --color-lime-700: #12673a;
+
+  /* "Canh bao / CTA / so lieu": amber/orange/yellow -> Signal Amber */
+  --color-amber-50: #fff6e9;  --color-amber-100: #ffedd1; --color-amber-200: #ffdba0;
+  --color-amber-300: #ffc66b; --color-amber-400: #ffab2e; --color-amber-500: #f59102;
+  --color-amber-600: #d97400; --color-amber-700: #b25e00; --color-amber-800: #8f4b00;
+  --color-amber-900: #6e3a00;
+
+  --color-orange-50: #fff6e9;  --color-orange-100: #ffedd1; --color-orange-200: #ffdba0;
+  --color-orange-300: #ffc66b; --color-orange-400: #ffab2e; --color-orange-500: #f59102;
+  --color-orange-600: #d97400; --color-orange-700: #b25e00; --color-orange-800: #8f4b00;
+  --color-orange-900: #6e3a00;
+
+  --color-yellow-50: #fff6e9;  --color-yellow-100: #ffedd1; --color-yellow-300: #ffc66b;
+  --color-yellow-400: #ffab2e; --color-yellow-500: #f59102; --color-yellow-600: #d97400;
+  --color-yellow-700: #b25e00;
+
+  /* "Loi / khan": red/rose/pink -> Danger */
+  --color-red-50: #fbecea;  --color-red-100: #f5d2ce; --color-red-200: #ebaaa3;
+  --color-red-300: #de7a6f; --color-red-400: #d0503f; --color-red-500: #c2382c;
+  --color-red-600: #a32a20; --color-red-700: #822018; --color-red-800: #631913;
+  --color-red-900: #4a130e;
+
+  --color-rose-50: #fbecea;  --color-rose-100: #f5d2ce; --color-rose-200: #ebaaa3;
+  --color-rose-300: #de7a6f; --color-rose-400: #d0503f; --color-rose-500: #c2382c;
+  --color-rose-600: #a32a20; --color-rose-700: #822018; --color-rose-800: #631913;
+  --color-rose-900: #4a130e;
+
+  --color-pink-50: #fbecea;  --color-pink-100: #f5d2ce; --color-pink-500: #c2382c;
+  --color-pink-600: #a32a20; --color-pink-700: #822018;
+
+  /* ---------- BREAKPOINTS ---------- */
+  --breakpoint-sm:  480px;
+  --breakpoint-md:  768px;
+  --breakpoint-lg:  1024px;
+  --breakpoint-xl:  1280px;
+  --breakpoint-2xl: 1536px;
+  --breakpoint-xs:  480px;
+  --breakpoint-xxs: 360px;
+}
+
+/* ---------- CUSTOM PROPERTIES (ngoai @theme) ---------- */
+:root {
+  color-scheme: light;
+
+  --dur-instant: 100ms;
+  --dur-fast: 180ms;
+  --dur-base: 280ms;
+  --dur-slow: 520ms;
+  --dur-slower: 800ms;
+
+  --container-max: 1360px;
+  --container-pad: clamp(1rem, 0.5rem + 2.5vw, 2rem);
+
+  --gradient-hero: linear-gradient(180deg,
+    rgb(4 33 31 / 0.72) 0%, rgb(4 33 31 / 0.45) 45%, rgb(4 33 31 / 0.85) 100%);
+  --gradient-card: linear-gradient(180deg,
+    rgb(4 33 31 / 0) 40%, rgb(4 33 31 / 0.78) 100%);
+  --gradient-brand: linear-gradient(135deg, #0a403c 0%, #16897a 100%);
+  --gradient-accent-line: linear-gradient(90deg, #16897a 0%, #f59102 100%);
+
+  --z-dropdown: 100;
+  --z-sticky: 200;
+  --z-backdrop: 400;
+  --z-modal: 500;
+  --z-tooltip: 700;
+  --z-widget: 900;
+}
+
+/* ---------- BASE ---------- */
+@layer base {
+  html { scroll-behavior: smooth; }
+
+  body {
+    @apply bg-white font-sans min-h-screen;
+    font-size: var(--text-body);
+    line-height: 1.7;
+    color: var(--color-ink-600);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  h1, h2, h3, h4 {
+    font-family: var(--font-display);
+    color: var(--color-ink-800);
+    line-height: 1.2;
+    letter-spacing: -0.02em;
+    text-wrap: balance;
+  }
+
+  p { text-wrap: pretty; }
+
+  ::selection {
+    background: var(--color-brand-500);
+    color: #ffffff;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-brand-500);
+    outline-offset: 2px;
+  }
+
+  input, textarea, select { font-family: var(--font-sans); }
+  input::placeholder, textarea::placeholder { color: var(--color-ink-400); }
+}
+
+/* ==============================================================
+   SHARED UTILITY LAYER
+   Cac lop dung chung cho toan he thong. Component o Phase 4+ se
+   dan chuyen sang dung cac lop nay.
+   (Ten .steep-* la lop cu — giu lai + ve lai theo Deep Teal de
+    khong pha vo giao dien giua cac phase; Phase 4 se doi ten.)
+   ============================================================== */
+@layer utilities {
+  .no-scrollbar::-webkit-scrollbar { display: none; }
+  .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+  /* Overline — nhan section, dac trung corporate */
+  .overline,
+  .steep-tag {
+    font-size: var(--text-overline);
+    font-weight: 600;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--color-brand-600);
+  }
+
+  /* Heading helpers */
+  .ui-display,
+  .steep-display {
+    font-family: var(--font-display);
+    font-weight: 700;
+    line-height: 1.1;
+    letter-spacing: -0.025em;
+    color: var(--color-ink-800);
+  }
+  .ui-heading,
+  .steep-heading {
+    font-family: var(--font-display);
+    font-weight: 700;
+    line-height: 1.2;
+    letter-spacing: -0.015em;
+    color: var(--color-ink-800);
+  }
+
+  /* Buttons */
+  .ui-btn,
+  .steep-pill {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    border-radius: var(--radius-md);
+    padding: 10px 20px;
+    font-size: 0.9375rem;
+    font-weight: 600;
+    line-height: 1;
+    white-space: nowrap;
+    transition: background-color var(--dur-fast) var(--ease-standard),
+                border-color var(--dur-fast) var(--ease-standard),
+                box-shadow var(--dur-fast) var(--ease-standard),
+                transform var(--dur-fast) var(--ease-standard);
+    cursor: pointer;
+  }
+  .ui-btn-primary,
+  .steep-pill-filled {
+    background: var(--color-brand-700);
+    color: #ffffff;
+    border: 1px solid var(--color-brand-700);
+  }
+  .ui-btn-primary:hover,
+  .steep-pill-filled:hover {
+    background: var(--color-brand-600);
+    border-color: var(--color-brand-600);
+    box-shadow: var(--shadow-md);
+    transform: translateY(-1px);
+  }
+  /* CTA noi bat — amber, BAT BUOC chu graphite (WCAG) */
+  .ui-btn-cta {
+    background: var(--color-accent-500);
+    color: var(--color-ink-900);
+    border: 1px solid var(--color-accent-500);
+  }
+  .ui-btn-cta:hover {
+    background: var(--color-accent-600);
+    border-color: var(--color-accent-600);
+    box-shadow: var(--shadow-md);
+    transform: translateY(-1px);
+  }
+  .ui-btn-ghost,
+  .steep-pill-ghost {
+    background: transparent;
+    color: var(--color-brand-700);
+    border: 1px solid var(--color-brand-500);
+  }
+  .ui-btn-ghost:hover,
+  .steep-pill-ghost:hover {
+    background: var(--color-brand-50);
+  }
+  .ui-btn-quiet,
+  .steep-pill-quiet {
+    background: transparent;
+    color: var(--color-ink-500);
+    border: 1px solid var(--color-ink-200);
+  }
+  .ui-btn-quiet:hover,
+  .steep-pill-quiet:hover {
+    color: var(--color-brand-700);
+    border-color: var(--color-brand-400);
+    background: var(--color-brand-50);
+  }
+
+  /* Surfaces */
+  .ui-card,
+  .steep-card {
+    background: #ffffff;
+    border: 1px solid var(--color-ink-200);
+    border-radius: var(--radius-lg);
+  }
+  .ui-panel,
+  .steep-artifact {
+    background: #ffffff;
+    border: 1px solid var(--color-ink-200);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-md);
+  }
+  /* Accent panel — nen brand nhat, vien trai amber (khong dung mang amber lon) */
+  .ui-accent,
+  .steep-accent {
+    background: var(--color-brand-50);
+    color: var(--color-brand-900);
+    border: 1px solid var(--color-brand-100);
+    border-left: 3px solid var(--color-accent-500);
+    border-radius: var(--radius-lg);
+  }
+
+  /* Scroll reveal (F_G_RESPONSIVE_ANIMATION)
+     Chi an khi <html class="reveal-on"> (JS da wire observer) -> khong-JS van hien. */
+  /* Trang thai "da hien" dung ATTRIBUTE (khong dung class):
+     React ghi de className moi lan re-render (vd khi hover mo muc) -> class se
+     bi xoa mat va noi dung bien mat. Attribute [data-revealed] khong nam trong
+     props nen React khong dung toi. */
+  .reveal-on [data-reveal] {
+    opacity: 0;
+    transform: translateY(26px) scale(0.985);
+    transition: opacity var(--dur-slow) var(--ease-out-quint),
+                transform var(--dur-slow) var(--ease-out-quint);
+    will-change: opacity, transform;
+  }
+  .reveal-on [data-reveal][data-revealed] {
+    opacity: 1;
+    transform: none;
+    will-change: auto;
+  }
+  /* Bien the "zoom" (gan giong vthzoom cua reference) */
+  .reveal-on [data-reveal="zoom"] { transform: translateY(14px) scale(0.94); }
+  /* Bien the truot ngang */
+  .reveal-on [data-reveal="left"]  { transform: translateX(-28px); }
+  .reveal-on [data-reveal="right"] { transform: translateX(28px); }
+
+  /* ---- Media zoom cham (chu ky cua reference: .8s ease rieng) ---- */
+  .zoom-frame { overflow: hidden; }
+  .zoom-frame img,
+  .zoom-frame .zoom-target {
+    transition: transform 0.8s cubic-bezier(0.44, 0.185, 0.575, 0.86);
+  }
+  .zoom-frame:hover img,
+  .zoom-frame:hover .zoom-target { transform: scale(1.06); }
+
+  /* ---- Card hover: nang nhe + do bong + vach gradient chay tu trai ---- */
+  .hover-card {
+    position: relative;
+    transition: transform var(--dur-base) var(--ease-out-quint),
+                box-shadow var(--dur-base) var(--ease-out-quint),
+                border-color var(--dur-base) var(--ease-out-quint);
+  }
+  .hover-card::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 0;
+    height: 3px;
+    border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+    background: var(--gradient-accent-line);
+    transform: scaleX(0);
+    transform-origin: left;
+    transition: transform var(--dur-base) var(--ease-out-quint);
+    pointer-events: none;
+    z-index: 1;
+  }
+  .hover-card:hover {
+    transform: translateY(-6px);
+    box-shadow: var(--shadow-lg);
+    border-color: var(--color-brand-200);
+  }
+  .hover-card:hover::before { transform: scaleX(1); }
+
+  /* Tieu de section kieu corporate: overline + gach gradient */
+  .section-rule {
+    display: block;
+    width: 56px;
+    height: 3px;
+    border-radius: 999px;
+    background: var(--gradient-accent-line);
+  }
+  /* Stagger cho luoi: dat --reveal-i tren tung item */
+  .reveal-on [data-reveal] { transition-delay: calc(var(--reveal-i, 0) * 70ms); }
+}
+
+/* ---------- CUSTOM ANIMATIONS (portal) ---------- */
+@keyframes waterline {
+  from { transform: translateX(-50%); }
+  to   { transform: translateX(0%); }
+}
+.animate-waterline { animation: waterline 4s linear infinite; }
+
+/* Luoi nen — hairline teal rat nhat */
+.grid-bg {
+  background-image:
+    linear-gradient(rgba(4, 33, 31, 0.04) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(4, 33, 31, 0.04) 1px, transparent 1px);
+  background-size: 40px 40px;
+}
+.hero-grid-bg {
+  background-image:
+    linear-gradient(rgba(4, 33, 31, 0.05) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(4, 33, 31, 0.05) 1px, transparent 1px);
+  background-size: 32px 32px;
+}
+
+/* ---------- SCROLLBAR ---------- */
+::-webkit-scrollbar { width: 8px; height: 8px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: var(--color-ink-200); border-radius: 9999px; }
+::-webkit-scrollbar-thumb:hover { background: var(--color-ink-300); }
+.custom-scrollbar { scrollbar-width: thin; scrollbar-color: var(--color-ink-200) transparent; }
+
+/* ---------- REDUCED MOTION (bat buoc) ---------- */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+  [data-reveal] { opacity: 1 !important; transform: none !important; }
+}

@@ -1,0 +1,12 @@
+node_modules/
+build/
+dist/
+coverage/
+.DS_Store
+*.log
+.env*
+!.env.example
+.env
+firebase-service-account.json
+tools/accounts.csv
+tools/users.txt
