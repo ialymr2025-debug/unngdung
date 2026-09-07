@@ -1599,16 +1599,10 @@ export default function App() {
                   <div className="relative z-10 max-w-[1200px] mx-auto">
                     <div className="grid lg:grid-cols-[minmax(0,1fr)_360px] gap-10 lg:gap-16 items-center">
                       <div>
-                        <p data-reveal className="steep-tag mb-5">Nhà máy Thuỷ điện Ialy &amp; Ialy Mở rộng</p>
-
-                        <h2 data-reveal className="steep-display text-[40px] sm:text-[54px] lg:text-[64px] text-ink-black mb-6">
+                        <h2 data-reveal className="steep-display text-[40px] sm:text-[54px] lg:text-[64px] text-ink-black mb-9">
                           Tổng hợp dữ liệu <br />
                           <span className="text-brand-700">phân xưởng vận hành</span>
                         </h2>
-
-                        <p data-reveal className="text-[17px] leading-[1.35] text-slate-gray max-w-[520px] mb-9">
-                          Toàn bộ quy trình, bản vẽ, nhật ký và chỉ số vận hành của phân xưởng — gom về một cổng duy nhất.
-                        </p>
 
                         <div data-reveal className="flex flex-wrap gap-2.5">
                           {[

@@ -43,6 +43,7 @@ interface ForumNotif {
   surveyCount: number;
   total: number;
   markForumSeen: () => void;
+  markFeedbackSeen: () => void;
 }
 interface ForumChatProps {
   user: any;
@@ -91,12 +92,17 @@ function TabBadge({ count }: { count: number }) {
 
 export function ForumChat({ user, isAdmin, logActivity, notif }: ForumChatProps) {
   const [tab, setTab] = useState<'forum' | 'feedback' | 'survey'>('forum');
-  const { forumUnread, feedbackCount, surveyCount, markForumSeen } = notif;
+  const { forumUnread, feedbackCount, surveyCount, markForumSeen, markFeedbackSeen } = notif;
 
-  // Khi đang xem tab Diễn đàn → coi như đã đọc hết (badge tin nhắn về 0).
+  // Khi đang xem tab Thông báo → coi như đã đọc hết (badge tin nhắn về 0).
   useEffect(() => {
     if (tab === 'forum' && forumUnread > 0) markForumSeen();
   }, [tab, forumUnread, markForumSeen]);
+
+  // Tương tự cho tab Góp ý.
+  useEffect(() => {
+    if (tab === 'feedback' && feedbackCount > 0) markFeedbackSeen();
+  }, [tab, feedbackCount, markFeedbackSeen]);
 
   return (
     <div className="flex-1 flex flex-col min-h-0 bg-fog-white">
