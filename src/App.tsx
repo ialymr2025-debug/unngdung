@@ -77,7 +77,13 @@ import {
   Home,
   Search,
   CornerDownRight,
-  MessagesSquare
+  MessagesSquare,
+  User as UserIcon,
+  Lock,
+  Eye,
+  EyeOff,
+  ArrowRight,
+  Check
 } from 'lucide-react';
 
 export enum DefectStatus {
@@ -261,6 +267,7 @@ export default function App() {
     try { return localStorage.getItem('ialy.remember') === '1' ? (localStorage.getItem('ialy.pass') || '') : ''; } catch { return ''; }
   });
   const [loginLoading, setLoginLoading] = useState(false);
+  const [showPw, setShowPw] = useState(false);   // hiện/ẩn mật khẩu ở ô đăng nhập
   // Ghi nhớ đăng nhập: lưu tên đăng nhập + mật khẩu vào localStorage để tự
   // điền ở lần sau. Đọc ngay khi khởi tạo để không nhấp nháy ô trống.
   const [rememberMe, setRememberMe] = useState(() => {
@@ -1143,101 +1150,129 @@ export default function App() {
   }
 
   if (!user) {
+    // Màn hình đăng nhập theo nhận diện EVN: thẻ trắng bo tròn, logo ngôi sao
+    // bốn cánh, tiêu đề in hoa xanh đậm, ô nhập nền xám nhạt có icon.
     return (
-      <div className="fixed inset-0 z-50 flex items-center justify-center bg-paper-white px-6">
-        <div className="absolute inset-0 grid-bg opacity-60" />
-
-        {/* Floating product artifact — góc trên trái */}
-        <div className="hidden lg:block absolute top-[14%] left-[10%] steep-artifact w-[240px] p-4 pb-3 -rotate-2">
-          <p className="steep-tag mb-3">Tổ máy đang vận hành</p>
-          <div className="space-y-2.5">
-            {[['Tổ máy 1', '196 MW'], ['Tổ máy 2', '188 MW'], ['Tổ máy 5', '241 MW']].map(([a, b]) => (
-              <div key={a} className="flex items-center justify-between text-[13px]">
-                <span className="text-ink-black">{a}</span>
-                <span className="text-slate-gray">{b}</span>
-              </div>
-            ))}
-          </div>
-        </div>
-
-        {/* Floating product artifact — góc dưới phải */}
-        <div className="hidden lg:block absolute bottom-[16%] right-[11%] steep-artifact w-[220px] p-4 pb-3 rotate-1">
-          <p className="steep-tag mb-2">Văn bản trong tuần</p>
-          <div className="flex items-baseline gap-2">
-            <span className="text-[26px] leading-none text-ink-black" style={{ fontWeight: 500 }}>128</span>
-            <span className="text-[13px] text-slate-gray">tài liệu</span>
-          </div>
-          <svg viewBox="0 0 200 48" className="w-full h-10 mt-3" preserveAspectRatio="none">
-            <polyline
-              points="0,40 28,34 56,36 84,22 112,26 140,14 168,16 200,6"
-              fill="none"
-              stroke="#16897a"
-              strokeWidth="1.5"
-              vectorEffect="non-scaling-stroke"
-            />
-          </svg>
-        </div>
-
+      <div className="fixed inset-0 z-50 overflow-y-auto bg-gradient-to-b from-[#eaf1fa] via-[#e4ecf7] to-[#d8e4f3] flex items-center justify-center p-4 sm:p-6">
         <motion.div
-          initial={{ y: 12, opacity: 0 }}
+          initial={{ y: 14, opacity: 0 }}
           animate={{ y: 0, opacity: 1 }}
-          className="relative z-10 w-full max-w-[460px] text-center"
+          transition={{ duration: 0.35 }}
+          className="w-full max-w-[420px] my-auto bg-white rounded-[26px] border border-[#dfe7f1] shadow-[0_24px_64px_-18px_rgba(11,61,145,0.32)] overflow-hidden"
         >
-          <p className="steep-tag mb-6">Nhà máy Thuỷ điện Ialy</p>
-
-          <h1 className="steep-display text-[52px] sm:text-[64px] text-ink-black mb-5">
-            Ialy <span className="text-brand-700">Portal</span>
-          </h1>
-
-          <p className="text-[17px] leading-[1.35] text-slate-gray mb-10 max-w-[380px] mx-auto">
-            Hệ thống quản lý văn bản nội bộ và dữ liệu vận hành của Phân xưởng Vận hành.
-          </p>
-
-          <form onSubmit={handleLogin} className="w-full max-w-[360px] mx-auto text-left space-y-3">
-            <div>
-              <label className="block text-[13px] font-medium text-ink-black mb-1.5">Tên đăng nhập</label>
-              <input
-                type="text"
-                autoComplete="username"
-                value={loginEmail}
-                onChange={(e) => setLoginEmail(e.target.value)}
-                placeholder="tên đăng nhập"
-                className="w-full px-4 py-3 rounded-xl border border-hairline bg-white text-ink-black placeholder:text-ash-gray focus:outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20 transition"
+          {/* ---- Đầu thẻ: logo EVN + tên ứng dụng ---- */}
+          <div className="px-7 sm:px-8 pt-7 pb-6 text-center bg-gradient-to-b from-white to-[#f7fafd]">
+            <div className="inline-flex items-center justify-center px-5 py-3 rounded-2xl border border-[#e3eaf3] bg-white shadow-[0_2px_10px_rgba(15,45,100,0.06)]">
+              {/* Logo EVN (đã gồm chữ EVN + tên tập đoàn) — đặt trong public/ */}
+              <img
+                src="/evn-logo.png"
+                alt="Logo Tập đoàn Điện lực Việt Nam"
+                width={132}
+                height={132}
+                className="w-[132px] h-auto select-none"
+                draggable={false}
               />
             </div>
+
+            <h1 className="mt-5 text-[24px] sm:text-[27px] font-extrabold uppercase leading-[1.16] tracking-[-0.01em] text-[#0b3d91]">
+              Ứng dụng dùng chung
+              <br />
+              Phân xưởng Vận hành
+            </h1>
+          </div>
+
+          <div className="h-px bg-[#e8edf4]" />
+
+          {/* ---- Biểu mẫu đăng nhập ---- */}
+          <form onSubmit={handleLogin} className="px-7 sm:px-8 py-6 space-y-4">
             <div>
-              <label className="block text-[13px] font-medium text-ink-black mb-1.5">Mật khẩu</label>
-              <input
-                type="password"
-                autoComplete="current-password"
-                value={loginPassword}
-                onChange={(e) => setLoginPassword(e.target.value)}
-                placeholder="••••••••"
-                className="w-full px-4 py-3 rounded-xl border border-hairline bg-white text-ink-black placeholder:text-ash-gray focus:outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20 transition"
-              />
+              <label htmlFor="login-user" className="block text-[11px] font-bold tracking-[0.11em] text-[#64748b] mb-2">
+                TÊN ĐĂNG NHẬP
+              </label>
+              <div className="relative">
+                <UserIcon size={17} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#94a3b8] pointer-events-none" />
+                <input
+                  id="login-user"
+                  type="text"
+                  autoComplete="username"
+                  value={loginEmail}
+                  onChange={(e) => setLoginEmail(e.target.value)}
+                  placeholder="Tên đăng nhập"
+                  className="w-full pl-11 pr-4 py-3 rounded-xl bg-[#f1f5f9] border border-transparent text-[15px] text-[#1e293b] placeholder:text-[#a3b0c2] focus:outline-none focus:bg-white focus:border-[#0d52a8] focus:ring-4 focus:ring-[#0d52a8]/10 transition"
+                />
+              </div>
             </div>
-            <label className="flex items-center gap-2 cursor-pointer select-none py-0.5">
+
+            <div>
+              <label htmlFor="login-pass" className="block text-[11px] font-bold tracking-[0.11em] text-[#64748b] mb-2">
+                MẬT KHẨU
+              </label>
+              <div className="relative">
+                <Lock size={17} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#94a3b8] pointer-events-none" />
+                <input
+                  id="login-pass"
+                  type={showPw ? 'text' : 'password'}
+                  autoComplete="current-password"
+                  value={loginPassword}
+                  onChange={(e) => setLoginPassword(e.target.value)}
+                  placeholder="••••••••"
+                  className="w-full pl-11 pr-12 py-3 rounded-xl bg-[#f1f5f9] border border-transparent text-[15px] text-[#1e293b] placeholder:text-[#a3b0c2] focus:outline-none focus:bg-white focus:border-[#0d52a8] focus:ring-4 focus:ring-[#0d52a8]/10 transition"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPw((v) => !v)}
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1.5 rounded-md text-[#94a3b8] hover:text-[#0d52a8] hover:bg-[#e8eff8] transition"
+                  aria-label={showPw ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
+                >
+                  {showPw ? <EyeOff size={17} /> : <Eye size={17} />}
+                </button>
+              </div>
+            </div>
+
+            <label className="flex items-center gap-2.5 cursor-pointer select-none w-fit">
               <input
                 type="checkbox"
                 checked={rememberMe}
                 onChange={(e) => setRememberMe(e.target.checked)}
-                className="w-4 h-4 rounded border-hairline text-brand-600 focus:ring-brand-500/30 cursor-pointer"
+                className="sr-only"
               />
-              <span className="text-[13px] text-ink-black">Ghi nhớ đăng nhập</span>
+              <span
+                className={cn(
+                  'w-[22px] h-[22px] rounded-md border-2 flex items-center justify-center shrink-0 transition',
+                  rememberMe ? 'bg-[#0d52a8] border-[#0d52a8]' : 'bg-white border-[#cbd5e1]'
+                )}
+              >
+                {rememberMe && <Check size={14} className="text-white" strokeWidth={3.5} />}
+              </span>
+              <span className="text-[12px] font-bold tracking-[0.07em] text-[#475569]">GHI NHỚ ĐĂNG NHẬP</span>
             </label>
+
             <button
               type="submit"
               disabled={loginLoading}
-              className="steep-pill steep-pill-filled w-full px-7 py-3.5 justify-center disabled:opacity-60"
+              className="w-full flex items-center justify-center gap-2.5 py-3.5 rounded-xl text-white text-[15px] font-bold tracking-[0.07em] bg-gradient-to-b from-[#1565c0] to-[#0d47a1] shadow-[0_10px_22px_-8px_rgba(13,71,161,0.6)] hover:from-[#1976d2] hover:to-[#1057b8] active:translate-y-px disabled:opacity-60 disabled:cursor-not-allowed transition"
             >
-              {loginLoading ? 'Đang đăng nhập…' : 'Đăng nhập'}
+              {loginLoading ? (
+                'ĐANG ĐĂNG NHẬP…'
+              ) : (
+                <>
+                  ĐĂNG NHẬP HỆ THỐNG <ArrowRight size={18} />
+                </>
+              )}
             </button>
-            <p className="text-[12px] text-ash-gray text-center pt-1">
-              Tài khoản do quản trị viên cấp. Liên hệ admin nếu cần cấp quyền truy cập.
+
+            <p className="text-[12px] leading-relaxed text-center text-[#8593a8] pt-3 border-t border-[#eef2f7]">
+              Tài khoản do quản trị viên cấp. Liên hệ admin nếu cần quyền truy cập.
             </p>
           </form>
 
-          <div className="mt-8 text-[13px] text-ash-gray">Phiên bản 2026.5.3</div>
+          {/* ---- Chân thẻ ---- */}
+          <div className="px-7 sm:px-8 py-4 bg-[#f4f7fb] border-t border-[#e8edf4] text-center">
+            <p className="text-[11px] leading-relaxed tracking-wide text-[#8593a8]">
+              © 2026 CÔNG TY THUỶ ĐIỆN IALY – TẬP ĐOÀN ĐIỆN LỰC VIỆT NAM
+            </p>
+            <p className="text-[10.5px] text-[#a8b4c5] mt-1">Phiên bản 2026.5.3</p>
+          </div>
         </motion.div>
       </div>
     );
