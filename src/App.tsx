@@ -1181,9 +1181,9 @@ export default function App() {
             </div>
 
             <h1 className="mt-5 text-[24px] sm:text-[27px] font-extrabold uppercase leading-[1.16] tracking-[-0.01em] text-[#0b3d91]">
-              Ứng dụng dùng chung
+              Cổng thông tin & Tiện ích
               <br />
-              VHIaly
+              Vận hành Ialy
             </h1>
           </div>
 
@@ -1287,7 +1287,7 @@ export default function App() {
             <p className="text-[11px] leading-relaxed tracking-wide text-[#8593a8]">
               © 2026 CÔNG TY THUỶ ĐIỆN IALY – TẬP ĐOÀN ĐIỆN LỰC VIỆT NAM
             </p>
-            <p className="text-[10.5px] text-[#a8b4c5] mt-1">Phiên bản 2026.5.3</p>
+            <p className="text-[10.5px] text-[#a8b4c5] mt-1">Phiên bản 2026.07.09</p>
           </div>
         </motion.div>
       </div>
@@ -1312,7 +1312,7 @@ export default function App() {
             <button onClick={() => setMainView('portal')} className="flex items-center gap-2.5 shrink-0">
               <div className="w-9 h-9 rounded-md flex items-center justify-center text-white font-display font-bold text-[15px]" style={{ background: 'var(--gradient-brand)' }}>IA</div>
               <div className="flex-col hidden sm:flex text-left leading-none">
-                <span className="font-display font-bold text-[15px] text-ink-800">VHIaly</span>
+                <span className="font-display font-bold text-[15px] text-ink-800">VHIALY</span>
                 <span className="text-[11px] text-ink-400 mt-1">Ứng dụng dùng chung</span>
               </div>
             </button>
@@ -1482,7 +1482,7 @@ export default function App() {
                 <div className="flex items-center gap-2.5">
                   <div className="w-9 h-9 rounded-md flex items-center justify-center text-white font-display font-bold text-[15px]" style={{ background: 'var(--gradient-brand)' }}>IA</div>
                   <div className="flex flex-col leading-none">
-                    <span className="font-display font-bold text-[15px] text-ink-800">VHIaly</span>
+                    <span className="font-display font-bold text-[15px] text-ink-800">VHIALY</span>
                     <span className="text-[11px] text-ink-400 mt-1">Ứng dụng dùng chung</span>
                   </div>
                 </div>
@@ -1616,8 +1616,8 @@ export default function App() {
                     <div className="grid lg:grid-cols-[minmax(0,1fr)_360px] gap-10 lg:gap-16 items-center">
                       <div>
                         <h2 data-reveal className="steep-display text-[40px] sm:text-[54px] lg:text-[64px] text-ink-black mb-9">
-                          Tổng hợp dữ liệu <br />
-                          <span className="text-brand-700">phân xưởng vận hành</span>
+                          Cổng thông tin & Tiện ích <br />
+                          <span className="text-brand-700">Vận hành Ialy</span>
                         </h2>
 
                         <div data-reveal className="flex flex-wrap gap-2.5">

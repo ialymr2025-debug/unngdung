@@ -33,6 +33,9 @@ import {
   Loader2,
   Film,
   Pencil,
+  FileText,
+  FileSpreadsheet,
+  Download,
 } from 'lucide-react';
 import { cn } from '../lib/utils';
 import { SurveyBoard } from './SurveyBoard';
@@ -160,6 +163,30 @@ const FORUM_BUCKET = 'forum-media';
 const MAX_MEDIA_BYTES = 50 * 1024 * 1024; // 50MB
 const MAX_VIDEO_SECONDS = 60;             // video ngắn ≤ 60s
 
+// Tài liệu được phép đính kèm: Word, Excel, PDF.
+const DOC_EXTS = ['pdf', 'doc', 'docx', 'xls', 'xlsx'];
+const DOC_ACCEPT =
+  '.pdf,.doc,.docx,.xls,.xlsx,application/pdf,application/msword,' +
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document,' +
+  'application/vnd.ms-excel,' +
+  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+
+function fileExt(name: string): string {
+  return (name.split('.').pop() || '').toLowerCase();
+}
+function fmtSize(bytes?: number | null): string {
+  if (!bytes || bytes <= 0) return '';
+  if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(0) + ' KB';
+  return (bytes / (1024 * 1024)).toFixed(1) + ' MB';
+}
+// Biểu tượng + màu theo loại tài liệu, để nhận ra nhanh trong luồng tin nhắn.
+function docStyle(name: string) {
+  const e = fileExt(name);
+  if (e === 'pdf') return { Icon: FileText, cls: 'bg-danger/10 text-danger', label: 'PDF' };
+  if (e === 'xls' || e === 'xlsx') return { Icon: FileSpreadsheet, cls: 'bg-success/10 text-success', label: 'Excel' };
+  return { Icon: FileText, cls: 'bg-brand-100 text-brand-700', label: 'Word' };
+}
+
 // Kiểm tra thời lượng video ở client (tải metadata).
 function getVideoDuration(file: File): Promise<number> {
   return new Promise((resolve) => {
@@ -175,23 +202,57 @@ function getVideoDuration(file: File): Promise<number> {
 
 // Hiển thị ảnh/video đính kèm. Bucket riêng tư nên phải tạo link có chữ ký
 // (hết hạn) mỗi lần xem — chỉ tài khoản đã đăng nhập mới tạo được.
-function ForumMedia({ path, type }: { path: string; type: string }) {
+function ForumMedia({
+  path,
+  type,
+  name,
+  size,
+}: {
+  path: string;
+  type: string;
+  name?: string | null;
+  size?: number | null;
+}) {
   const [url, setUrl] = useState<string | null>(null);
   const [err, setErr] = useState(false);
   useEffect(() => {
     let alive = true;
-    supabase.storage.from(FORUM_BUCKET).createSignedUrl(path, 3600).then(({ data, error }) => {
+    // Với tài liệu thì ép trình duyệt tải về đúng tên tệp gốc.
+    const opts = type === 'file' && name ? { download: name } : undefined;
+    supabase.storage.from(FORUM_BUCKET).createSignedUrl(path, 3600, opts as any).then(({ data, error }) => {
       if (!alive) return;
       if (error || !data?.signedUrl) { setErr(true); return; }
       setUrl(data.signedUrl);
     });
     return () => { alive = false; };
-  }, [path]);
+  }, [path, type, name]);
 
   if (err) return <div className="text-[12px] text-danger italic px-1 py-2">Không tải được tệp đính kèm</div>;
   if (!url) return <div className="flex items-center gap-2 text-ink-400 text-[12px] px-1 py-3"><Loader2 size={14} className="animate-spin" /> Đang tải…</div>;
   if (type === 'video') {
     return <video src={url} controls className="rounded-lg max-w-full max-h-80 border border-ink-200 bg-black" />;
+  }
+  if (type === 'file') {
+    const { Icon, cls, label } = docStyle(name || '');
+    return (
+      <a
+        href={url}
+        target="_blank"
+        rel="noopener noreferrer"
+        className="flex items-center gap-3 px-3.5 py-3 rounded-lg bg-white border border-ink-200 hover:border-brand-400 hover:bg-brand-50/40 transition-colors min-w-[240px] max-w-[320px] group/doc"
+      >
+        <span className={cn('w-10 h-10 rounded-lg shrink-0 flex items-center justify-center', cls)}>
+          <Icon size={19} />
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block text-body-sm font-medium text-ink-800 truncate">{name || 'Tài liệu'}</span>
+          <span className="block text-caption text-ink-400">
+            {label}{size ? ` · ${fmtSize(size)}` : ''}
+          </span>
+        </span>
+        <Download size={16} className="shrink-0 text-ink-300 group-hover/doc:text-brand-600 transition-colors" />
+      </a>
+    );
   }
   return <img src={url} alt="đính kèm" className="rounded-lg max-w-full max-h-80 object-contain border border-ink-200 bg-ink-50" />;
 }
@@ -229,7 +290,13 @@ function Forum({ user, isAdmin }: { user: any; isAdmin: boolean }) {
     if (!f) { setFile(null); return; }
     const isImage = f.type.startsWith('image/');
     const isVideo = f.type.startsWith('video/');
-    if (!isImage && !isVideo) { setMediaErr('Chỉ hỗ trợ ảnh hoặc video.'); return; }
+    // Nhận diện tài liệu theo ĐUÔI TỆP, vì Windows/trình duyệt đôi khi báo
+    // MIME rỗng hoặc sai với .doc/.xls.
+    const isDoc = DOC_EXTS.includes(fileExt(f.name));
+    if (!isImage && !isVideo && !isDoc) {
+      setMediaErr('Chỉ hỗ trợ ảnh, video, Word, Excel hoặc PDF.');
+      return;
+    }
     if (f.size > MAX_MEDIA_BYTES) { setMediaErr('Tệp quá lớn (tối đa 50MB).'); return; }
     if (isVideo) {
       const dur = await getVideoDuration(f);
@@ -242,6 +309,8 @@ function Forum({ user, isAdmin }: { user: any; isAdmin: boolean }) {
     const body = text.trim();
     if ((!body && !file) || sending || uploading) return;
     setSending(true);
+    // Giữ ngoài khối try để nhánh catch dọn được tệp đã tải lên.
+    let mediaPathForCleanup: string | null = null;
     try {
       let mediaPath: string | null = null;
       let mediaType: string | null = null;
@@ -255,12 +324,25 @@ function Forum({ user, isAdmin }: { user: any; isAdmin: boolean }) {
         });
         setUploading(false);
         if (upErr) {
-          setMediaErr('Tải tệp thất bại: ' + (upErr.message || 'không rõ'));
+          const m = upErr.message || '';
+          // Chưa chạy supabase-forum-media.sql thì bucket chưa tồn tại.
+          setMediaErr(
+            /bucket not found/i.test(m)
+              ? 'Chưa bật chức năng đính kèm tệp trên Supabase (chưa chạy SQL). Tin nhắn chưa được gửi.'
+              : /row-level security|not authorized/i.test(m)
+              ? 'Không có quyền tải tệp lên. Liên hệ quản trị viên.'
+              : 'Tải tệp thất bại: ' + (m || 'không rõ')
+          );
           setSending(false);
           return;
         }
         mediaPath = path;
-        mediaType = file.type.startsWith('video/') ? 'video' : 'image';
+        mediaPathForCleanup = path;
+        mediaType = file.type.startsWith('video/')
+          ? 'video'
+          : file.type.startsWith('image/')
+          ? 'image'
+          : 'file';
       }
       // 2) Ghi tin nhắn (kèm media nếu có).
       const base: any = {
@@ -270,7 +352,13 @@ function Forum({ user, isAdmin }: { user: any; isAdmin: boolean }) {
         userEmail: user.email || '',
         createdAt: serverTimestamp(),
       };
-      if (mediaPath) { base.mediaPath = mediaPath; base.mediaType = mediaType; }
+      if (mediaPath) {
+        base.mediaPath = mediaPath;
+        base.mediaType = mediaType;
+        // Tên và dung lượng tệp gốc — cần để hiển thị thẻ tài liệu và tải về.
+        base.mediaName = file!.name.slice(0, 200);
+        base.mediaSize = file!.size;
+      }
       try {
         // Lưu kèm chức vụ tại thời điểm gửi để hiển thị "Tên · Chức vụ" ổn định.
         await addDoc(collection(db, 'forum_messages'), { ...base, userTitle: user.title || null });
@@ -285,9 +373,19 @@ function Forum({ user, isAdmin }: { user: any; isAdmin: boolean }) {
       setText('');
       setFile(null);
       if (fileInputRef.current) fileInputRef.current.value = '';
-    } catch (e) {
+    } catch (e: any) {
       console.error('Send message failed:', e);
-      setMediaErr('Gửi tin nhắn thất bại.');
+      const raw = e?.message || '';
+      // Chưa chạy supabase-forum-media.sql thì thiếu các cột media.
+      if (/media(Path|Type|Name|Size)/i.test(raw)) {
+        setMediaErr('Chưa chạy SQL bật đính kèm tệp trên Supabase. Tin nhắn chưa được gửi.');
+        // Dọn tệp vừa tải lên để không bỏ rác trong Storage.
+        if (mediaPathForCleanup) {
+          supabase.storage.from(FORUM_BUCKET).remove([mediaPathForCleanup]).catch(() => {});
+        }
+      } else {
+        setMediaErr('Gửi tin nhắn thất bại.');
+      }
     } finally {
       setSending(false);
       setUploading(false);
@@ -336,7 +434,12 @@ function Forum({ user, isAdmin }: { user: any; isAdmin: boolean }) {
                   </div>
                   {m.mediaPath && (
                     <div className={cn('mb-1', m.text ? '' : '')}>
-                      <ForumMedia path={m.mediaPath} type={m.mediaType || 'image'} />
+                      <ForumMedia
+                        path={m.mediaPath}
+                        type={m.mediaType || 'image'}
+                        name={m.mediaName}
+                        size={m.mediaSize}
+                      />
                     </div>
                   )}
                   {m.text && (
@@ -369,7 +472,11 @@ function Forum({ user, isAdmin }: { user: any; isAdmin: boolean }) {
         )}
         {file && (
           <div className="flex items-center gap-2 bg-brand-50 border border-brand-200 rounded-md px-3 py-2 text-[13px] text-brand-800">
-            {file.type.startsWith('video/') ? <Film size={15} /> : <ImagePlus size={15} />}
+            {file.type.startsWith('video/')
+              ? <Film size={15} />
+              : file.type.startsWith('image/')
+              ? <ImagePlus size={15} />
+              : <FileText size={15} />}
             <span className="truncate flex-1">{file.name}</span>
             <span className="text-brand-500 shrink-0">{(file.size / (1024 * 1024)).toFixed(1)}MB</span>
             <button onClick={() => { setFile(null); if (fileInputRef.current) fileInputRef.current.value=''; }} className="p-0.5 hover:text-danger shrink-0" title="Bỏ tệp">
@@ -381,7 +488,7 @@ function Forum({ user, isAdmin }: { user: any; isAdmin: boolean }) {
           <input
             ref={fileInputRef}
             type="file"
-            accept="image/*,video/*"
+            accept={`image/*,video/*,${DOC_ACCEPT}`}
             className="hidden"
             onChange={(e) => onPickFile(e.target.files?.[0] || null)}
           />
@@ -389,7 +496,7 @@ function Forum({ user, isAdmin }: { user: any; isAdmin: boolean }) {
             onClick={() => fileInputRef.current?.click()}
             disabled={sending || uploading}
             className="h-10 w-10 flex items-center justify-center rounded-md text-ink-500 hover:text-brand-600 hover:bg-brand-50 transition-colors disabled:opacity-40"
-            title="Đính kèm ảnh hoặc video (≤50MB, video ≤60s)"
+            title="Đính kèm ảnh, video, Word, Excel hoặc PDF (≤50MB, video ≤60s)"
           >
             <ImagePlus size={18} />
           </button>

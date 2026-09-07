@@ -115,13 +115,17 @@ create table if not exists public.forum_messages (
   "userEmail" text,
   "userTitle" text,              -- Chức vụ tại thời điểm gửi (để hiển thị "Tên · Chức vụ")
   "mediaPath" text,              -- Đường dẫn tệp ảnh/video trong Storage (bucket forum-media)
-  "mediaType" text,              -- 'image' | 'video'
+  "mediaType" text,              -- 'image' | 'video' | 'file'
+  "mediaName" text,              -- tên tệp gốc (tài liệu)
+  "mediaSize" bigint,            -- dung lượng tệp (byte)
   "createdAt" timestamptz default now()
 );
 -- Bổ sung cột cho DB đã tạo trước đó (idempotent).
 alter table public.forum_messages add column if not exists "userTitle" text;
 alter table public.forum_messages add column if not exists "mediaPath" text;
 alter table public.forum_messages add column if not exists "mediaType" text;
+alter table public.forum_messages add column if not exists "mediaName" text;
+alter table public.forum_messages add column if not exists "mediaSize" bigint;
 -- Cho phép tin nhắn CHỈ có media (không có chữ): nới ràng buộc độ dài text.
 alter table public.forum_messages drop constraint if exists forum_messages_text_check;
 alter table public.forum_messages alter column text drop not null;
