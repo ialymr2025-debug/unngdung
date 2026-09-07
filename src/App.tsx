@@ -1698,7 +1698,8 @@ export default function App() {
                             window.open(portalSearchResults[0].href, '_blank', 'noopener,noreferrer');
                           }
                         }}
-                        placeholder="Tìm nhanh đầu mục, tài liệu, quy trình… (vd: kpi, nhật ký, quy trình)"
+                        placeholder="Tìm nhanh tài liệu, quy trình…"
+                        title="Tìm nhanh đầu mục, tài liệu, quy trình (vd: kpi, nhật ký)"
                         className="w-full h-14 pl-12 pr-11 rounded-lg bg-white border border-ink-200 text-body text-ink-800 shadow-sm outline-none transition-colors focus:border-brand-500 focus:ring-2 focus:ring-brand-500/15 placeholder:text-ink-400"
                       />
                       {portalSearch && (

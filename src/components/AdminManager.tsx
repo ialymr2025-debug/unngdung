@@ -72,12 +72,12 @@ export function AdminManager({ currentEmail }: AdminManagerProps) {
         Cấp hoặc thu hồi quyền admin theo tên đăng nhập. Người được cấp sẽ có quyền admin ở lần đăng nhập/tải lại kế tiếp.
       </p>
 
-      <form onSubmit={addAdmin} className="flex gap-2 mb-4">
+      <form onSubmit={addAdmin} className="flex flex-wrap gap-2 mb-4">
         <input
           value={input}
           onChange={(e) => setInput(e.target.value)}
           placeholder="Nhập tên đăng nhập (vd: anhdv)"
-          className="flex-1 px-4 py-2.5 rounded-xl border border-hairline bg-white text-ink-black focus:outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20 transition text-body-sm"
+          className="flex-1 min-w-[180px] px-4 py-2.5 rounded-xl border border-hairline bg-white text-ink-black focus:outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20 transition text-body-sm"
         />
         <button
           type="submit"

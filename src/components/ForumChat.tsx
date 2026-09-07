@@ -38,6 +38,7 @@ import {
   Download,
   Eye,
   ChevronDown,
+  ChevronLeft,
 } from 'lucide-react';
 import { cn } from '../lib/utils';
 import { SurveyBoard } from './SurveyBoard';
@@ -112,12 +113,12 @@ export function ForumChat({ user, isAdmin, logActivity, notif }: ForumChatProps)
   return (
     <div className="flex-1 flex flex-col min-h-0 bg-fog-white">
       {/* Sub-tabs */}
-      <div className="shrink-0 px-4 sm:px-6 lg:px-8 pt-5 pb-4 flex items-center gap-3 flex-wrap">
+      <div className="shrink-0 px-4 sm:px-4 sm:px-6 lg:px-8 pt-5 pb-4 flex items-center gap-3 flex-wrap">
         <div className="flex bg-ink-100 p-1 rounded-lg border border-ink-200">
           <button
             onClick={() => setTab('forum')}
             className={cn(
-              'flex items-center gap-2 px-5 py-2.5 rounded-md text-body-sm font-semibold transition-all',
+              'flex items-center gap-1.5 sm:gap-2 px-3 sm:px-5 py-2.5 rounded-md text-body-sm font-semibold whitespace-nowrap transition-all',
               tab === 'forum' ? 'bg-white text-brand-700 shadow-sm' : 'text-ink-500 hover:text-ink-800'
             )}
           >
@@ -126,7 +127,7 @@ export function ForumChat({ user, isAdmin, logActivity, notif }: ForumChatProps)
           <button
             onClick={() => setTab('feedback')}
             className={cn(
-              'flex items-center gap-2 px-5 py-2.5 rounded-md text-body-sm font-semibold transition-all',
+              'flex items-center gap-1.5 sm:gap-2 px-3 sm:px-5 py-2.5 rounded-md text-body-sm font-semibold whitespace-nowrap transition-all',
               tab === 'feedback' ? 'bg-white text-brand-700 shadow-sm' : 'text-ink-500 hover:text-ink-800'
             )}
           >
@@ -135,7 +136,7 @@ export function ForumChat({ user, isAdmin, logActivity, notif }: ForumChatProps)
           <button
             onClick={() => setTab('survey')}
             className={cn(
-              'flex items-center gap-2 px-5 py-2.5 rounded-md text-body-sm font-semibold transition-all',
+              'flex items-center gap-1.5 sm:gap-2 px-3 sm:px-5 py-2.5 rounded-md text-body-sm font-semibold whitespace-nowrap transition-all',
               tab === 'survey' ? 'bg-white text-brand-700 shadow-sm' : 'text-ink-500 hover:text-ink-800'
             )}
           >
@@ -248,7 +249,7 @@ function ForumMedia({
         href={url}
         target="_blank"
         rel="noopener noreferrer"
-        className="flex items-center gap-3 px-3.5 py-3 rounded-lg bg-white border border-ink-200 hover:border-brand-400 hover:bg-brand-50/40 transition-colors min-w-[240px] max-w-[320px] group/doc"
+        className="flex items-center gap-3 px-3.5 py-3 rounded-lg bg-white border border-ink-200 hover:border-brand-400 hover:bg-brand-50/40 transition-colors min-w-0 sm:min-w-[240px] max-w-full sm:max-w-[320px] group/doc"
       >
         <span className={cn('w-10 h-10 rounded-lg shrink-0 flex items-center justify-center', cls)}>
           <Icon size={19} />
@@ -461,7 +462,7 @@ function Forum({ user, isAdmin }: { user: any; isAdmin: boolean }) {
   };
 
   return (
-    <div className="h-full flex flex-col max-w-4xl mx-auto w-full px-4 sm:px-6 lg:px-8 pb-4 min-h-0">
+    <div className="h-full flex flex-col max-w-4xl mx-auto w-full px-4 sm:px-4 sm:px-6 lg:px-8 pb-4 min-h-0">
       <div ref={scrollRef} className="flex-1 overflow-y-auto custom-scrollbar space-y-3 py-4">
         {messages.length === 0 ? (
           <div className="h-full flex flex-col items-center justify-center text-center py-16">
@@ -480,7 +481,7 @@ function Forum({ user, isAdmin }: { user: any; isAdmin: boolean }) {
                 )}>
                   {initials(m.userName || m.userEmail)}
                 </div>
-                <div className={cn('max-w-[76%] flex flex-col', mine && 'items-end')}>
+                <div className={cn('max-w-[85%] sm:max-w-[76%] flex flex-col', mine && 'items-end')}>
                   <div className="flex items-center gap-2 mb-1 px-1">
                     <span className="text-caption font-semibold text-ink-700">{mine ? 'Bạn' : m.userName}</span>
                     {m.userTitle && (
@@ -613,7 +614,8 @@ function Forum({ user, isAdmin }: { user: any; isAdmin: boolean }) {
               }
             }}
             rows={1}
-            placeholder="Nhập tin nhắn… (Enter để gửi, Shift+Enter xuống dòng)"
+            placeholder="Nhập tin nhắn…"
+            title="Enter để gửi, Shift+Enter xuống dòng"
             className="flex-1 resize-none max-h-32 px-3 py-2 text-body-sm text-ink-800 bg-transparent outline-none placeholder:text-ink-400"
           />
           <button
@@ -665,11 +667,16 @@ function Feedback({
   }, [threads, isAdmin, onAttentionChange]);
 
   const selected = threads.find((t) => t.id === selectedId) || null;
+  // Trên điện thoại chỉ hiện MỘT khung: danh sách, hoặc chi tiết (kèm nút quay lại).
+  const showDetail = creating || !!selected;
 
   return (
     <div className="h-full flex flex-col lg:flex-row min-h-0">
       {/* Danh sách góp ý */}
-      <aside className="w-full lg:w-[360px] h-[38%] lg:h-full border-b lg:border-b-0 lg:border-r border-hairline bg-white flex flex-col shrink-0">
+      <aside className={cn(
+        'w-full lg:w-[360px] h-full lg:h-full lg:border-b-0 lg:border-r border-hairline bg-white flex-col lg:shrink-0',
+        showDetail ? 'hidden lg:flex' : 'flex'
+      )}>
         <div className="px-5 py-4 border-b border-hairline flex items-center justify-between gap-3">
           <div>
             <h2 className="ui-heading text-[20px] text-ink-800 leading-none">Góp ý</h2>
@@ -716,7 +723,17 @@ function Feedback({
       </aside>
 
       {/* Chi tiết / Tạo mới */}
-      <main className="flex-1 min-h-0 bg-fog-white">
+      <main className={cn('flex-1 min-h-0 bg-fog-white flex-col', showDetail ? 'flex' : 'hidden lg:flex')}>
+        {/* Nút quay lại danh sách — chỉ trên điện thoại */}
+        {showDetail && (
+          <button
+            onClick={() => { setCreating(false); setSelectedId(null); }}
+            className="lg:hidden shrink-0 flex items-center gap-1.5 px-4 py-3 border-b border-hairline bg-white text-body-sm font-medium text-ink-600"
+          >
+            <ChevronLeft size={18} /> Danh sách góp ý
+          </button>
+        )}
+        <div className="flex-1 min-h-0">
         {creating ? (
           <FeedbackCreate
             user={user}
@@ -739,6 +756,7 @@ function Feedback({
             <p className="text-body-sm text-ink-400 mt-1">hoặc bấm “Tạo” để gửi góp ý mới.</p>
           </div>
         )}
+        </div>
       </main>
     </div>
   );
@@ -1000,7 +1018,7 @@ function FeedbackDetail({
   return (
     <div className="h-full flex flex-col min-h-0">
       {/* Header góp ý */}
-      <div className="shrink-0 px-6 lg:px-8 pt-6 pb-4 border-b border-hairline bg-white">
+      <div className="shrink-0 px-4 sm:px-6 lg:px-8 pt-6 pb-4 border-b border-hairline bg-white">
         {editing ? (
           /* ---- Chế độ sửa góp ý ---- */
           <div className="space-y-3">
@@ -1085,7 +1103,7 @@ function FeedbackDetail({
       </div>
 
       {/* Luồng phản hồi */}
-      <div ref={listRef} className="flex-1 overflow-y-auto custom-scrollbar px-6 lg:px-8 py-5 space-y-4">
+      <div ref={listRef} className="flex-1 overflow-y-auto custom-scrollbar px-4 sm:px-6 lg:px-8 py-5 space-y-4">
         <p className="overline">Phản hồi ({replies.length})</p>
         {replies.length === 0 ? (
           <p className="text-body-sm text-ink-400 py-4">Chưa có phản hồi nào. Hãy là người đầu tiên tham gia trao đổi.</p>
@@ -1100,7 +1118,7 @@ function FeedbackDetail({
                 )}>
                   {r.isAdmin ? <ShieldCheck size={16} /> : initials(r.authorName || r.authorEmail)}
                 </div>
-                <div className={cn('max-w-[80%] flex flex-col', mine && 'items-end')}>
+                <div className={cn('max-w-[88%] sm:max-w-[80%] flex flex-col', mine && 'items-end')}>
                   <div className="flex items-center gap-2 mb-1 px-1">
                     <span className="text-caption font-semibold text-ink-700">{mine ? 'Bạn' : r.authorName}</span>
                     {r.isAdmin && <span className="text-[10px] font-semibold text-brand-600 uppercase tracking-wide">Quản trị</span>}
@@ -1186,7 +1204,7 @@ function FeedbackDetail({
 
       {/* Ô phản hồi */}
       {canReply && thread.status !== 'closed' ? (
-        <div className="shrink-0 px-6 lg:px-8 py-4 border-t border-hairline bg-white">
+        <div className="shrink-0 px-4 sm:px-6 lg:px-8 py-4 border-t border-hairline bg-white">
           <div className="flex items-end gap-2 bg-white border border-ink-200 rounded-lg p-2">
             <textarea
               value={text}
@@ -1202,7 +1220,7 @@ function FeedbackDetail({
           </div>
         </div>
       ) : thread.status === 'closed' ? (
-        <div className="shrink-0 px-6 lg:px-8 py-4 border-t border-hairline bg-white text-center text-body-sm text-ink-400">
+        <div className="shrink-0 px-4 sm:px-6 lg:px-8 py-4 border-t border-hairline bg-white text-center text-body-sm text-ink-400">
           Góp ý đã đóng.
         </div>
       ) : null}

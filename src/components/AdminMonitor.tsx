@@ -252,7 +252,7 @@ export const AdminMonitor: React.FC<{
            <p className="text-sm text-gray-500 font-medium mt-2">Giám sát hoạt động và cấu hình nội dung cổng thông tin</p>
         </div>
 
-        <div className="flex bg-slate-100 p-1.5 rounded-2xl gap-1">
+        <div className="flex bg-slate-100 p-1.5 rounded-2xl gap-1 overflow-x-auto max-w-full">
           <button 
             onClick={() => setActiveTab('logs')}
             className={`flex items-center gap-2 px-6 py-2.5 rounded-xl text-xs font-black transition-all ${activeTab === 'logs' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-400 hover:text-slate-600'}`}
@@ -357,9 +357,9 @@ export const AdminMonitor: React.FC<{
 
         {/* Logs Table / Active Users */}
         <div className="lg:col-span-3 flex flex-col bg-white rounded-[2.5rem] shadow-2xl border border-slate-100 overflow-hidden">
-          <div className="p-8 border-b border-slate-50 flex items-center justify-between flex-wrap gap-4">
+          <div className="p-4 sm:p-8 border-b border-slate-50 flex items-center justify-between flex-wrap gap-4">
             <div className="flex items-center gap-3">
-              <div className="flex bg-slate-100 p-1 rounded-2xl gap-1">
+              <div className="flex bg-slate-100 p-1 rounded-2xl gap-1 overflow-x-auto max-w-full">
                 <button
                   onClick={() => setMonitorSubTab('timeline')}
                   className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-black transition-all ${monitorSubTab === 'timeline' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-400 hover:text-slate-600'}`}
@@ -375,15 +375,15 @@ export const AdminMonitor: React.FC<{
               </div>
             </div>
             
-            <div className="flex gap-3">
-               <div className="relative">
+            <div className="flex flex-wrap gap-3 w-full sm:w-auto">
+               <div className="relative flex-1 sm:flex-none min-w-[160px]">
                   <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
                   <input 
                     type="text" 
                     placeholder="Tìm email, tên..."
                     value={searchTerm}
                     onChange={(e) => setSearchTerm(e.target.value)}
-                    className="pl-9 pr-4 py-2 bg-slate-50 border border-slate-100 rounded-xl text-xs font-bold w-48 focus:w-64 transition-all outline-none focus:ring-2 focus:ring-blue-500/20"
+                    className="pl-9 pr-4 py-2 bg-slate-50 border border-slate-100 rounded-xl text-xs font-bold w-full sm:w-48 sm:focus:w-64 transition-all outline-none focus:ring-2 focus:ring-blue-500/20"
                   />
                </div>
                {monitorSubTab === 'timeline' && (
@@ -407,10 +407,10 @@ export const AdminMonitor: React.FC<{
               <table className="w-full text-left">
                 <thead>
                   <tr className="bg-slate-50/50 text-[13px] font-black   text-slate-400">
-                    <th className="px-8 py-4">Thời gian</th>
-                    <th className="px-8 py-4">Người dùng</th>
-                    <th className="px-8 py-4">Hành động</th>
-                    <th className="px-8 py-4">Nội dung chi tiết</th>
+                    <th className="px-4 sm:px-8 py-4">Thời gian</th>
+                    <th className="px-4 sm:px-8 py-4">Người dùng</th>
+                    <th className="px-4 sm:px-8 py-4">Hành động</th>
+                    <th className="px-4 sm:px-8 py-4">Nội dung chi tiết</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-50">
@@ -423,14 +423,14 @@ export const AdminMonitor: React.FC<{
                   ) : filteredLogs.length > 0 ? (
                     filteredLogs.map((log) => (
                       <tr key={log.id} className="hover:bg-slate-50/80 transition-colors">
-                        <td className="px-8 py-5 whitespace-nowrap">
+                        <td className="px-4 sm:px-8 py-5 whitespace-nowrap">
                           <span className="text-[13px] font-bold text-slate-400">
                             {log.timestamp ? (log.timestamp as Timestamp).toDate().toLocaleString('vi-VN', { 
                               hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit'
                             }) : 'Vừa xong'}
                           </span>
                         </td>
-                        <td className="px-8 py-5">
+                        <td className="px-4 sm:px-8 py-5">
                           <div className="flex items-center gap-3">
                             <div className="w-8 h-8 rounded-full bg-slate-100 flex items-center justify-center text-slate-400 font-bold text-[13px] ">
                               {log.userName?.[0] || 'U'}
@@ -441,7 +441,7 @@ export const AdminMonitor: React.FC<{
                             </div>
                           </div>
                         </td>
-                        <td className="px-8 py-5">
+                        <td className="px-4 sm:px-8 py-5">
                            <div className="flex items-center gap-2">
                              <div className="p-1.5 rounded-lg bg-white shadow-sm border border-slate-100">
                                {getActionIcon(log.action)}
@@ -449,7 +449,7 @@ export const AdminMonitor: React.FC<{
                              <span className="text-xs font-black   text-slate-600">{log.action}</span>
                            </div>
                         </td>
-                        <td className="px-8 py-5">
+                        <td className="px-4 sm:px-8 py-5">
                           <p className="text-[13px] font-medium text-slate-500 italic max-w-sm truncate group-hover:whitespace-normal group-hover:overflow-visible transition-all">
                             {log.details}
                           </p>
@@ -470,10 +470,10 @@ export const AdminMonitor: React.FC<{
               <table className="w-full text-left">
                 <thead>
                   <tr className="bg-slate-50/50 text-[13px] font-black   text-slate-400">
-                    <th className="px-8 py-4">Thành viên</th>
-                    <th className="px-8 py-4">Hoạt động cuối</th>
-                    <th className="px-8 py-4">Nội dung chi tiết</th>
-                    <th className="px-8 py-4">Thời điểm cuối</th>
+                    <th className="px-4 sm:px-8 py-4">Thành viên</th>
+                    <th className="px-4 sm:px-8 py-4">Hoạt động cuối</th>
+                    <th className="px-4 sm:px-8 py-4">Nội dung chi tiết</th>
+                    <th className="px-4 sm:px-8 py-4">Thời điểm cuối</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-50">
@@ -488,7 +488,7 @@ export const AdminMonitor: React.FC<{
                       const isUserOnline = isOnline(user.lastActive);
                       return (
                         <tr key={user.id} className="hover:bg-slate-50/80 transition-colors">
-                          <td className="px-8 py-5">
+                          <td className="px-4 sm:px-8 py-5">
                             <div className="flex items-center gap-3">
                               <div className="relative shrink-0">
                                 <div className="w-9 h-9 rounded-full bg-indigo-50 text-indigo-600 flex items-center justify-center font-black text-xs  shadow-sm border border-indigo-100">
@@ -505,7 +505,7 @@ export const AdminMonitor: React.FC<{
                               </div>
                             </div>
                           </td>
-                          <td className="px-8 py-5">
+                          <td className="px-4 sm:px-8 py-5">
                              <div className="flex items-center gap-2">
                                <div className="p-1.5 rounded-lg bg-white shadow-sm border border-slate-100">
                                  {getActionIcon(user.lastAction)}
@@ -513,12 +513,12 @@ export const AdminMonitor: React.FC<{
                                <span className="text-xs font-black   text-slate-600">{user.lastAction}</span>
                              </div>
                           </td>
-                          <td className="px-8 py-5">
+                          <td className="px-4 sm:px-8 py-5">
                             <p className="text-[13px] font-medium text-slate-500 italic max-w-sm truncate">
                               {user.lastDetails}
                             </p>
                           </td>
-                          <td className="px-8 py-5 whitespace-nowrap">
+                          <td className="px-4 sm:px-8 py-5 whitespace-nowrap">
                             <div className="flex flex-col gap-0.5">
                               <span className={`text-[11px] font-black  tracking-wider ${isUserOnline ? 'text-emerald-600 animate-pulse' : 'text-slate-500'}`}>
                                 {isUserOnline ? '● Đang online' : `Hoạt động ${getRelativeTime(user.lastActive)}`}
