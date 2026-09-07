@@ -648,6 +648,11 @@ function FeedbackDetail({
   const [eCategory, setECategory] = useState(FEEDBACK_CATEGORIES[0]);
   const [eContent, setEContent] = useState('');
   const [savingEdit, setSavingEdit] = useState(false);
+  // Sửa phản hồi: chỉ chính người viết phản hồi đó.
+  const [editReplyId, setEditReplyId] = useState<string | null>(null);
+  const [replyDraft, setReplyDraft] = useState('');
+  const [savingReply, setSavingReply] = useState(false);
+  const [replyErr, setReplyErr] = useState('');
   const listRef = useRef<HTMLDivElement>(null);
   const meta = STATUS_META[(thread.status as FeedbackStatus) || 'open'];
 
@@ -693,6 +698,41 @@ function FeedbackDetail({
       console.error('Edit feedback failed:', e);
     } finally {
       setSavingEdit(false);
+    }
+  };
+
+  const startEditReply = (r: any) => { setEditReplyId(r.id); setReplyDraft(r.text || ''); setReplyErr(''); };
+
+  const saveReplyEdit = async (id: string) => {
+    const body = replyDraft.trim();
+    if (!body || savingReply) return;
+    setSavingReply(true);
+    try {
+      await updateDoc(doc(db, 'feedback_threads', thread.id, 'replies', id), {
+        text: body.slice(0, 4000),
+        updatedAt: serverTimestamp(),
+      });
+      setEditReplyId(null);
+      setReplyDraft('');
+    } catch (e: any) {
+      console.error('Edit reply failed:', e);
+      // Chưa chạy supabase-reply-edit.sql thì thiếu cột updatedAt / policy update.
+      setReplyErr(
+        /updatedAt/.test(e?.message || '')
+          ? 'Chưa chạy SQL bật chức năng sửa phản hồi trên Supabase.'
+          : e?.message || 'Sửa phản hồi thất bại.'
+      );
+    } finally {
+      setSavingReply(false);
+    }
+  };
+
+  const removeReply = async (id: string) => {
+    if (!window.confirm('Xoá phản hồi này? Thao tác không khôi phục được.')) return;
+    try {
+      await deleteDoc(doc(db, 'feedback_threads', thread.id, 'replies', id));
+    } catch (e) {
+      console.error('Delete reply failed:', e);
     }
   };
 
@@ -849,13 +889,78 @@ function FeedbackDetail({
                     <span className="text-caption font-semibold text-ink-700">{mine ? 'Bạn' : r.authorName}</span>
                     {r.isAdmin && <span className="text-[10px] font-semibold text-brand-600 uppercase tracking-wide">Quản trị</span>}
                     <span className="text-[11px] text-ink-400">{fmtTime(r.createdAt)}</span>
+                    {r.updatedAt && <span className="text-[11px] text-ink-400 italic">· đã sửa</span>}
                   </div>
-                  <div className={cn(
-                    'px-4 py-2.5 rounded-lg text-body-sm whitespace-pre-wrap break-words',
-                    r.isAdmin ? 'bg-brand-50 border border-brand-100 text-ink-800' : 'bg-white border border-ink-200 text-ink-800'
-                  )}>
-                    {r.text}
-                  </div>
+
+                  {editReplyId === r.id ? (
+                    /* --- Đang sửa phản hồi --- */
+                    <div className="w-full min-w-[260px] bg-white border border-brand-300 rounded-lg p-2">
+                      <textarea
+                        value={replyDraft}
+                        onChange={(e) => setReplyDraft(e.target.value)}
+                        rows={3}
+                        maxLength={4000}
+                        autoFocus
+                        className="w-full resize-y px-3 py-2 text-body-sm text-ink-800 bg-transparent outline-none"
+                      />
+                      {replyErr && (
+                        <p className="text-[12px] text-danger px-3 pb-1">{replyErr}</p>
+                      )}
+                      <div className="flex gap-2 justify-end pt-1">
+                        <button
+                          onClick={() => { setEditReplyId(null); setReplyDraft(''); setReplyErr(''); }}
+                          className="ui-btn ui-btn-ghost h-8 px-3 text-caption"
+                        >
+                          Huỷ
+                        </button>
+                        <button
+                          onClick={() => saveReplyEdit(r.id)}
+                          disabled={!replyDraft.trim() || savingReply}
+                          className="ui-btn ui-btn-primary h-8 px-3 text-caption disabled:opacity-40 disabled:cursor-not-allowed"
+                        >
+                          {savingReply ? 'Đang lưu…' : 'Lưu'}
+                        </button>
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="group/reply flex items-end gap-1.5">
+                      {mine && (
+                        /* Nút của mình nằm bên trái bong bóng (bong bóng canh phải) */
+                        <div className="flex items-center gap-0.5 opacity-0 group-hover/reply:opacity-100 transition-opacity">
+                          <button
+                            onClick={() => startEditReply(r)}
+                            className="w-7 h-7 flex items-center justify-center rounded-md text-ink-300 hover:text-brand-600 hover:bg-brand-50"
+                            title="Sửa phản hồi"
+                          >
+                            <Pencil size={13} />
+                          </button>
+                          <button
+                            onClick={() => removeReply(r.id)}
+                            className="w-7 h-7 flex items-center justify-center rounded-md text-ink-300 hover:text-danger hover:bg-danger/5"
+                            title="Xoá phản hồi"
+                          >
+                            <Trash2 size={13} />
+                          </button>
+                        </div>
+                      )}
+                      <div className={cn(
+                        'px-4 py-2.5 rounded-lg text-body-sm whitespace-pre-wrap break-words',
+                        r.isAdmin ? 'bg-brand-50 border border-brand-100 text-ink-800' : 'bg-white border border-ink-200 text-ink-800'
+                      )}>
+                        {r.text}
+                      </div>
+                      {!mine && isAdmin && (
+                        /* Admin chỉ được XOÁ phản hồi của người khác, không sửa lời họ */
+                        <button
+                          onClick={() => removeReply(r.id)}
+                          className="w-7 h-7 shrink-0 flex items-center justify-center rounded-md text-ink-300 hover:text-danger hover:bg-danger/5 opacity-0 group-hover/reply:opacity-100 transition-opacity"
+                          title="Xoá phản hồi"
+                        >
+                          <Trash2 size={13} />
+                        </button>
+                      )}
+                    </div>
+                  )}
                 </div>
               </div>
             );

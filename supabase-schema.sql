@@ -183,8 +183,10 @@ create table if not exists public.feedback_replies (
   "authorName" text,
   "authorEmail" text,
   "isAdmin"    boolean default false,
-  "createdAt"  timestamptz default now()
+  "createdAt"  timestamptz default now(),
+  "updatedAt"  timestamptz
 );
+alter table public.feedback_replies add column if not exists "updatedAt" timestamptz;
 -- Bổ sung cột cho DB đã tạo trước đó (idempotent).
 alter table public.feedback_replies add column if not exists "authorEmail" text;
 alter table public.feedback_replies add column if not exists "isAdmin" boolean default false;
@@ -205,7 +207,15 @@ create policy reply_insert on public.feedback_replies
 drop policy if exists reply_delete on public.feedback_replies;
 create policy reply_delete on public.feedback_replies
   for delete to authenticated using ("authorId" = auth.uid() or public.is_admin());
--- (không có policy update → nội dung phản hồi bất biến)
+-- SỬA: chỉ chính người viết. Admin không sửa lời người khác (chỉ được xoá).
+drop policy if exists reply_update on public.feedback_replies;
+create policy reply_update on public.feedback_replies
+  for update to authenticated
+  using ("authorId" = auth.uid())
+  with check (
+    "authorId" = auth.uid()
+    and ("isAdmin" is not true or public.is_admin())
+  );
 
 -- =====================================================================
 --  SURVEYS  (khảo sát: câu hỏi Có/Không + trả lời tự do — chỉ admin tạo)
