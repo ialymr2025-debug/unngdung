@@ -157,6 +157,12 @@ const usernameToEmail = (u: string) => `${u.trim().toLowerCase()}@${LOGIN_DOMAIN
 //  Lưu ở localStorage của máy — mục đích là chặn dò mật khẩu thủ công trên
 //  chính thiết bị đó, KHÔNG phải hàng rào bảo mật phía máy chủ.
 // ---------------------------------------------------------------------------
+// Tên hàm Edge Function đếm số lần sai phía máy chủ. LƯU Ý: Supabase có thể
+// tự đặt slug khác với tên hiển thị — phải điền đúng slug trong URL.
+const LOGIN_GUARD_FN = 'login-guard';
+// Nếu hàm chưa deploy, lần gọi đầu mất vài giây thử lại rồi mới quay về cách
+// cũ. Ghi nhớ để những lần sau khỏi chờ lại từ đầu.
+let loginGuardUnavailable = false;
 const MAX_LOGIN_FAILS = 5;
 const LOCK_MINUTES = 10;
 const lockKey = (u: string) => `ialy.lock.${u.trim().toLowerCase()}`;
@@ -1055,11 +1061,60 @@ export default function App() {
     }
     setLoginLoading(true);
     try {
-      const { error } = await supabase.auth.signInWithPassword({
-        email: usernameToEmail(username),
-        password: loginPassword,
-      });
-      if (error) throw error;
+      // Đăng nhập qua Edge Function để số lần nhập sai được đếm PHÍA MÁY CHỦ
+      // (xoá bộ nhớ trình duyệt không lách được). Nếu hàm chưa deploy thì
+      // quay về cách gọi trực tiếp, lúc đó chỉ còn bộ đếm ở máy.
+      let guarded = false;
+      try {
+        if (loginGuardUnavailable) throw new Error('login-guard chưa sẵn sàng');
+        const { data, error: fnErr } = await supabase.functions.invoke(LOGIN_GUARD_FN, {
+          body: { username, password: loginPassword },
+        });
+
+        // Lỗi HTTP: đọc phần thân để lấy đúng câu thông báo và thời gian khoá.
+        if (fnErr) {
+          const ctx: any = (fnErr as any).context;
+          const payload = ctx && typeof ctx.json === 'function' ? await ctx.json().catch(() => null) : null;
+          if (payload?.locked) {
+            const until = Date.now() + Number(payload.retryAfterMs || LOCK_MINUTES * 60 * 1000);
+            writeLock(username, { fails: MAX_LOGIN_FAILS, until });
+            setLockUntil(until);
+            setLoginLoading(false);
+            return;
+          }
+          if (payload?.error) {
+            // Hàm có chạy và đã từ chối → tin theo kết quả của máy chủ.
+            const left = typeof payload.remaining === 'number'
+              ? ` Còn ${payload.remaining} lần thử trước khi bị khoá ${LOCK_MINUTES} phút.`
+              : '';
+            setLoginError(payload.error + left);
+            setLoginLoading(false);
+            return;
+          }
+          throw fnErr;   // không đọc được phần thân → coi như hàm chưa sẵn sàng
+        }
+
+        if (data?.ok && data.access_token && data.refresh_token) {
+          const { error: sessErr } = await supabase.auth.setSession({
+            access_token: data.access_token,
+            refresh_token: data.refresh_token,
+          });
+          if (sessErr) throw sessErr;
+          guarded = true;
+        }
+      } catch (fnFail) {
+        // Hàm chưa deploy hoặc không gọi được: không chặn người dùng đăng nhập.
+        loginGuardUnavailable = true;
+        console.warn('login-guard không dùng được, dùng đăng nhập trực tiếp:', fnFail);
+      }
+
+      if (!guarded) {
+        const { error } = await supabase.auth.signInWithPassword({
+          email: usernameToEmail(username),
+          password: loginPassword,
+        });
+        if (error) throw error;
+      }
       clearLock(username);        // đăng nhập được thì xoá bộ đếm sai
       setLockUntil(0);
       // Đánh dấu đây là lần đăng nhập chủ động để effect ghi nhật ký "Đăng nhập".
