@@ -21,7 +21,10 @@ type AccountRow = {
   lastSignInAt: string | null;
 };
 
-const FN = 'admin-reset-password';
+// Tên Edge Function đã deploy trên Supabase. Trình soạn thảo của Supabase tự
+// sinh tên ngẫu nhiên khi tạo hàm, nên tên thật là 'bright-service'. Nếu sau
+// này deploy lại với tên rõ nghĩa hơn thì chỉ cần sửa đúng dòng này.
+const FN = 'bright-service';
 
 export const AccountManager: React.FC<{ logActivity?: (a: string, d: string) => void }> = ({ logActivity }) => {
   const [users, setUsers] = useState<AccountRow[]>([]);
