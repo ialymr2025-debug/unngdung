@@ -15,6 +15,8 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.45.4';
 // Chỉ email này được phép. So sánh sau khi hạ chữ thường.
 const SUPER_ADMIN_EMAIL = 'admin@ialy.local';
 const MIN_PASSWORD_LEN = 6;
+// Đuôi email giả dùng cho đăng nhập bằng tên (không có hộp thư thật).
+const LOGIN_DOMAIN = 'ialy.local';
 
 const cors = {
   'Access-Control-Allow-Origin': '*',
@@ -95,6 +97,64 @@ Deno.serve(async (req: Request) => {
       if (error) return json({ error: error.message }, 500);
 
       return json({ ok: true, email: data.user?.email ?? null });
+    }
+
+    // --- Tạo tài khoản mới ---
+    if (action === 'create') {
+      const b = body as Record<string, unknown>;
+      const username = String(b.username ?? '').trim().toLowerCase();
+      const password = String(b.password ?? '');
+      const fullName = String(b.fullName ?? '').trim();
+      const title = String(b.title ?? '').trim();
+      const team = String(b.team ?? '').trim();
+
+      // Tên đăng nhập trở thành phần trước @ của email nên phải sạch ký tự lạ.
+      if (!/^[a-z0-9._-]{3,32}$/.test(username)) {
+        return json({ error: 'Tên đăng nhập chỉ gồm chữ thường, số, dấu chấm, gạch dưới hoặc gạch ngang (3–32 ký tự).' }, 400);
+      }
+      if (password.length < MIN_PASSWORD_LEN) {
+        return json({ error: `Mật khẩu phải từ ${MIN_PASSWORD_LEN} ký tự trở lên.` }, 400);
+      }
+
+      const { data, error } = await admin.auth.admin.createUser({
+        email: `${username}@${LOGIN_DOMAIN}`,
+        password,
+        email_confirm: true, // không có hộp thư thật, xác nhận sẵn để đăng nhập được ngay
+        user_metadata: {
+          full_name: fullName || username,
+          title: title || null,
+          team: team || null,
+        },
+      });
+      if (error) {
+        const dup = /already been registered|duplicate/i.test(error.message);
+        return json({ error: dup ? 'Tên đăng nhập này đã tồn tại.' : error.message }, dup ? 409 : 500);
+      }
+      return json({ ok: true, id: data.user?.id ?? null, username });
+    }
+
+    // --- Xoá tài khoản ---
+    if (action === 'delete') {
+      const userId = String((body as Record<string, unknown>).userId ?? '');
+      if (!userId) return json({ error: 'Thiếu mã tài khoản.' }, 400);
+      if (userId === caller.user.id) {
+        return json({ error: 'Không thể tự xoá tài khoản quản trị đang dùng.' }, 400);
+      }
+
+      // Chặn xoá nhầm tài khoản quản trị cao nhất, kể cả khi nó có id khác.
+      const { data: victim } = await admin.auth.admin.getUserById(userId);
+      if ((victim?.user?.email ?? '').toLowerCase() === SUPER_ADMIN_EMAIL) {
+        return json({ error: 'Không thể xoá tài khoản quản trị cao nhất.' }, 400);
+      }
+      const username = (victim?.user?.email ?? '').split('@')[0];
+
+      const { error } = await admin.auth.admin.deleteUser(userId);
+      if (error) return json({ error: error.message }, 500);
+
+      // Dọn luôn bộ đếm đăng nhập sai để tên cũ không mang khoá sang chủ mới.
+      if (username) await admin.from('login_attempts').delete().eq('username', username);
+
+      return json({ ok: true, username });
     }
 
     return json({ error: 'Hành động không hợp lệ.' }, 400);
