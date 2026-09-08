@@ -329,6 +329,8 @@ export default function App() {
   const [changePwOpen, setChangePwOpen] = useState(false);
   const [newPw, setNewPw] = useState('');
   const [newPw2, setNewPw2] = useState('');
+  // Cho xem mật khẩu đang gõ để đối chiếu, đỡ gõ nhầm rồi không hiểu vì sao báo lỗi.
+  const [showNewPw, setShowNewPw] = useState(false);
   const [pwLoading, setPwLoading] = useState(false);
   // Cập nhật hồ sơ: tên, chức vụ, kíp
   const [profileOpen, setProfileOpen] = useState(false);
@@ -1589,7 +1591,7 @@ export default function App() {
                         Cập nhật hồ sơ
                       </button>
                       <button
-                        onClick={() => { setUserMenuOpen(false); setChangePwOpen(true); }}
+                        onClick={() => { setUserMenuOpen(false); setShowNewPw(false); setChangePwOpen(true); }}
                         className="w-full flex items-center gap-2.5 px-4 py-3 text-body-sm text-ink-600 hover:bg-ink-50 hover:text-brand-600 transition-colors border-b border-ink-100"
                       >
                         <ShieldCheck size={16} />
@@ -1712,7 +1714,7 @@ export default function App() {
                   Cập nhật hồ sơ
                 </button>
                 <button
-                  onClick={() => { setMobileNavOpen(false); setChangePwOpen(true); }}
+                  onClick={() => { setMobileNavOpen(false); setShowNewPw(false); setChangePwOpen(true); }}
                   className="w-full flex items-center gap-2.5 px-4 py-3 rounded-md text-body-sm text-ink-600 hover:bg-ink-50 hover:text-brand-600 transition-colors"
                 >
                   <ShieldCheck size={16} />
@@ -2166,25 +2168,47 @@ export default function App() {
                   </div>
                   <div>
                     <label className="block text-[13px] font-medium text-ink-black mb-1.5">Mật khẩu mới</label>
-                    <input
-                      type="password"
-                      autoComplete="new-password"
-                      value={newPw}
-                      onChange={(e) => setNewPw(e.target.value)}
-                      placeholder="Tối thiểu 6 ký tự"
-                      className="w-full px-4 py-2.5 rounded-xl border border-hairline bg-white text-ink-black focus:outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20 transition"
-                    />
+                    <div className="relative">
+                      <input
+                        type={showNewPw ? 'text' : 'password'}
+                        autoComplete="new-password"
+                        value={newPw}
+                        onChange={(e) => setNewPw(e.target.value)}
+                        placeholder="Tối thiểu 6 ký tự"
+                        className="w-full pl-4 pr-12 py-2.5 rounded-xl border border-hairline bg-white text-ink-black focus:outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20 transition"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowNewPw((v) => !v)}
+                        className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1.5 rounded-md text-ink-400 hover:text-brand-600 hover:bg-ink-50 transition"
+                        aria-label={showNewPw ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
+                        title={showNewPw ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
+                      >
+                        {showNewPw ? <EyeOff size={17} /> : <Eye size={17} />}
+                      </button>
+                    </div>
                   </div>
                   <div>
                     <label className="block text-[13px] font-medium text-ink-black mb-1.5">Xác nhận mật khẩu mới</label>
-                    <input
-                      type="password"
-                      autoComplete="new-password"
-                      value={newPw2}
-                      onChange={(e) => setNewPw2(e.target.value)}
-                      placeholder="Nhập lại mật khẩu mới"
-                      className="w-full px-4 py-2.5 rounded-xl border border-hairline bg-white text-ink-black focus:outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20 transition"
-                    />
+                    <div className="relative">
+                      <input
+                        type={showNewPw ? 'text' : 'password'}
+                        autoComplete="new-password"
+                        value={newPw2}
+                        onChange={(e) => setNewPw2(e.target.value)}
+                        placeholder="Nhập lại mật khẩu mới"
+                        className="w-full pl-4 pr-12 py-2.5 rounded-xl border border-hairline bg-white text-ink-black focus:outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20 transition"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowNewPw((v) => !v)}
+                        className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1.5 rounded-md text-ink-400 hover:text-brand-600 hover:bg-ink-50 transition"
+                        aria-label={showNewPw ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
+                        title={showNewPw ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
+                      >
+                        {showNewPw ? <EyeOff size={17} /> : <Eye size={17} />}
+                      </button>
+                    </div>
                   </div>
                   <div className="flex gap-2 pt-1">
                     <button type="button" onClick={() => setChangePwOpen(false)} className="flex-1 px-4 py-2.5 rounded-xl border border-hairline text-ink-600 hover:bg-ink-50 transition text-body-sm">
