@@ -2435,53 +2435,18 @@ export default function App() {
 // ═══════════════════════════════════════
 
 /**
- * Mở mục bằng cách rê chuột (desktop), vẫn giữ bấm để mở/ghim trên mọi thiết bị.
- * - Thiết bị cảm ứng (không có hover thật) giữ nguyên hành vi bấm như cũ.
- * - Có độ trễ vào/ra để tránh nhấp nháy khi lướt chuột ngang qua.
+ * Mở/đóng mục bằng CÁCH BẤM.
+ * Trước đây chỉ rê chuột qua là tự xổ ra, lướt ngang danh sách thì các mục
+ * bật lên lung tung. Nay phải bấm mới hiện mục con — giống nhau trên máy
+ * tính lẫn điện thoại. Giữ nguyên tên hàm và `hoverProps` (nay rỗng) để
+ * không phải sửa những nơi đang dùng.
  */
-function useHoverExpand(openDelay = 90, closeDelay = 220) {
+function useHoverExpand() {
   const [pinned, setPinned] = useState(false);
-  const [hovered, setHovered] = useState(false);
-  const enterTimer = useRef<number | null>(null);
-  const leaveTimer = useRef<number | null>(null);
 
-  const canHover = useMemo(
-    () =>
-      typeof window !== 'undefined' &&
-      typeof window.matchMedia === 'function' &&
-      window.matchMedia('(hover: hover) and (pointer: fine)').matches,
-    []
-  );
+  const toggle = useCallback(() => setPinned((v) => !v), []);
 
-  const clearTimers = useCallback(() => {
-    if (enterTimer.current) { window.clearTimeout(enterTimer.current); enterTimer.current = null; }
-    if (leaveTimer.current) { window.clearTimeout(leaveTimer.current); leaveTimer.current = null; }
-  }, []);
-
-  useEffect(() => clearTimers, [clearTimers]);
-
-  const hoverProps = canHover
-    ? {
-        onMouseEnter: () => {
-          clearTimers();
-          enterTimer.current = window.setTimeout(() => setHovered(true), openDelay);
-        },
-        onMouseLeave: () => {
-          clearTimers();
-          leaveTimer.current = window.setTimeout(() => setHovered(false), closeDelay);
-        },
-      }
-    : {};
-
-  // Bấm: đang mở thì đóng, đang đóng thì mở & ghim lại (không tự đóng khi rời chuột)
-  const toggle = useCallback(() => {
-    clearTimers();
-    if (pinned) { setPinned(false); setHovered(false); }
-    else if (hovered) { setHovered(false); }
-    else { setPinned(true); }
-  }, [pinned, hovered, clearTimers]);
-
-  return { expanded: pinned || hovered, pinned, toggle, hoverProps };
+  return { expanded: pinned, pinned, toggle, hoverProps: {} as Record<string, never> };
 }
 
 function AccordionCard({ id, num, title, badge, color, children, href }: any) {
