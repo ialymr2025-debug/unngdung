@@ -726,6 +726,26 @@ const fetchWithTimeout = async (url: string, timeout = 60000, maxRetries = 3) =>
   });
 
   // Google Sheet Edit Notification Webhook (Option 1)
+  // SSO sang ltc.pxvhialy.vn: lay token mot lan roi tra ve URL dich.
+  // Secret giu o server, khong lo ra frontend.
+  app.get("/api/sso/ltc", async (req, res) => {
+    const secret = process.env.LTC_SSO_SECRET;
+    const ltcUrl = process.env.LTC_URL || "https://ltc.pxvhialy.vn";
+    if (!secret) return res.status(503).json({ ok: false, error: "Chua cau hinh SSO" });
+    try {
+      const r = await fetch(`${ltcUrl}/api/sso/token`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ secret, username: "vhialy" })
+      });
+      const data: any = await r.json();
+      if (!data.ok) return res.status(502).json({ ok: false, error: data.error });
+      res.json({ ok: true, url: `${ltcUrl}/api/sso/login?token=${data.token}` });
+    } catch (e: any) {
+      res.status(502).json({ ok: false, error: e.message });
+    }
+  });
+
   app.post("/api/notify-sheet-change", async (req, res) => {
     const record: any = {
       timestamp: new Date().toISOString(),

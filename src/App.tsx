@@ -409,9 +409,30 @@ export default function App() {
   const lastOpenRef = useRef<{ href: string; at: number }>({ href: '', at: 0 });
   useEffect(() => {
     if (!user) return;
-    const onDocClick = (e: MouseEvent) => {
+    const onDocClick = async (e: MouseEvent) => {
       const a = (e.target as HTMLElement | null)?.closest?.('a[target="_blank"]') as HTMLAnchorElement | null;
       if (!a) return;
+      const rawHref = a.getAttribute('href') || '';
+
+      // SSO sang ltc.pxvhialy.vn: lay token tu server roi mo tab moi.
+      if (rawHref === 'sso:ltc') {
+        e.preventDefault();
+        e.stopPropagation();
+        try {
+          const r = await fetch('/api/sso/ltc');
+          const data = await r.json();
+          if (data.ok && data.url) {
+            window.open(data.url, '_blank', 'noopener,noreferrer');
+          } else {
+            // Fallback: mo thang ltc neu SSO hong
+            window.open('https://ltc.pxvhialy.vn', '_blank', 'noopener,noreferrer');
+          }
+        } catch {
+          window.open('https://ltc.pxvhialy.vn', '_blank', 'noopener,noreferrer');
+        }
+        return;
+      }
+
       const href = a.href || '';
       if (!href || href.startsWith('javascript:')) return;
       // Bỏ qua trùng lặp trong 1.5s (một số thao tác phát sinh nhiều sự kiện).

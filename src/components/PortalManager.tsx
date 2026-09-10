@@ -773,7 +773,7 @@ export default function PortalManager() {
             { icon: '✍️', label: 'Góp Ý Quy Trình, Quy Định', href: 'https://docs.google.com/document/d/1e5kKATyn7GnpaUe49BALOvm_tMfwk1TodfQprkUKlzI/edit' }
           ]
         },
-        { category: 'qt', num: '06', title: 'Tạo Lịch Đổi Ca, Đơn Nghỉ Phép', badge: 'Link', color: 'grn', order: 6, href: 'https://truccavanhanhialy.vercel.app/' },
+        { category: 'qt', num: '06', title: 'Tạo Lịch Đổi Ca, Đơn Nghỉ Phép', badge: 'Link', color: 'grn', order: 6, href: 'sso:ltc' },
         { category: 'qt', num: '07', title: 'Lệnh Hành Chính, Lệnh Kỹ Thuật', badge: 'Link', color: 'grn', order: 7, href: 'https://docs.google.com/spreadsheets/d/1CniRcNXsQk_Tmgzic8XRN9rmEDZBG545/edit?gid=1608148786' },
 
         // CATEGORY: AT
