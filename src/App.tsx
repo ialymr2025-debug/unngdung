@@ -424,10 +424,13 @@ export default function App() {
           if (data.ok && data.url) {
             window.open(data.url, '_blank', 'noopener,noreferrer');
           } else {
-            // Fallback: mo thang ltc neu SSO hong
+            // Van mo duoc trang, nhung phai dang nhap tay. In ly do ra console
+            // — neu nuot lang le thi khong ai biet SSO dang hong o dau.
+            console.error('SSO ltc that bai:', data.error || `HTTP ${r.status}`);
             window.open('https://ltc.pxvhialy.vn', '_blank', 'noopener,noreferrer');
           }
-        } catch {
+        } catch (err) {
+          console.error('SSO ltc khong goi duoc:', err);
           window.open('https://ltc.pxvhialy.vn', '_blank', 'noopener,noreferrer');
         }
         return;
