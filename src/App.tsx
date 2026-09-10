@@ -414,10 +414,18 @@ export default function App() {
       if (!a) return;
       const rawHref = a.getAttribute('href') || '';
 
-      // SSO sang ltc.pxvhialy.vn: lay token tu server roi mo tab moi.
-      if (rawHref === 'sso:ltc') {
+      // SSO sang ung dung lich truc ca. Nhan dien theo DIA CHI DICH chu khong
+      // theo mot chuoi danh dau: cac muc portal duoc luu trong bang portal_items
+      // tren Supabase, nen sua mang mac dinh trong ma nguon khong doi duoc muc
+      // dang chay. Bat ca ten mien cu lan moi de nguoi quan tri khong phai sua
+      // lai duong dan da luu.
+      const dichSSO = /(^|\.)ltc\.pxvhialy\.vn$|(^|\.)truccavanhanhialy\.vercel\.app$/i;
+      let hostDich = '';
+      try { hostDich = new URL(a.href).hostname; } catch { /* href khong hop le */ }
+      if (rawHref === 'sso:ltc' || dichSSO.test(hostDich)) {
         e.preventDefault();
         e.stopPropagation();
+        const duPhong = 'https://ltc.pxvhialy.vn';
         try {
           const r = await fetch('/api/sso/ltc');
           const data = await r.json();
@@ -427,11 +435,11 @@ export default function App() {
             // Van mo duoc trang, nhung phai dang nhap tay. In ly do ra console
             // — neu nuot lang le thi khong ai biet SSO dang hong o dau.
             console.error('SSO ltc that bai:', data.error || `HTTP ${r.status}`);
-            window.open('https://ltc.pxvhialy.vn', '_blank', 'noopener,noreferrer');
+            window.open(duPhong, '_blank', 'noopener,noreferrer');
           }
         } catch (err) {
           console.error('SSO ltc khong goi duoc:', err);
-          window.open('https://ltc.pxvhialy.vn', '_blank', 'noopener,noreferrer');
+          window.open(duPhong, '_blank', 'noopener,noreferrer');
         }
         return;
       }
