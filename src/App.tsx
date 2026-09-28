@@ -122,6 +122,7 @@ import { generateOperationReport } from './services/exportService';
 import { INITIAL_TARGETS, INITIAL_REPORTS, REPORTERS } from './constants';
 import { Target, Report, TargetStatus } from './types';
 import { cn } from './lib/utils';
+import ShiftSchedule from './components/ShiftSchedule';
 import * as htmlToImage from 'html-to-image';
 
 // db được cung cấp bởi lớp shim Supabase (src/lib/fireshim.ts) và re-export
@@ -2596,8 +2597,15 @@ const LINK_ROW_STYLE: Record<number, { box: string; icon: string; text: string; 
   2: { box: 'gap-3 p-4 rounded-2xl', icon: 'text-base', text: 'text-[16px]', ext: 14 },
 };
 
+// Mục trong cổng mở công cụ tích hợp sẵn (thay cho link ngoài), khớp theo tên mục.
+const BUILTIN_TOOLS: Record<string, 'shift'> = {
+  'bảng phân ca trực': 'shift',
+};
+
 function LinkRow({ icon, label, href, desc, level = 2 }: any) {
   const st = LINK_ROW_STYLE[level] || LINK_ROW_STYLE[2];
+  const tool = BUILTIN_TOOLS[String(label || '').trim().toLowerCase()];
+  const [toolOpen, setToolOpen] = useState(false);
   const body = (
     <>
       <ItemIcon size={level === 2 ? 26 : 22} className="self-start" />
@@ -2609,6 +2617,22 @@ function LinkRow({ icon, label, href, desc, level = 2 }: any) {
       </span>
     </>
   );
+
+  if (tool) {
+    return (
+      <>
+        <button
+          type="button"
+          onClick={() => setToolOpen(true)}
+          className={cn('group w-full text-left flex items-center bg-paper-white border border-hairline hover:border-ink-black transition-colors', st.box)}
+        >
+          {body}
+          <span className="shrink-0 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-sky-100 text-sky-800 whitespace-nowrap">Xem lịch</span>
+        </button>
+        {toolOpen && <ShiftSchedule onClose={() => setToolOpen(false)} />}
+      </>
+    );
+  }
 
   if (!href) {
     return (
