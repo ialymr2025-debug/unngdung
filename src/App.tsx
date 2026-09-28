@@ -118,7 +118,6 @@ import { AuditCharts } from './components/AuditCharts';
 import { AdminMonitor } from './components/AdminMonitor';
 import { AdminManager } from './components/AdminManager';
 import EquipmentDefectsDashboard from './components/EquipmentDefectsDashboard';
-import { EvnLogoWidget } from './components/EvnLogoWidget';
 import { generateOperationReport } from './services/exportService';
 import { INITIAL_TARGETS, INITIAL_REPORTS, REPORTERS } from './constants';
 import { Target, Report, TargetStatus } from './types';
@@ -276,9 +275,9 @@ const VIEW_LABELS: Record<MainViewId, string> = {
 
 // Nav item desktop — tab corporate: gạch chân teal khi active
 const NAV_LINK =
-  'relative flex items-center gap-2 h-full px-3 lg:px-4 text-body-sm font-medium whitespace-nowrap transition-colors after:absolute after:left-3 after:right-3 after:-bottom-px after:h-[2px] after:rounded-full after:transition-transform after:origin-left';
-const NAV_LINK_ACTIVE = 'text-brand-700 after:bg-brand-600 after:scale-x-100';
-const NAV_LINK_IDLE = 'text-ink-500 hover:text-ink-800 after:bg-brand-600 after:scale-x-0 hover:after:scale-x-100';
+  'relative flex items-center gap-2 h-full px-3 lg:px-4 text-[12.5px] font-semibold uppercase tracking-[0.12em] whitespace-nowrap transition-colors after:absolute after:left-3 after:right-3 after:-bottom-px after:h-[2px] after:rounded-full after:transition-transform after:origin-left';
+const NAV_LINK_ACTIVE = 'text-white after:bg-white after:scale-x-100';
+const NAV_LINK_IDLE = 'text-white/65 hover:text-white after:bg-white after:scale-x-0 hover:after:scale-x-100';
 
 enum OperationType {
   CREATE = 'create',
@@ -429,6 +428,27 @@ export default function App() {
       const a = (e.target as HTMLElement | null)?.closest?.('a[target="_blank"]') as HTMLAnchorElement | null;
       if (!a) return;
       const rawHref = a.getAttribute('href') || '';
+
+      // SSO sang app Soát lỗi phiếu công tác: gửi kèm access token của phiên
+      // hiện tại sau dấu # (không bị gửi lên máy chủ nào). App đích xác thực
+      // lại với Supabase rồi cấp phiên riêng, nên hiện đúng tên người dùng.
+      // Nhận diện theo địa chỉ đích (VITE_SOATLOI_URL) vì mục portal lưu ở DB.
+      const soatLoiUrl = (import.meta.env.VITE_SOATLOI_URL || '').trim();
+      let hostSoatLoi = '';
+      try { hostSoatLoi = soatLoiUrl ? new URL(soatLoiUrl).hostname : ''; } catch { /* cấu hình sai */ }
+      let hostLink = '';
+      try { hostLink = new URL(a.href).hostname; } catch { /* href khong hop le */ }
+      if (hostSoatLoi && hostLink.toLowerCase() === hostSoatLoi.toLowerCase()) {
+        e.preventDefault();
+        e.stopPropagation();
+        const { data: sess } = await supabase.auth.getSession();
+        const token = sess?.session?.access_token;
+        const dich = new URL(a.href);
+        if (token) dich.hash = `sso=${encodeURIComponent(token)}`;
+        window.open(dich.toString(), '_blank', 'noopener,noreferrer');
+        logActivity('Xem file', 'Mở ứng dụng Soát lỗi phiếu công tác');
+        return;
+      }
 
       // SSO sang ung dung lich truc ca. Nhan dien theo DIA CHI DICH chu khong
       // theo mot chuoi danh dau: cac muc portal duoc luu trong bang portal_items
@@ -1381,44 +1401,53 @@ export default function App() {
     // Màn hình đăng nhập theo nhận diện EVN: thẻ trắng bo tròn, logo ngôi sao
     // bốn cánh, tiêu đề in hoa xanh đậm, ô nhập nền xám nhạt có icon.
     return (
-      <div className="fixed inset-0 z-50 overflow-y-auto bg-gradient-to-b from-[#eaf1fa] via-[#e4ecf7] to-[#d8e4f3] flex items-center justify-center p-4 sm:p-6">
+      <div className="fixed inset-0 z-50 overflow-y-auto bg-black flex items-center justify-center lg:justify-end p-4 sm:p-6 lg:pr-[7vw]">
+        {/* Nền video toàn màn hình kiểu spacex.com */}
+        <HeroVideo src="/videos/ialy-0041.mp4" poster="/videos/ialy-0041.jpg" className="fixed" />
+        <div className="fixed inset-0 bg-gradient-to-r from-black/75 via-black/35 to-black/60 pointer-events-none" />
+        <div className="hidden lg:block fixed left-[7vw] bottom-[12vh] max-w-[560px] text-white pointer-events-none">
+          <p className="text-[13px] font-semibold tracking-[0.35em] text-white/70 mb-4">CÔNG TY THUỶ ĐIỆN IALY</p>
+          <h2 className="font-display text-white text-[56px] xl:text-[68px] font-extrabold uppercase leading-[0.98] tracking-[-0.01em]">
+            Vận hành<br />an toàn – tin cậy
+          </h2>
+        </div>
         <motion.div
           initial={{ y: 14, opacity: 0 }}
           animate={{ y: 0, opacity: 1 }}
           transition={{ duration: 0.35 }}
-          className="w-full max-w-[420px] my-auto bg-white rounded-[26px] border border-[#dfe7f1] shadow-[0_24px_64px_-18px_rgba(11,61,145,0.32)] overflow-hidden"
+          className="relative w-full max-w-[420px] my-auto bg-black/55 backdrop-blur-xl border border-white/15 text-white overflow-hidden"
         >
           {/* ---- Đầu thẻ: logo EVN + tên ứng dụng ---- */}
-          <div className="px-7 sm:px-8 pt-7 pb-6 text-center bg-gradient-to-b from-white to-[#f7fafd]">
-            <div className="inline-flex items-center justify-center px-5 py-3 rounded-2xl border border-[#e3eaf3] bg-white shadow-[0_2px_10px_rgba(15,45,100,0.06)]">
+          <div className="px-7 sm:px-8 pt-7 pb-6 text-center">
+            <div className="inline-flex items-center justify-center px-4 py-2.5 bg-white">
               {/* Logo EVN (đã gồm chữ EVN + tên tập đoàn) — đặt trong public/ */}
               <img
                 src="/evn-logo.png"
                 alt="Logo Tập đoàn Điện lực Việt Nam"
                 width={132}
                 height={132}
-                className="w-[132px] h-auto select-none"
+                className="w-[110px] h-auto select-none"
                 draggable={false}
               />
             </div>
 
-            <h1 className="mt-5 text-[24px] sm:text-[27px] font-extrabold uppercase leading-[1.16] tracking-[-0.01em] text-[#0b3d91]">
+            <h1 className="mt-5 text-[22px] sm:text-[25px] font-extrabold uppercase leading-[1.16] tracking-[0.02em] text-white">
               Cổng thông tin & Tiện ích
               <br />
               Vận hành Ialy
             </h1>
           </div>
 
-          <div className="h-px bg-[#e8edf4]" />
+          <div className="h-px bg-white/15" />
 
           {/* ---- Biểu mẫu đăng nhập ---- */}
           <form onSubmit={handleLogin} className="px-7 sm:px-8 py-6 space-y-4">
             <div>
-              <label htmlFor="login-user" className="block text-[11px] font-bold tracking-[0.11em] text-[#64748b] mb-2">
+              <label htmlFor="login-user" className="block text-[11px] font-bold tracking-[0.2em] text-white/70 mb-2">
                 TÊN ĐĂNG NHẬP
               </label>
               <div className="relative">
-                <UserIcon size={17} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#94a3b8] pointer-events-none" />
+                <UserIcon size={17} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-white/50 pointer-events-none" />
                 <input
                   id="login-user"
                   type="text"
@@ -1426,17 +1455,17 @@ export default function App() {
                   value={loginEmail}
                   onChange={(e) => { setLoginEmail(e.target.value); if (loginError) setLoginError(''); }}
                   placeholder="Tên đăng nhập"
-                  className="w-full pl-11 pr-4 py-3 rounded-xl bg-[#f1f5f9] border border-transparent text-[15px] text-[#1e293b] placeholder:text-[#a3b0c2] focus:outline-none focus:bg-white focus:border-[#0d52a8] focus:ring-4 focus:ring-[#0d52a8]/10 transition"
+                  className="w-full pl-11 pr-4 py-3 bg-white/10 border border-white/20 text-[15px] text-white placeholder:text-white/40 focus:outline-none focus:bg-white/15 focus:border-white transition"
                 />
               </div>
             </div>
 
             <div>
-              <label htmlFor="login-pass" className="block text-[11px] font-bold tracking-[0.11em] text-[#64748b] mb-2">
+              <label htmlFor="login-pass" className="block text-[11px] font-bold tracking-[0.2em] text-white/70 mb-2">
                 MẬT KHẨU
               </label>
               <div className="relative">
-                <Lock size={17} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#94a3b8] pointer-events-none" />
+                <Lock size={17} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-white/50 pointer-events-none" />
                 <input
                   id="login-pass"
                   type={showPw ? 'text' : 'password'}
@@ -1444,12 +1473,12 @@ export default function App() {
                   value={loginPassword}
                   onChange={(e) => { setLoginPassword(e.target.value); if (loginError) setLoginError(''); }}
                   placeholder="••••••••"
-                  className="w-full pl-11 pr-12 py-3 rounded-xl bg-[#f1f5f9] border border-transparent text-[15px] text-[#1e293b] placeholder:text-[#a3b0c2] focus:outline-none focus:bg-white focus:border-[#0d52a8] focus:ring-4 focus:ring-[#0d52a8]/10 transition"
+                  className="w-full pl-11 pr-12 py-3 bg-white/10 border border-white/20 text-[15px] text-white placeholder:text-white/40 focus:outline-none focus:bg-white/15 focus:border-white transition"
                 />
                 <button
                   type="button"
                   onClick={() => setShowPw((v) => !v)}
-                  className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1.5 rounded-md text-[#94a3b8] hover:text-[#0d52a8] hover:bg-[#e8eff8] transition"
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1.5 text-white/60 hover:text-white hover:bg-white/10 transition"
                   aria-label={showPw ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
                 >
                   {showPw ? <EyeOff size={17} /> : <Eye size={17} />}
@@ -1466,19 +1495,19 @@ export default function App() {
               />
               <span
                 className={cn(
-                  'w-[22px] h-[22px] rounded-md border-2 flex items-center justify-center shrink-0 transition',
-                  rememberMe ? 'bg-[#0d52a8] border-[#0d52a8]' : 'bg-white border-[#cbd5e1]'
+                  'w-[20px] h-[20px] border-2 flex items-center justify-center shrink-0 transition',
+                  rememberMe ? 'bg-white border-white' : 'bg-transparent border-white/50'
                 )}
               >
-                {rememberMe && <Check size={14} className="text-white" strokeWidth={3.5} />}
+                {rememberMe && <Check size={14} className="text-black" strokeWidth={3.5} />}
               </span>
-              <span className="text-[12px] font-bold tracking-[0.07em] text-[#475569]">GHI NHỚ ĐĂNG NHẬP</span>
+              <span className="text-[12px] font-bold tracking-[0.12em] text-white/80">GHI NHỚ ĐĂNG NHẬP</span>
             </label>
 
             {(locked || loginError) && (
               <div
                 role="alert"
-                className="flex items-start gap-2.5 px-3.5 py-3 rounded-xl bg-[#fdecec] border border-[#f5c2c2] text-[13.5px] leading-snug text-[#b3261e]"
+                className="flex items-start gap-2.5 px-3.5 py-3 bg-red-500/15 border border-red-400/50 text-[13.5px] leading-snug text-red-200"
               >
                 <AlertCircle size={16} className="shrink-0 mt-0.5" />
                 <span>
@@ -1492,7 +1521,7 @@ export default function App() {
             <button
               type="submit"
               disabled={loginLoading || locked}
-              className="w-full flex items-center justify-center gap-2.5 py-3.5 rounded-xl text-white text-[15px] font-bold tracking-[0.07em] bg-gradient-to-b from-[#1565c0] to-[#0d47a1] shadow-[0_10px_22px_-8px_rgba(13,71,161,0.6)] hover:from-[#1976d2] hover:to-[#1057b8] active:translate-y-px disabled:opacity-60 disabled:cursor-not-allowed transition"
+              className="w-full flex items-center justify-center gap-2.5 py-3.5 border-2 border-white text-white text-[14px] font-bold tracking-[0.2em] hover:bg-white hover:text-black active:translate-y-px disabled:opacity-60 disabled:cursor-not-allowed transition-colors duration-300"
             >
               {loginLoading ? (
                 'ĐANG ĐĂNG NHẬP…'
@@ -1503,17 +1532,17 @@ export default function App() {
               )}
             </button>
 
-            <p className="text-[12px] leading-relaxed text-center text-[#8593a8] pt-3 border-t border-[#eef2f7]">
+            <p className="text-[12px] leading-relaxed text-center text-white/50 pt-3 border-t border-white/10">
               Tài khoản do quản trị viên cấp. Liên hệ admin nếu cần quyền truy cập.
             </p>
           </form>
 
           {/* ---- Chân thẻ ---- */}
-          <div className="px-7 sm:px-8 py-4 bg-[#f4f7fb] border-t border-[#e8edf4] text-center">
-            <p className="text-[11px] leading-relaxed tracking-wide text-[#8593a8]">
+          <div className="px-7 sm:px-8 py-4 bg-black/40 border-t border-white/10 text-center">
+            <p className="text-[11px] leading-relaxed tracking-wide text-white/50">
               © 2026 CÔNG TY THUỶ ĐIỆN IALY – TẬP ĐOÀN ĐIỆN LỰC VIỆT NAM
             </p>
-            <p className="text-[10.5px] text-[#a8b4c5] mt-1">Phiên bản 2026.07.09</p>
+            <p className="text-[10.5px] text-white/35 mt-1">Phiên bản 2026.07.09</p>
           </div>
         </motion.div>
       </div>
@@ -1523,14 +1552,14 @@ export default function App() {
   return (
     <div className="flex flex-col h-screen overflow-hidden bg-paper-white font-sans">
       {/* ===================== APP SHELL — HEADER ===================== */}
-      <header className="shrink-0 z-[200] bg-white/95 backdrop-blur-md border-b border-ink-200">
+      <header className="shrink-0 z-[200] bg-black text-white border-b border-white/10">
         {/* Hàng chính */}
         <div className="h-16 flex items-center justify-between gap-3 px-4 sm:px-6 lg:px-8">
           {/* Trái: hamburger (mobile) + thương hiệu */}
           <div className="flex items-center gap-2 sm:gap-3 min-w-0">
             <button
               onClick={() => setMobileNavOpen(true)}
-              className="lg:hidden w-10 h-10 -ml-1 flex items-center justify-center rounded-md text-ink-600 hover:bg-ink-50 transition-colors"
+              className="lg:hidden w-10 h-10 -ml-1 flex items-center justify-center rounded-md text-white/80 hover:bg-white/10 transition-colors"
               aria-label="Mở menu điều hướng"
             >
               <Menu size={20} />
@@ -1538,8 +1567,8 @@ export default function App() {
             <button onClick={() => setMainView('portal')} className="flex items-center gap-2.5 shrink-0">
               <div className="w-9 h-9 rounded-md flex items-center justify-center text-white font-display font-bold text-[15px]" style={{ background: 'var(--gradient-brand)' }}>IA</div>
               <div className="flex-col hidden sm:flex text-left leading-none">
-                <span className="font-display font-bold text-[15px] text-ink-800">VHIALY</span>
-                <span className="text-[11px] text-ink-400 mt-1">Ứng dụng dùng chung</span>
+                <span className="font-display font-extrabold text-[16px] tracking-[0.28em] text-white">VHIALY</span>
+                <span className="text-[10px] tracking-[0.14em] uppercase text-white/50 mt-1">Ứng dụng dùng chung</span>
               </div>
             </button>
           </div>
@@ -1574,7 +1603,7 @@ export default function App() {
                 setEditingOneDriveUrl(oneDriveLoginUrl);
                 setIsOneDriveModalOpen(true);
               }}
-              className={cn('ui-btn text-body-sm py-2 px-3', isOneDriveVerified ? 'ui-btn-quiet' : 'ui-btn-ghost')}
+              className={cn('inline-flex items-center gap-2 text-[12px] font-semibold uppercase tracking-[0.1em] py-2 px-3 border transition-colors', isOneDriveVerified ? 'border-white/20 text-white/70 hover:text-white' : 'border-white text-white hover:bg-white hover:text-black')}
             >
               {isOneDriveVerified ? <CheckCircle2 size={15} /> : <Cloud size={15} />}
               <span className="hidden md:inline">{isOneDriveVerified ? 'Đã kết nối OneDrive' : 'Xác thực OneDrive'}</span>
@@ -1584,12 +1613,12 @@ export default function App() {
             <div className="relative">
               <button
                 onClick={() => setUserMenuOpen(o => !o)}
-                className="flex items-center gap-2 pl-1 pr-1.5 py-1 rounded-full hover:bg-ink-50 transition-colors"
+                className="flex items-center gap-2 pl-1 pr-1.5 py-1 rounded-full hover:bg-white/10 transition-colors"
               >
                 <div className="w-8 h-8 rounded-full bg-brand-100 text-brand-700 flex items-center justify-center text-[13px] font-semibold">
                   {user.email?.[0].toUpperCase()}
                 </div>
-                <ChevronDown size={15} className={cn('text-ink-400 transition-transform', userMenuOpen && 'rotate-180')} />
+                <ChevronDown size={15} className={cn('text-white/60 transition-transform', userMenuOpen && 'rotate-180')} />
               </button>
 
               <AnimatePresence>
@@ -1661,16 +1690,16 @@ export default function App() {
         </div>
 
         {/* Breadcrumb */}
-        <div className="h-9 flex items-center gap-2 px-4 sm:px-6 lg:px-8 border-t border-ink-100 bg-ink-50/60">
-          <button onClick={() => setMainView('portal')} className="flex items-center text-ink-400 hover:text-brand-600 transition-colors">
+        <div className="h-9 flex items-center gap-2 px-4 sm:px-6 lg:px-8 border-t border-white/10 bg-[#0b0b0b]">
+          <button onClick={() => setMainView('portal')} className="flex items-center text-white/50 hover:text-white transition-colors">
             <Home size={13} />
           </button>
-          <ChevronRight size={13} className="text-ink-300" />
-          <span className="text-caption font-medium text-ink-700">{VIEW_LABELS[mainView]}</span>
+          <ChevronRight size={13} className="text-white/30" />
+          <span className="text-[11.5px] font-semibold uppercase tracking-[0.12em] text-white/85">{VIEW_LABELS[mainView]}</span>
           {(() => {
             const sub =
               mainView === 'portal'
-                ? ({ kt: 'Kỹ thuật', qt: 'Quản trị', at: 'An toàn' } as Record<string, string>)[portalTab]
+                ? PORTAL_CAT_LABELS[portalTab]
                 : mainView === 'dashboard'
                 ? (dashboardSubTab === 'equipment-defects' ? 'Tồn tại thiết bị' : 'Biểu đồ vận hành')
                 : mainView === 'repository'
@@ -1678,8 +1707,8 @@ export default function App() {
                 : null;
             return sub ? (
               <>
-                <ChevronRight size={13} className="text-ink-300" />
-                <span className="text-caption text-ink-500 truncate max-w-[45vw] sm:max-w-[320px]">{sub}</span>
+                <ChevronRight size={13} className="text-white/30" />
+                <span className="text-[11.5px] uppercase tracking-[0.1em] text-white/50 truncate max-w-[45vw] sm:max-w-[320px]">{sub}</span>
               </>
             ) : null;
           })()}
@@ -1836,46 +1865,44 @@ export default function App() {
           exit={{ opacity: 0, y: -10 }}
           className="flex-1 flex flex-col overflow-y-auto custom-scrollbar bg-fog-white"
         >
-                {/* Hero section — editorial spread trên giấy trắng */}
-                <div className="bg-paper-white border-b border-hairline px-6 pt-14 pb-12 md:pt-20 md:pb-16 relative overflow-hidden shrink-0">
-                  <div className="relative z-10 max-w-[1200px] mx-auto">
-                    <div className="grid lg:grid-cols-[minmax(0,1fr)_360px] gap-10 lg:gap-16 items-center">
-                      <div>
-                        <h2 data-reveal className="steep-display text-[40px] sm:text-[54px] lg:text-[64px] text-ink-black mb-9">
-                          Cổng thông tin & Tiện ích <br />
-                          <span className="text-brand-700">Vận hành Ialy</span>
-                        </h2>
-
-                        <div data-reveal className="flex flex-wrap gap-2.5">
-                          {PORTAL_TABS.map((tab) => (
-                            <button
-                              key={tab.id}
-                              onClick={() => setPortalTab(tab.id)}
-                              className={cn(
-                                'steep-pill',
-                                portalTab === tab.id ? 'steep-pill-filled' : 'steep-pill-ghost'
-                              )}
-                            >
-                              {tab.tab}
-                            </button>
-                          ))}
-                        </div>
-                      </div>
-
-                      {/* Floating product artifact — ảnh nhà máy như một mảnh sản phẩm */}
-                      <div data-reveal="zoom" className="hidden lg:block steep-artifact p-3 rotate-1">
-                        <img
-                          src="https://i.ibb.co/jZ6dDJzT/z7116558150434-802a4bd8dff3b332930235031b93fc49.jpg"
-                          className="w-full h-[190px] object-cover rounded-xl"
-                          alt="Nhà máy Thuỷ điện Ialy"
-                          referrerPolicy="no-referrer"
-                        />
-                        <div className="flex items-baseline justify-between px-1.5 pt-3 pb-1">
-                          <span className="steep-tag">Công suất khả dụng</span>
-                          <span className="text-[20px] text-ink-black leading-none" style={{ fontWeight: 500 }}>1.080 MW</span>
-                        </div>
-                      </div>
+                {/* Hero kiểu spacex.com — hai màn video toàn khung */}
+                <section className="relative shrink-0 h-[calc(100vh-100px)] min-h-[520px] bg-black text-white overflow-hidden">
+                  <HeroVideo src="/videos/ialy-0041.mp4" poster="/videos/ialy-0041.jpg" />
+                  <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/20 to-black/30" />
+                  <div className="relative z-10 h-full max-w-[1400px] mx-auto px-6 sm:px-10 lg:px-16 flex flex-col justify-end pb-[10vh]">
+                    
+                    <h2 className="font-display text-white text-[40px] sm:text-[60px] lg:text-[76px] font-extrabold uppercase leading-[0.95] tracking-[-0.01em] max-w-[900px]">
+                    Cổng thông tin & Tiện ích<br />vận hành Ialy
+                    </h2>
+                    <div className="mt-8 flex flex-wrap gap-3">
+                      <button onClick={() => document.getElementById('portal-content')?.scrollIntoView({ behavior: 'smooth' })} className="spx-btn">Khám phá</button>
+                      <button onClick={() => setMainView('repository')} className="spx-btn spx-btn-dim">Thông báo</button>
                     </div>
+                  </div>
+                  <button
+                    onClick={() => document.getElementById('portal-content')?.scrollIntoView({ behavior: 'smooth' })}
+                    className="absolute bottom-6 left-1/2 -translate-x-1/2 z-10 text-white/60 hover:text-white animate-bounce"
+                    aria-label="Cuộn xuống"
+                  >
+                    <ChevronDown size={28} />
+                  </button>
+                </section>
+
+                {/* Thanh chọn nhóm — dính trên cùng khi cuộn */}
+                <div id="portal-content" className="shrink-0 bg-black border-t border-white/10 sticky top-0 z-40">
+                  <div className="max-w-7xl mx-auto px-6 flex gap-1 overflow-x-auto no-scrollbar">
+                    {PORTAL_TABS.map((tab) => (
+                      <button
+                        key={tab.id}
+                        onClick={() => setPortalTab(tab.id)}
+                        className={cn(
+                          'relative shrink-0 px-4 py-4 text-[12px] font-semibold uppercase tracking-[0.14em] transition-colors',
+                          portalTab === tab.id ? 'text-white after:absolute after:inset-x-4 after:bottom-0 after:h-[2px] after:bg-white' : 'text-white/55 hover:text-white'
+                        )}
+                      >
+                        {tab.tab}
+                      </button>
+                    ))}
                   </div>
                 </div>
 
@@ -2051,11 +2078,43 @@ export default function App() {
                   </AnimatePresence>
                 </div>
 
-                <div className="px-6 pb-20 max-w-[1200px] mx-auto w-full">
-                  <div className="rounded-3xl overflow-hidden">
-                    <EvnLogoWidget />
+                <section id="portal-section-2" className="relative shrink-0 min-h-[calc(100vh-100px)] bg-black text-white overflow-hidden">
+                  <HeroVideo src="/videos/ialy-0047.mp4" poster="/videos/ialy-0047.jpg" />
+                  <div className="absolute inset-0 bg-gradient-to-r from-black/85 via-black/50 to-black/30" />
+                  <div className="relative z-10 min-h-[calc(100vh-100px)] max-w-[1400px] mx-auto px-6 sm:px-10 lg:px-16 py-16 grid lg:grid-cols-[minmax(0,1fr)_400px] gap-12 lg:gap-20 items-center">
+                    <div>
+                      <p className="text-[12px] sm:text-[13px] font-semibold tracking-[0.35em] text-white/70 mb-4 uppercase">Nhà máy Thủy điện Ialy &amp; Ialy mở rộng</p>
+                      <h2 className="font-display text-white text-[34px] sm:text-[50px] lg:text-[60px] font-extrabold uppercase leading-[1] max-w-[760px]">
+                        An toàn – Hiệu quả<br />Chất lượng – Liên tục
+                      </h2>
+                      <div className="mt-10 grid grid-cols-3 max-w-[620px] border-t border-white/25">
+                        {[
+                          { v: '1.080', l: 'MW công suất' },
+                          { v: '3,68', l: 'Tỷ kWh/năm' },
+                          { v: '24/7', l: 'Vận hành' },
+                        ].map((st, i) => (
+                          <div key={st.l} className={cn('pt-5 pr-4', i > 0 && 'pl-4 sm:pl-6 border-l border-white/25')}>
+                            <div className="font-display text-[34px] sm:text-[48px] font-extrabold leading-none">{st.v}</div>
+                            <div className="mt-2 text-[10.5px] sm:text-[12px] font-semibold tracking-[0.18em] uppercase text-white/65">{st.l}</div>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                    <div className="flex flex-col gap-1">
+                      <p className="text-[12px] font-semibold tracking-[0.3em] text-white/60 mb-2">5 NHÓM NGHIỆP VỤ</p>
+                      {PORTAL_TABS.map((tab) => (
+                        <button
+                          key={tab.id}
+                          onClick={() => { setPortalTab(tab.id); document.getElementById('portal-content')?.scrollIntoView({ behavior: 'smooth' }); }}
+                          className="group w-full flex items-center justify-between gap-4 border-b border-white/25 py-3 text-left text-[13px] sm:text-[14px] font-semibold uppercase tracking-[0.14em] text-white/85 hover:text-white hover:border-white transition-colors"
+                        >
+                          {tab.tab}
+                          <ArrowRight size={16} className="shrink-0 transition-transform group-hover:translate-x-1" />
+                        </button>
+                      ))}
+                    </div>
                   </div>
-                </div>
+                </section>
 
                 <footer className="mt-auto border-t border-hairline py-8 px-8 bg-paper-white flex items-center justify-between shrink-0">
                   <span className="steep-tag leading-none">Phân xưởng Vận hành Ialy</span>
@@ -2375,6 +2434,36 @@ export default function App() {
  * tính lẫn điện thoại. Giữ nguyên tên hàm và `hoverProps` (nay rỗng) để
  * không phải sửa những nơi đang dùng.
  */
+// Video nền toàn khung (spacex.com): tự chạy, không tiếng, lặp; chỉ phát khi
+// đang nằm trong khung nhìn để đỡ tốn CPU/băng thông.
+function HeroVideo({ src, poster, className }: { src: string; poster: string; className?: string }) {
+  const ref = useRef<HTMLVideoElement>(null);
+  useEffect(() => {
+    const v = ref.current;
+    if (!v) return;
+    if (typeof IntersectionObserver === 'undefined') { v.play().catch(() => {}); return; }
+    const io = new IntersectionObserver(([e]) => {
+      if (e.isIntersecting) v.play().catch(() => {});
+      else v.pause();
+    }, { threshold: 0.15 });
+    io.observe(v);
+    return () => io.disconnect();
+  }, []);
+  return (
+    <video
+      ref={ref}
+      src={src}
+      poster={poster}
+      muted
+      loop
+      playsInline
+      preload="metadata"
+      aria-hidden="true"
+      className={cn(className || 'absolute', 'inset-0 w-full h-full object-cover pointer-events-none')}
+    />
+  );
+}
+
 function useHoverExpand() {
   const [pinned, setPinned] = useState(false);
 
@@ -2486,6 +2575,21 @@ function EmptyLinkTag() {
   );
 }
 
+// Icon đầu mục chung cho mọi mục con: mũi tên chevron xanh chuyển sắc.
+function ItemIcon({ size = 24, className }: { size?: number; className?: string }) {
+  return (
+    <svg aria-hidden="true" viewBox="160 150 192 210" width={size} height={size} className={cn('shrink-0', className)}>
+      <defs>
+        <linearGradient id="item-icon-grad" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stopColor="#5ac8fa" />
+          <stop offset="1" stopColor="#0288d1" />
+        </linearGradient>
+      </defs>
+      <path d="M165 158H258L347 256L258 352H165L253 256Z" fill="url(#item-icon-grad)" />
+    </svg>
+  );
+}
+
 const LINK_ROW_STYLE: Record<number, { box: string; icon: string; text: string; ext: number }> = {
   4: { box: 'relative z-10 ml-5 gap-2.5 p-2.5 px-3 rounded-xl', icon: 'text-xs', text: 'text-[14px]', ext: 12 },
   3: { box: 'relative z-10 gap-2.5 p-3 px-3.5 rounded-xl', icon: 'text-sm', text: 'text-[15px]', ext: 13 },
@@ -2496,7 +2600,7 @@ function LinkRow({ icon, label, href, desc, level = 2 }: any) {
   const st = LINK_ROW_STYLE[level] || LINK_ROW_STYLE[2];
   const body = (
     <>
-      <span className={cn(st.icon, 'shrink-0 self-start mt-0.5')}>{icon}</span>
+      <ItemIcon size={level === 2 ? 26 : 22} className="self-start" />
       <span className="flex-1 min-w-0">
         <span className={cn(st.text, 'block leading-snug', href ? (level === 2 ? 'text-ink-black' : 'text-slate-gray group-hover:text-ink-black transition-colors') : 'text-slate-gray')}>
           {label}
@@ -2547,7 +2651,7 @@ function SubSubAccordion({ icon, label, desc, children }: any) {
         className="flex items-center justify-between px-3.5 py-3 hover:bg-fog-white cursor-pointer transition-colors"
       >
         <div className="flex items-start gap-2.5 min-w-0">
-          <span className="text-xs shrink-0 mt-0.5">{icon}</span>
+          <ItemIcon size={22} />
           <span className="min-w-0">
             <span className="block text-[14px] text-ink-black leading-snug">{label}</span>
             {desc && <span className="block mt-0.5 text-[13px] text-smoke-gray leading-snug">{desc}</span>}
@@ -2596,7 +2700,7 @@ function SubAccordion({ icon, label, desc, children, color }: any) {
         className="flex items-center justify-between px-4 py-3.5 cursor-pointer hover:bg-fog-white transition-colors"
       >
         <div className="flex items-start gap-3 min-w-0">
-          <span className="text-base shrink-0 mt-0.5">{icon}</span>
+          <ItemIcon size={26} />
           <span className="min-w-0">
             <span className="block text-[16px] text-ink-black leading-snug">{label}</span>
             {desc && <span className="block mt-0.5 text-[13px] text-smoke-gray leading-snug">{desc}</span>}

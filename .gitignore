@@ -10,3 +10,6 @@ coverage/
 firebase-service-account.json
 tools/accounts.csv
 tools/users.txt
+
+# Video gốc 4K (bản nén nằm ở public/videos)
+DJI_*.MP4

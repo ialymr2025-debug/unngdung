@@ -568,3 +568,13 @@
   }
   [data-reveal] { opacity: 1 !important; transform: none !important; }
 }
+
+/* Nút viền trắng kiểu spacex.com: chữ in hoa, hover đổ trắng */
+.spx-btn {
+  display: inline-flex; align-items: center; justify-content: center;
+  padding: 14px 34px; border: 2px solid #fff; color: #fff; background: transparent;
+  font-size: 13px; font-weight: 700; letter-spacing: 0.2em; text-transform: uppercase;
+  transition: background-color .3s, color .3s;
+}
+.spx-btn:hover { background: #fff; color: #000; }
+.spx-btn-dim { border-color: rgba(255,255,255,.45); }
