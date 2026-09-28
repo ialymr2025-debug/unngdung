@@ -123,6 +123,7 @@ import { INITIAL_TARGETS, INITIAL_REPORTS, REPORTERS } from './constants';
 import { Target, Report, TargetStatus } from './types';
 import { cn } from './lib/utils';
 import ShiftSchedule from './components/ShiftSchedule';
+import CnnvViewer from './components/CnnvViewer';
 import * as htmlToImage from 'html-to-image';
 
 // db được cung cấp bởi lớp shim Supabase (src/lib/fireshim.ts) và re-export
@@ -2475,6 +2476,31 @@ function useHoverExpand() {
 
 function AccordionCard({ id, num, title, badge, color, children, href, desc, empty }: any) {
   const { expanded: isExpanded, pinned, toggle, hoverProps } = useHoverExpand();
+  const tool = builtinToolFor(title);
+  const [toolOpen, setToolOpen] = useState(false);
+
+  // Mục cấp 1 gắn công cụ tích hợp (VD 1.1 → tra cứu chức năng nhiệm vụ)
+  if (tool && empty) {
+    return (
+      <>
+        <button
+          type="button"
+          data-reveal
+          onClick={() => setToolOpen(true)}
+          className="steep-card w-full text-left px-6 py-5 hover:border-ink-black transition-colors"
+        >
+          <div className="flex items-start justify-between gap-4">
+            <div className="min-w-0">
+              <div className="text-[20px] text-ink-black leading-snug" style={{ fontWeight: 480 }}>{title}</div>
+              {desc && <p className="mt-1 text-[14px] text-slate-gray leading-relaxed">{desc}</p>}
+            </div>
+            <ToolTag tool={tool} />
+          </div>
+        </button>
+        {toolOpen && <BuiltinTool tool={tool} onClose={() => setToolOpen(false)} />}
+      </>
+    );
+  }
 
   // Mục chưa có link, chưa có mục con: chỉ hiện tên + mô tả, không bấm được
   // (trước đây bấm vào mở ra một khung rỗng).
@@ -2598,13 +2624,34 @@ const LINK_ROW_STYLE: Record<number, { box: string; icon: string; text: string; 
 };
 
 // Mục trong cổng mở công cụ tích hợp sẵn (thay cho link ngoài), khớp theo tên mục.
-const BUILTIN_TOOLS: Record<string, 'shift'> = {
+type BuiltinToolId = 'shift' | 'cnnv';
+const BUILTIN_TOOLS: Record<string, BuiltinToolId> = {
   'bảng phân ca trực': 'shift',
 };
 
+// Khớp theo tên mục (bỏ số thứ tự đầu như "1.1.") để đổi tên nhẹ vẫn chạy.
+function builtinToolFor(label: unknown): BuiltinToolId | undefined {
+  const t = String(label || '').trim().toLowerCase().replace(/^[\d.\s]+/, '');
+  if (BUILTIN_TOOLS[t]) return BUILTIN_TOOLS[t];
+  if (t.includes('chức năng nhiệm vụ') || t.includes('chức năng, nhiệm vụ')) return 'cnnv';
+  return undefined;
+}
+
+function BuiltinTool({ tool, onClose }: { tool: BuiltinToolId; onClose: () => void }) {
+  return tool === 'shift' ? <ShiftSchedule onClose={onClose} /> : <CnnvViewer onClose={onClose} />;
+}
+
+function ToolTag({ tool }: { tool: BuiltinToolId }) {
+  return (
+    <span className="shrink-0 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-sky-100 text-sky-800 whitespace-nowrap">
+      {tool === 'shift' ? 'Xem lịch' : 'Tra cứu'}
+    </span>
+  );
+}
+
 function LinkRow({ icon, label, href, desc, level = 2 }: any) {
   const st = LINK_ROW_STYLE[level] || LINK_ROW_STYLE[2];
-  const tool = BUILTIN_TOOLS[String(label || '').trim().toLowerCase()];
+  const tool = builtinToolFor(label);
   const [toolOpen, setToolOpen] = useState(false);
   const body = (
     <>
@@ -2627,9 +2674,9 @@ function LinkRow({ icon, label, href, desc, level = 2 }: any) {
           className={cn('group w-full text-left flex items-center bg-paper-white border border-hairline hover:border-ink-black transition-colors', st.box)}
         >
           {body}
-          <span className="shrink-0 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-sky-100 text-sky-800 whitespace-nowrap">Xem lịch</span>
+          <ToolTag tool={tool} />
         </button>
-        {toolOpen && <ShiftSchedule onClose={() => setToolOpen(false)} />}
+        {toolOpen && <BuiltinTool tool={tool} onClose={() => setToolOpen(false)} />}
       </>
     );
   }
