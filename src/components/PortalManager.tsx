@@ -52,9 +52,13 @@ interface PortalSubItem {
   childItems?: PortalChildItem[];
 }
 
+// Năm nhóm của Cổng thông tin. Phải trùng với PORTAL_TABS trong App.tsx
+// và với ràng buộc CHECK của cột category trong cơ sở dữ liệu.
+export type PortalCat = 'qt' | 'vh' | 'at' | 'kt' | 'tc';
+
 interface PortalItem {
   id: string;
-  category: 'kt' | 'qt' | 'at';
+  category: PortalCat;
   num: string;
   title: string;
   badge: string;
@@ -89,6 +93,18 @@ function cleanUndefined(obj: any): any {
   
   return obj;
 }
+
+// Danh sách nhóm dùng cho trang quản trị — cùng thứ tự với tab ngoài Cổng thông tin.
+const PORTAL_CATEGORIES: { id: PortalCat; label: string; color: string }[] = [
+  { id: 'qt', label: 'Quản Trị Nội Bộ', color: 'grn' },
+  { id: 'vh', label: 'Quản Lý Vận Hành', color: 'blu' },
+  { id: 'at', label: 'An Toàn - Môi Trường & PCTT – TKCN', color: 'blu' },
+  { id: 'kt', label: 'Quản Lý Kỹ Thuật', color: 'red' },
+  { id: 'tc', label: 'Tiện Ích & Tra Cứu Nhanh', color: 'grn' },
+];
+const CATEGORY_COLOR: Record<PortalCat, string> = Object.fromEntries(
+  PORTAL_CATEGORIES.map((c) => [c.id, c.color])
+) as Record<PortalCat, string>;
 
 export default function PortalManager() {
   const [items, setItems] = useState<PortalItem[]>([]);
@@ -157,14 +173,14 @@ export default function PortalManager() {
     setEditingItem(JSON.parse(JSON.stringify(item))); // Deep clone for safety with nested objects
   };
 
-  const startAdd = (category: 'kt' | 'qt' | 'at') => {
+  const startAdd = (category: PortalCat) => {
     setIsEditing('new');
     setEditingItem({
       category,
       num: '01',
       title: '',
       badge: 'Link',
-      color: category === 'kt' ? 'red' : category === 'qt' ? 'grn' : 'blu',
+      color: CATEGORY_COLOR[category],
       order: 1,
       subItems: []
     });
@@ -473,7 +489,7 @@ export default function PortalManager() {
     showToast(`Đã copy mục Cấp 1 "${item.title}"!`);
   };
 
-  const pastePortalItem = async (targetCategory: 'kt' | 'qt' | 'at') => {
+  const pastePortalItem = async (targetCategory: PortalCat) => {
     if (!copiedPortalItem) return;
     try {
       const rawData = {
@@ -830,11 +846,7 @@ export default function PortalManager() {
     }
   };
 
-  const categories = [
-    { id: 'kt', label: 'Kỹ Thuật & Vận Hành', color: 'red' },
-    { id: 'qt', label: 'Quản Lý Hành Chính', color: 'grn' },
-    { id: 'at', label: 'An Toàn & Môi Trường', color: 'blu' }
-  ];
+  const categories = PORTAL_CATEGORIES;
 
   return (
     <div className="flex flex-col gap-8 pb-20">

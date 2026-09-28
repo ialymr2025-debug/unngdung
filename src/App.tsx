@@ -214,8 +214,24 @@ const NAV_ITEMS: {
   { id: 'repository', label: 'Thông báo', short: 'Thông báo', icon: MessagesSquare, hasBadge: true },
   { id: 'admin', label: 'Quản trị', short: 'Admin', icon: ShieldCheck, adminOnly: true },
 ];
-// Nhãn danh mục Cổng thông tin
-const PORTAL_CAT_LABELS: Record<string, string> = { kt: 'Kỹ Thuật', qt: 'Quản Trị', at: 'An Toàn' };
+// Năm nhóm của Cổng thông tin. Thứ tự khai báo ở đây chính là thứ tự tab.
+// Mã 'kt'/'qt'/'at' giữ nguyên như cũ để dữ liệu đang có không phải chuyển đổi;
+// 'vh' và 'tc' là hai nhóm mới.
+type PortalCat = 'qt' | 'vh' | 'at' | 'kt' | 'tc';
+const PORTAL_TABS: { id: PortalCat; tab: string; heading: string; badge: string }[] = [
+  { id: 'qt', tab: 'Quản Trị Nội Bộ', heading: 'Quản Trị Nội Bộ', badge: 'bg-ink-100 text-ink-600' },
+  { id: 'vh', tab: 'Quản Lý Vận Hành', heading: 'Quản Lý Vận Hành', badge: 'bg-accent-100 text-accent-800' },
+  { id: 'at', tab: 'An Toàn & Môi Trường', heading: 'An Toàn - Môi Trường & PCTT – TKCN', badge: 'bg-accent-100 text-accent-800' },
+  { id: 'kt', tab: 'Quản Lý Kỹ Thuật', heading: 'Quản Lý Kỹ Thuật', badge: 'bg-brand-50 text-brand-700' },
+  { id: 'tc', tab: 'Tiện Ích & Tra Cứu Nhanh', heading: 'Tiện Ích & Tra Cứu Nhanh', badge: 'bg-ink-100 text-ink-600' },
+];
+// Nhãn danh mục Cổng thông tin (dùng cho kết quả tìm kiếm)
+const PORTAL_CAT_LABELS: Record<string, string> = Object.fromEntries(
+  PORTAL_TABS.map((t) => [t.id, t.tab])
+);
+const PORTAL_CAT_BADGE: Record<string, string> = Object.fromEntries(
+  PORTAL_TABS.map((t) => [t.id, t.badge])
+);
 
 // Chuẩn hoá chuỗi để tìm kiếm không dấu (gõ "ky thuat" khớp "Kỹ Thuật")
 const normalizeVi = (str: string) =>
@@ -472,7 +488,7 @@ export default function App() {
     const email = (user.email || '').toLowerCase();
     return adminEmails.has(email) || ADMIN_EMAILS.includes(email);
   }, [user, adminEmails]);
-  const [portalTab, setPortalTab] = useState<'kt' | 'qt' | 'at'>('kt');
+  const [portalTab, setPortalTab] = useState<PortalCat>(PORTAL_TABS[0].id);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [userMenuOpen, setUserMenuOpen] = useState(false);
   const [portalSearch, setPortalSearch] = useState('');
@@ -1831,20 +1847,16 @@ export default function App() {
                         </h2>
 
                         <div data-reveal className="flex flex-wrap gap-2.5">
-                          {[
-                            { id: 'kt', label: 'Kỹ Thuật' },
-                            { id: 'qt', label: 'Quản Trị' },
-                            { id: 'at', label: 'An Toàn' }
-                          ].map((tab) => (
+                          {PORTAL_TABS.map((tab) => (
                             <button
                               key={tab.id}
-                              onClick={() => setPortalTab(tab.id as any)}
+                              onClick={() => setPortalTab(tab.id)}
                               className={cn(
                                 'steep-pill',
                                 portalTab === tab.id ? 'steep-pill-filled' : 'steep-pill-ghost'
                               )}
                             >
-                              {tab.label}
+                              {tab.tab}
                             </button>
                           ))}
                         </div>
@@ -1927,9 +1939,7 @@ export default function App() {
                                 </div>
                                 <span className={cn(
                                   'shrink-0 px-2 py-0.5 rounded-full text-[11px] font-semibold',
-                                  r.category === 'kt' ? 'bg-brand-50 text-brand-700'
-                                    : r.category === 'qt' ? 'bg-ink-100 text-ink-600'
-                                    : 'bg-accent-100 text-accent-800'
+                                  PORTAL_CAT_BADGE[r.category] || 'bg-ink-100 text-ink-600'
                                 )}>
                                   {PORTAL_CAT_LABELS[r.category]}
                                 </span>
@@ -1972,30 +1982,34 @@ export default function App() {
                     </div>
                   )}
                   <AnimatePresence mode="wait">
-                    {portalTab === 'kt' && (
-                      <motion.div key="kt" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="space-y-4">
+                    {PORTAL_TABS.filter((t) => t.id === portalTab).map((tab) => (
+                      <motion.div key={tab.id} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="space-y-4">
                         <div data-reveal className="flex items-center gap-3 mb-4">
-                          
                           <div className="flex flex-col">
-                            
-                            <h3 className="steep-heading text-[26px] text-ink-black">Kỹ Thuật</h3>
+                            <h3 className="steep-heading text-[26px] text-ink-black">{tab.heading}</h3>
                           </div>
                         </div>
 
-                        {dynamicPortalItems.filter(i => i.category === 'kt').map((item) => (
-                          <AccordionCard 
-                            key={item.id} 
-                            id={item.id} 
-                            num={item.num} 
-                            title={item.title} 
-                            badge={item.badge} 
-                            color={item.color} 
+                        {dynamicPortalItems.filter((i) => i.category === tab.id).length === 0 && (
+                          <p className="text-body-sm text-ink-400 py-10 text-center">
+                            Nhóm này chưa có đầu mục nào. Quản trị viên thêm trong tab Quản trị → Cổng thông tin.
+                          </p>
+                        )}
+
+                        {dynamicPortalItems.filter((i) => i.category === tab.id).map((item) => (
+                          <AccordionCard
+                            key={item.id}
+                            id={item.id}
+                            num={item.num}
+                            title={item.title}
+                            badge={item.badge}
+                            color={item.color}
                             href={item.href}
                           >
                             {item.subItems?.map((sub: any, sIdx: number) => {
                               if (sub.childItems && sub.childItems.length > 0) {
                                 return (
-                                  <SubAccordion 
+                                  <SubAccordion
                                     key={sIdx}
                                     icon={sub.icon}
                                     label={sub.label}
@@ -2029,123 +2043,7 @@ export default function App() {
                           </AccordionCard>
                         ))}
                       </motion.div>
-                    )}
-
-                    {portalTab === 'qt' && (
-                      <motion.div key="qt" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="space-y-4">
-                         <div data-reveal className="flex items-center gap-3 mb-4">
-                            
-                            <div className="flex flex-col">
-                              <h3 className="steep-heading text-[26px] text-ink-black">Quản Trị</h3>
-                            </div>
-                          </div>
-
-                          {dynamicPortalItems.filter(i => i.category === 'qt').map((item) => (
-                            <AccordionCard 
-                              key={item.id} 
-                              id={item.id} 
-                              num={item.num} 
-                              title={item.title} 
-                              badge={item.badge} 
-                              color={item.color} 
-                              href={item.href}
-                            >
-                              {item.subItems?.map((sub: any, sIdx: number) => {
-                                if (sub.childItems && sub.childItems.length > 0) {
-                                  return (
-                                    <SubAccordion 
-                                      key={sIdx}
-                                      icon={sub.icon}
-                                      label={sub.label}
-                                      color={item.color}
-                                    >
-                                      {sub.childItems.map((child: any, cIdx: number) => {
-                                        if (child.grandChildItems && child.grandChildItems.length > 0) {
-                                          return (
-                                            <SubSubAccordion
-                                              key={cIdx}
-                                              icon={child.icon}
-                                              label={child.label}
-                                            >
-                                              {child.grandChildItems.map((grand: any, gIdx: number) => (
-                                                <LinkRow key={gIdx} icon={grand.icon} label={grand.label} href={grand.href} color={item.color} level={4} />
-                                              ))}
-                                            </SubSubAccordion>
-                                          );
-                                        }
-                                        return (
-                                          <LinkRow key={cIdx} icon={child.icon} label={child.label} href={child.href} color={item.color} level={3} />
-                                        );
-                                      })}
-                                    </SubAccordion>
-                                  );
-                                }
-                                return (
-                                  <LinkRow key={sIdx} icon={sub.icon} label={sub.label} href={sub.href} color={item.color} level={2} />
-                                );
-                              })}
-                            </AccordionCard>
-                          ))}
-                      </motion.div>
-                    )}
-
-                    {portalTab === 'at' && (
-                      <motion.div key="at" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="space-y-4">
-                        <div data-reveal className="flex items-center gap-3 mb-4">
-                            
-                            <div className="flex flex-col">
-                              <h3 className="steep-heading text-[26px] text-ink-black">An Toàn</h3>
-                            </div>
-                        </div>
-
-                        {dynamicPortalItems.filter(i => i.category === 'at').map((item) => (
-                          <AccordionCard 
-                            key={item.id} 
-                            id={item.id} 
-                            num={item.num} 
-                            title={item.title} 
-                            badge={item.badge} 
-                            color={item.color} 
-                            href={item.href}
-                          >
-                            {item.subItems?.map((sub: any, sIdx: number) => {
-                              if (sub.childItems && sub.childItems.length > 0) {
-                                  return (
-                                    <SubAccordion 
-                                      key={sIdx}
-                                      icon={sub.icon}
-                                      label={sub.label}
-                                      color={item.color}
-                                    >
-                                      {sub.childItems.map((child: any, cIdx: number) => {
-                                        if (child.grandChildItems && child.grandChildItems.length > 0) {
-                                          return (
-                                            <SubSubAccordion
-                                              key={cIdx}
-                                              icon={child.icon}
-                                              label={child.label}
-                                            >
-                                              {child.grandChildItems.map((grand: any, gIdx: number) => (
-                                                <LinkRow key={gIdx} icon={grand.icon} label={grand.label} href={grand.href} color={item.color} level={4} />
-                                              ))}
-                                            </SubSubAccordion>
-                                          );
-                                        }
-                                        return (
-                                          <LinkRow key={cIdx} icon={child.icon} label={child.label} href={child.href} color={item.color} level={3} />
-                                        );
-                                      })}
-                                    </SubAccordion>
-                                  );
-                                }
-                                return (
-                                  <LinkRow key={sIdx} icon={sub.icon} label={sub.label} href={sub.href} color={item.color} level={2} />
-                                );
-                              })}
-                            </AccordionCard>
-                          ))}
-                        </motion.div>
-                    )}
+                    ))}
                   </AnimatePresence>
                 </div>
 

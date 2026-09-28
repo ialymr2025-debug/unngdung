@@ -38,7 +38,7 @@ $$;
 -- =====================================================================
 create table if not exists public.portal_items (
   id          uuid primary key default gen_random_uuid(),
-  category    text not null check (category in ('kt','qt','at')),
+  category    text not null check (category in ('qt','vh','at','kt','tc')),  -- 5 nhóm, xem supabase-portal-5-tabs.sql
   num         text,
   title       text,
   badge       text,
