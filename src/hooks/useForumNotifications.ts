@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, useCallback } from 'react';
+import { useEffect, useMemo, useState, useCallback, useRef } from 'react';
 import {
   collection,
   onSnapshot,
@@ -9,16 +9,20 @@ import {
   Timestamp,
 } from '../lib/fireshim';
 import { db } from '../lib/fireshim';
+import { supabase } from '../lib/supabase';
 
 /**
  * Đếm số "mới / cần chú ý" cho khu Diễn đàn, chạy ở cấp ứng dụng nên badge trên
  * nav chính luôn cập nhật kể cả khi người dùng đang ở màn hình khác.
  *
- *  - forumUnread   : tin nhắn diễn đàn của người khác kể từ mốc "đã xem".
- *  - feedbackCount : admin = số góp ý chờ xử lý; người dùng = số góp ý đã phản hồi.
- *  - surveyCount   : số khảo sát đang mở mà người dùng chưa trả lời.
+ *  - forumUnread   : tin nhắn của người khác kể từ lần cuối xem tab Thông báo.
+ *  - feedbackCount : góp ý có hoạt động mới của người khác kể từ lần cuối xem tab Góp ý.
+ *  - surveyCount   : khảo sát đang mở, chưa trả lời, mở ra sau lần cuối xem tab Khảo sát.
  *  - total         : tổng của cả ba (dùng cho badge nav chính).
- *  - markForumSeen : gọi khi người dùng mở tab Diễn đàn để xoá badge tin nhắn.
+ *
+ * Mốc "đã xem" lưu trên máy chủ (bảng notification_seen) để đồng bộ giữa các
+ * thiết bị; localStorage chỉ là bản nháp tạm cho lần tải trang đầu và để app
+ * vẫn chạy khi bảng chưa được tạo.
  */
 function tsMillis(v: any): number {
   if (!v) return 0;
@@ -28,8 +32,39 @@ function tsMillis(v: any): number {
   return 0;
 }
 
+type SeenKind = 'forum' | 'feedback' | 'survey';
+type SeenMap = Record<SeenKind, number | null>;
+
+const SEEN_TABLE = 'notification_seen';
+const SEEN_COL: Record<SeenKind, string> = {
+  forum: 'seen_forum',
+  feedback: 'seen_feedback',
+  survey: 'seen_survey',
+};
+const KINDS: SeenKind[] = ['forum', 'feedback', 'survey'];
+
+const localKey = (kind: SeenKind, uid: string) =>
+  kind === 'forum' ? `ialy.seenForum.${uid}`
+    : kind === 'feedback' ? `ialy.seenFeedback.${uid}`
+    : `ialy.seenSurvey.${uid}`;
+
+function readLocal(uid: string | null): SeenMap {
+  const out: SeenMap = { forum: null, feedback: null, survey: null };
+  if (!uid) return out;
+  for (const k of KINDS) {
+    try {
+      const v = localStorage.getItem(localKey(k, uid));
+      out[k] = v ? Number(v) : null;
+    } catch { /* localStorage không khả dụng */ }
+  }
+  return out;
+}
+
+const maxOrNull = (a: number | null, b: number | null) =>
+  a == null ? b : b == null ? a : Math.max(a, b);
+
 export function useForumNotifications(user: any, isAdmin: boolean) {
-  const uid = user?.uid ?? null;
+  const uid: string | null = user?.uid ?? null;
 
   const [forumMsgs, setForumMsgs] = useState<any[]>([]);
   const [fbThreads, setFbThreads] = useState<any[]>([]);
@@ -37,24 +72,52 @@ export function useForumNotifications(user: any, isAdmin: boolean) {
   const [surveys, setSurveys] = useState<any[]>([]);
   const [answeredSurveyIds, setAnsweredSurveyIds] = useState<Set<string>>(new Set());
 
-  const seenKey = uid ? `ialy.seenForum.${uid}` : 'ialy.seenForum.anon';
-  const seenFbKey = uid ? `ialy.seenFeedback.${uid}` : 'ialy.seenFeedback.anon';
-  const [seenForum, setSeenForum] = useState<number>(() => {
-    try { const v = localStorage.getItem(seenKey); return v ? Number(v) : Date.now(); } catch { return Date.now(); }
-  });
-  // Mốc 0 (chưa xem gì) để những góp ý đã có sẵn vẫn hiện badge một lần đầu,
-  // rồi tự tắt khi người dùng mở tab Góp ý.
-  const [seenFeedback, setSeenFeedback] = useState<number>(() => {
-    try { const v = localStorage.getItem(seenFbKey); return v ? Number(v) : 0; } catch { return 0; }
-  });
+  // Mốc đã xem: bản trong trình duyệt và bản trên máy chủ, lấy cái mới hơn.
+  const [localSeen, setLocalSeen] = useState<SeenMap>(() => readLocal(uid));
+  const [serverSeen, setServerSeen] = useState<SeenMap>({ forum: null, feedback: null, survey: null });
+  // Bảng chưa tạo (chưa chạy SQL) thì bỏ qua máy chủ, chỉ dùng trình duyệt.
+  const serverOk = useRef(true);
+  // Tài khoản hoàn toàn mới (chưa từng xem gì ở đâu): tin nhắn trước thời
+  // điểm mở app coi như đã xem, tránh cả trăm tin cũ đổ về một lúc.
+  const firstOpenAt = useRef(Date.now());
 
-  // Đồng bộ lại mốc đã xem khi đổi tài khoản
   useEffect(() => {
-    try { const v = localStorage.getItem(seenKey); setSeenForum(v ? Number(v) : Date.now()); } catch { setSeenForum(Date.now()); }
-  }, [seenKey]);
+    setLocalSeen(readLocal(uid));
+    setServerSeen({ forum: null, feedback: null, survey: null });
+    firstOpenAt.current = Date.now();
+  }, [uid]);
+
+  // Tải mốc đã xem từ máy chủ khi đăng nhập.
   useEffect(() => {
-    try { const v = localStorage.getItem(seenFbKey); setSeenFeedback(v ? Number(v) : 0); } catch { setSeenFeedback(0); }
-  }, [seenFbKey]);
+    if (!uid) return;
+    let cancelled = false;
+    supabase
+      .from(SEEN_TABLE)
+      .select('seen_forum, seen_feedback, seen_survey')
+      .eq('userId', uid)
+      .maybeSingle()
+      .then(({ data, error }) => {
+        if (cancelled) return;
+        if (error) { serverOk.current = false; return; }
+        if (!data) return;
+        setServerSeen({
+          forum: data.seen_forum ? tsMillis(data.seen_forum) : null,
+          feedback: data.seen_feedback ? tsMillis(data.seen_feedback) : null,
+          survey: data.seen_survey ? tsMillis(data.seen_survey) : null,
+        });
+      });
+    return () => { cancelled = true; };
+  }, [uid]);
+
+  const seen = useMemo(() => {
+    const m = (k: SeenKind) => maxOrNull(localSeen[k], serverSeen[k]);
+    return {
+      forum: m('forum') ?? firstOpenAt.current,
+      // Góp ý và khảo sát: chưa xem lần nào thì hiện hết một lần, xem xong tự tắt.
+      feedback: m('feedback') ?? 0,
+      survey: m('survey') ?? 0,
+    };
+  }, [localSeen, serverSeen]);
 
   // Diễn đàn
   useEffect(() => {
@@ -90,8 +153,8 @@ export function useForumNotifications(user: any, isAdmin: boolean) {
   }, [uid]);
 
   const forumUnread = useMemo(
-    () => forumMsgs.filter((m) => m.userId !== uid && tsMillis(m.createdAt) > seenForum).length,
-    [forumMsgs, uid, seenForum]
+    () => forumMsgs.filter((m) => m.userId !== uid && tsMillis(m.createdAt) > seen.forum).length,
+    [forumMsgs, uid, seen.forum]
   );
   // Số góp ý có hoạt động mới của NGƯỜI KHÁC kể từ lần cuối mở tab Góp ý
   // (góp ý mới, hoặc có người trả lời). Tính theo góp ý nên một góp ý được
@@ -99,29 +162,51 @@ export function useForumNotifications(user: any, isAdmin: boolean) {
   const feedbackCount = useMemo(() => {
     const ids = new Set<string>();
     fbThreads.forEach((t) => {
-      if (t.authorId !== uid && tsMillis(t.createdAt) > seenFeedback) ids.add(t.id);
+      if (t.authorId !== uid && tsMillis(t.createdAt) > seen.feedback) ids.add(t.id);
     });
     fbReplies.forEach((r) => {
-      if (r.authorId !== uid && tsMillis(r.createdAt) > seenFeedback) ids.add(r.thread_id);
+      if (r.authorId !== uid && tsMillis(r.createdAt) > seen.feedback) ids.add(r.thread_id);
     });
     return ids.size;
-  }, [fbThreads, fbReplies, uid, seenFeedback]);
+  }, [fbThreads, fbReplies, uid, seen.feedback]);
   const surveyCount = useMemo(
-    () => surveys.filter((s) => (s.status || 'open') === 'open' && !answeredSurveyIds.has(s.id)).length,
-    [surveys, answeredSurveyIds]
+    () => surveys.filter((s) =>
+      (s.status || 'open') === 'open'
+      && !answeredSurveyIds.has(s.id)
+      && tsMillis(s.createdAt) > seen.survey
+    ).length,
+    [surveys, answeredSurveyIds, seen.survey]
   );
 
-  const markFeedbackSeen = useCallback(() => {
-    const now = Date.now();
-    setSeenFeedback(now);
-    try { localStorage.setItem(seenFbKey, String(now)); } catch { /* bỏ qua */ }
-  }, [seenFbKey]);
+  // Ghi mốc đã xem. Lấy MỐC MUỘN NHẤT giữa giờ máy và thời điểm của mục mới
+  // nhất đang thấy — nếu đồng hồ máy chạy chậm hơn máy chủ thì vẫn không bị
+  // "đã xem mà badge không tắt".
+  const markSeen = useCallback((kind: SeenKind, items: any[][]) => {
+    if (!uid) return;
+    let at = Date.now();
+    for (const list of items) for (const it of list) at = Math.max(at, tsMillis(it.createdAt));
 
-  const markForumSeen = useCallback(() => {
-    const now = Date.now();
-    setSeenForum(now);
-    try { localStorage.setItem(seenKey, String(now)); } catch { /* bỏ qua */ }
-  }, [seenKey]);
+    setLocalSeen((prev) => ({ ...prev, [kind]: at }));
+    try { localStorage.setItem(localKey(kind, uid), String(at)); } catch { /* bỏ qua */ }
+
+    if (!serverOk.current) return;
+    supabase
+      .from(SEEN_TABLE)
+      .upsert(
+        { userId: uid, [SEEN_COL[kind]]: new Date(at).toISOString(), updated_at: new Date().toISOString() },
+        { onConflict: 'userId' }
+      )
+      .then(({ error }) => {
+        if (error) {
+          serverOk.current = false;
+          console.warn('Không lưu được mốc đã xem lên máy chủ (đã chạy supabase-notification-seen.sql chưa?):', error.message);
+        }
+      });
+  }, [uid]);
+
+  const markForumSeen = useCallback(() => markSeen('forum', [forumMsgs]), [markSeen, forumMsgs]);
+  const markFeedbackSeen = useCallback(() => markSeen('feedback', [fbThreads, fbReplies]), [markSeen, fbThreads, fbReplies]);
+  const markSurveySeen = useCallback(() => markSeen('survey', [surveys]), [markSeen, surveys]);
 
   return {
     forumUnread,
@@ -130,5 +215,6 @@ export function useForumNotifications(user: any, isAdmin: boolean) {
     total: forumUnread + feedbackCount + surveyCount,
     markForumSeen,
     markFeedbackSeen,
+    markSurveySeen,
   };
 }

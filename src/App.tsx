@@ -222,7 +222,7 @@ const PORTAL_TABS: { id: PortalCat; tab: string; heading: string; badge: string 
   { id: 'qt', tab: 'Quản Trị Nội Bộ', heading: 'Quản Trị Nội Bộ', badge: 'bg-ink-100 text-ink-600' },
   { id: 'vh', tab: 'Quản Lý Vận Hành', heading: 'Quản Lý Vận Hành', badge: 'bg-accent-100 text-accent-800' },
   { id: 'at', tab: 'An Toàn & Môi Trường', heading: 'An Toàn - Môi Trường & PCTT – TKCN', badge: 'bg-accent-100 text-accent-800' },
-  { id: 'kt', tab: 'Quản Lý Kỹ Thuật', heading: 'Quản Lý Kỹ Thuật', badge: 'bg-brand-50 text-brand-700' },
+  { id: 'kt', tab: 'Quản Lý Kỹ Thuật', heading: 'Quản Lý Kỹ Thuật & KHCN-ĐMST-CĐS & Đào Tạo', badge: 'bg-brand-50 text-brand-700' },
   { id: 'tc', tab: 'Tiện Ích & Tra Cứu Nhanh', heading: 'Tiện Ích & Tra Cứu Nhanh', badge: 'bg-ink-100 text-ink-600' },
 ];
 // Nhãn danh mục Cổng thông tin (dùng cho kết quả tìm kiếm)
@@ -2005,6 +2005,8 @@ export default function App() {
                             badge={item.badge}
                             color={item.color}
                             href={item.href}
+                            desc={item.description}
+                            empty={!item.href && !(item.subItems && item.subItems.length)}
                           >
                             {item.subItems?.map((sub: any, sIdx: number) => {
                               if (sub.childItems && sub.childItems.length > 0) {
@@ -2013,6 +2015,7 @@ export default function App() {
                                     key={sIdx}
                                     icon={sub.icon}
                                     label={sub.label}
+                                    desc={sub.desc}
                                     color={item.color}
                                   >
                                     {sub.childItems.map((child: any, cIdx: number) => {
@@ -2022,22 +2025,23 @@ export default function App() {
                                             key={cIdx}
                                             icon={child.icon}
                                             label={child.label}
+                                            desc={child.desc}
                                           >
                                             {child.grandChildItems.map((grand: any, gIdx: number) => (
-                                              <LinkRow key={gIdx} icon={grand.icon} label={grand.label} href={grand.href} color={item.color} level={4} />
+                                              <LinkRow key={gIdx} icon={grand.icon} label={grand.label} desc={grand.desc} href={grand.href} color={item.color} level={4} />
                                             ))}
                                           </SubSubAccordion>
                                         );
                                       }
                                       return (
-                                        <LinkRow key={cIdx} icon={child.icon} label={child.label} href={child.href} color={item.color} level={3} />
+                                        <LinkRow key={cIdx} icon={child.icon} label={child.label} desc={child.desc} href={child.href} color={item.color} level={3} />
                                       );
                                     })}
                                   </SubAccordion>
                                 );
                               }
                               return (
-                                <LinkRow key={sIdx} icon={sub.icon} label={sub.label} href={sub.href} color={item.color} level={2} />
+                                <LinkRow key={sIdx} icon={sub.icon} label={sub.label} desc={sub.desc} href={sub.href} color={item.color} level={2} />
                               );
                             })}
                           </AccordionCard>
@@ -2379,8 +2383,24 @@ function useHoverExpand() {
   return { expanded: pinned, pinned, toggle, hoverProps: {} as Record<string, never> };
 }
 
-function AccordionCard({ id, num, title, badge, color, children, href }: any) {
+function AccordionCard({ id, num, title, badge, color, children, href, desc, empty }: any) {
   const { expanded: isExpanded, pinned, toggle, hoverProps } = useHoverExpand();
+
+  // Mục chưa có link, chưa có mục con: chỉ hiện tên + mô tả, không bấm được
+  // (trước đây bấm vào mở ra một khung rỗng).
+  if (empty) {
+    return (
+      <div data-reveal className="steep-card px-6 py-5">
+        <div className="flex items-start justify-between gap-4">
+          <div className="min-w-0">
+            <div className="text-[20px] text-ink-black leading-snug" style={{ fontWeight: 480 }}>{title}</div>
+            {desc && <p className="mt-1 text-[14px] text-slate-gray leading-relaxed">{desc}</p>}
+          </div>
+          <EmptyLinkTag />
+        </div>
+      </div>
+    );
+  }
 
   const content = (
     <div
@@ -2394,13 +2414,16 @@ function AccordionCard({ id, num, title, badge, color, children, href }: any) {
       aria-expanded={!href ? isExpanded : undefined}
       className={`flex items-center justify-between gap-4 px-6 py-5 transition-colors ${!href ? 'cursor-pointer' : ''}`}
     >
-      <div className="flex items-center gap-4">
-        <span className="text-[20px] text-ink-black leading-snug" style={{ fontWeight: 480 }}>{title}</span>
-        {badge && (
-          <span className="px-2.5 py-1 text-[13px] bg-blush-peach text-sienna-brown rounded-full leading-none">
-            {badge}
-          </span>
-        )}
+      <div className="min-w-0">
+        <div className="flex items-center gap-4 flex-wrap">
+          <span className="text-[20px] text-ink-black leading-snug" style={{ fontWeight: 480 }}>{title}</span>
+          {badge && (
+            <span className="px-2.5 py-1 text-[13px] bg-blush-peach text-sienna-brown rounded-full leading-none">
+              {badge}
+            </span>
+          )}
+        </div>
+        {desc && <p className="mt-1 text-[14px] text-slate-gray leading-relaxed">{desc}</p>}
       </div>
       {!href ? (
         <ChevronDown
@@ -2454,34 +2477,41 @@ function AccordionCard({ id, num, title, badge, color, children, href }: any) {
   );
 }
 
-function LinkRow({ icon, label, href, color, level = 2 }: any) {
-  if (level === 4) {
-    return (
-      <a
-        href={href}
-        target="_blank"
-        rel="noopener noreferrer"
-        className="group relative z-10 ml-5 flex items-center gap-2.5 bg-paper-white border border-hairline p-2.5 px-3 rounded-xl hover:border-ink-black transition-colors"
-      >
-        <span className="text-xs shrink-0">{icon}</span>
-        <span className="flex-1 text-[14px] text-slate-gray group-hover:text-ink-black transition-colors leading-snug">{label}</span>
-        <ExternalLink size={12} className="text-smoke-gray opacity-0 group-hover:opacity-100 transition-opacity" />
-      </a>
-    );
-  }
+// Nhãn cho mục chưa gắn link — admin tự thêm sau trong Quản trị → Cổng thông tin.
+function EmptyLinkTag() {
+  return (
+    <span className="shrink-0 px-2 py-0.5 rounded-full text-[11px] font-medium bg-ink-100 text-ink-400 whitespace-nowrap">
+      Chưa có liên kết
+    </span>
+  );
+}
 
-  if (level === 3) {
+const LINK_ROW_STYLE: Record<number, { box: string; icon: string; text: string; ext: number }> = {
+  4: { box: 'relative z-10 ml-5 gap-2.5 p-2.5 px-3 rounded-xl', icon: 'text-xs', text: 'text-[14px]', ext: 12 },
+  3: { box: 'relative z-10 gap-2.5 p-3 px-3.5 rounded-xl', icon: 'text-sm', text: 'text-[15px]', ext: 13 },
+  2: { box: 'gap-3 p-4 rounded-2xl', icon: 'text-base', text: 'text-[16px]', ext: 14 },
+};
+
+function LinkRow({ icon, label, href, desc, level = 2 }: any) {
+  const st = LINK_ROW_STYLE[level] || LINK_ROW_STYLE[2];
+  const body = (
+    <>
+      <span className={cn(st.icon, 'shrink-0 self-start mt-0.5')}>{icon}</span>
+      <span className="flex-1 min-w-0">
+        <span className={cn(st.text, 'block leading-snug', href ? (level === 2 ? 'text-ink-black' : 'text-slate-gray group-hover:text-ink-black transition-colors') : 'text-slate-gray')}>
+          {label}
+        </span>
+        {desc && <span className="block mt-0.5 text-[13px] text-smoke-gray leading-snug">{desc}</span>}
+      </span>
+    </>
+  );
+
+  if (!href) {
     return (
-      <a
-        href={href}
-        target="_blank"
-        rel="noopener noreferrer"
-        className="group relative z-10 flex items-center gap-2.5 bg-paper-white border border-hairline p-3 px-3.5 rounded-xl hover:border-ink-black transition-colors"
-      >
-        <span className="text-sm shrink-0">{icon}</span>
-        <span className="flex-1 text-[15px] text-slate-gray group-hover:text-ink-black transition-colors leading-snug">{label}</span>
-        <ExternalLink size={13} className="text-smoke-gray opacity-0 group-hover:opacity-100 transition-opacity" />
-      </a>
+      <div className={cn('flex items-center bg-paper-white border border-dashed border-hairline', st.box)}>
+        {body}
+        <EmptyLinkTag />
+      </div>
     );
   }
 
@@ -2490,16 +2520,15 @@ function LinkRow({ icon, label, href, color, level = 2 }: any) {
       href={href}
       target="_blank"
       rel="noopener noreferrer"
-      className="group flex items-center gap-3 bg-paper-white border border-hairline p-4 rounded-2xl hover:border-ink-black transition-colors"
+      className={cn('group flex items-center bg-paper-white border border-hairline hover:border-ink-black transition-colors', st.box)}
     >
-      <span className="text-base shrink-0">{icon}</span>
-      <span className="flex-1 text-[16px] text-ink-black leading-snug">{label}</span>
-      <ExternalLink size={14} className="text-smoke-gray opacity-0 group-hover:opacity-100 transition-opacity" />
+      {body}
+      <ExternalLink size={st.ext} className="shrink-0 text-smoke-gray opacity-0 group-hover:opacity-100 transition-opacity" />
     </a>
   );
 }
 
-function SubSubAccordion({ icon, label, children }: any) {
+function SubSubAccordion({ icon, label, desc, children }: any) {
   const { expanded: isOpen, toggle, hoverProps } = useHoverExpand();
   return (
     <div
@@ -2517,9 +2546,12 @@ function SubSubAccordion({ icon, label, children }: any) {
         aria-expanded={isOpen}
         className="flex items-center justify-between px-3.5 py-3 hover:bg-fog-white cursor-pointer transition-colors"
       >
-        <div className="flex items-center gap-2.5">
-          <span className="text-xs shrink-0">{icon}</span>
-          <span className="text-[14px] text-ink-black leading-none">{label}</span>
+        <div className="flex items-start gap-2.5 min-w-0">
+          <span className="text-xs shrink-0 mt-0.5">{icon}</span>
+          <span className="min-w-0">
+            <span className="block text-[14px] text-ink-black leading-snug">{label}</span>
+            {desc && <span className="block mt-0.5 text-[13px] text-smoke-gray leading-snug">{desc}</span>}
+          </span>
         </div>
         <ChevronDown size={14} className={cn('transition-transform duration-300', isOpen ? 'rotate-180 text-brand-600' : 'text-slate-gray')} />
       </div>
@@ -2544,7 +2576,7 @@ function SubSubAccordion({ icon, label, children }: any) {
   );
 }
 
-function SubAccordion({ icon, label, children, color }: any) {
+function SubAccordion({ icon, label, desc, children, color }: any) {
   const { expanded: isExpanded, toggle, hoverProps } = useHoverExpand();
 
   return (
@@ -2563,9 +2595,12 @@ function SubAccordion({ icon, label, children, color }: any) {
         aria-expanded={isExpanded}
         className="flex items-center justify-between px-4 py-3.5 cursor-pointer hover:bg-fog-white transition-colors"
       >
-        <div className="flex items-center gap-3">
-          <span className="text-base shrink-0">{icon}</span>
-          <span className="text-[16px] text-ink-black leading-none">{label}</span>
+        <div className="flex items-start gap-3 min-w-0">
+          <span className="text-base shrink-0 mt-0.5">{icon}</span>
+          <span className="min-w-0">
+            <span className="block text-[16px] text-ink-black leading-snug">{label}</span>
+            {desc && <span className="block mt-0.5 text-[13px] text-smoke-gray leading-snug">{desc}</span>}
+          </span>
         </div>
         <ChevronDown
           size={16}
