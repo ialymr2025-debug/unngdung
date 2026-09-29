@@ -72,7 +72,7 @@ export default function CnnvViewer({ onClose }: { onClose: () => void }) {
           <span className="flex-1 min-w-0">
             <span className={cn('flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[15.5px] font-bold', home ? 'text-white' : 'text-ink-900')}>
               <Hl text={u.name} q={q} />
-              {home && <span className="inline-flex items-center gap-1 text-[10.5px] font-semibold uppercase tracking-[0.12em] text-yellow-300"><Star size={11} fill="currentColor" /> Đơn vị mình</span>}
+              {home && <Star size={15} fill="currentColor" className="text-yellow-300 shrink-0" aria-label="Đơn vị mình" />}
             </span>
             {(!q || hitFunc || tasks.length === u.tasks.length) && (
               <span className={cn('block mt-1 text-[13.5px] leading-snug', home ? 'text-white/75' : 'text-ink-500')}><Hl text={u.func} q={q} /></span>
