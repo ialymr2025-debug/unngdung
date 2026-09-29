@@ -126,6 +126,7 @@ import { cn } from './lib/utils';
 import ShiftSchedule from './components/ShiftSchedule';
 import CnnvViewer from './components/CnnvViewer';
 import OrgChart from './components/OrgChart';
+import CompetitionBoard from './components/CompetitionBoard';
 import * as htmlToImage from 'html-to-image';
 
 // db được cung cấp bởi lớp shim Supabase (src/lib/fireshim.ts) và re-export
@@ -2079,6 +2080,8 @@ export default function App() {
                             })}
                           </AccordionCard>
                         ))}
+
+                        {tab.id === 'qt' && <CompetitionBoard />}
                       </motion.div>
                     ))}
                   </AnimatePresence>
