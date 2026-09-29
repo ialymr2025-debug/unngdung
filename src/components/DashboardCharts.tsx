@@ -26,6 +26,9 @@ const DEFAULT_YEARLY_DATA = [
   { name: 'Chưa thực hiện', value: 74.8, color: '#16897a' },
 ];
 
+// Tổng chỉ tiêu sản lượng năm của 2 nhà máy Ialy + Ialy mở rộng (MWh)
+const TOTAL_PLAN_2_PLANTS = 3367000;
+
 interface DashboardChartsProps {
   idPrefix?: string;
 }
@@ -208,6 +211,73 @@ export function DashboardCharts({ idPrefix = '' }: DashboardChartsProps) {
           ))}
         </defs>
       </svg>
+
+      {/* Tổng sản lượng năm 2 nhà máy (Ialy + Ialy mở rộng) so với tổng chỉ tiêu */}
+      {(() => {
+        const a1 = liveData?.actual || 0;
+        const a2 = liveData?.ialyMR?.actual || 0;
+        const total = a1 + a2;
+        const pct = TOTAL_PLAN_2_PLANTS > 0 ? (total / TOTAL_PLAN_2_PLANTS) * 100 : 0;
+        const remain = Math.max(0, TOTAL_PLAN_2_PLANTS - total);
+        const fmt = (v: number) => v.toLocaleString('vi-VN', { maximumFractionDigits: 1 });
+        const pieData = [
+          { name: 'Ialy', value: a1, fill: 'url(#gTeal)' },
+          { name: 'Ialy mở rộng', value: a2, fill: 'url(#gAmber)' },
+          { name: 'Chưa thực hiện', value: remain, fill: 'url(#gMuted)' },
+        ];
+        return (
+          <motion.div
+            id={`${idPrefix}chart-pie-total`}
+            initial={{ opacity: 0, y: 26, scale: 0.985 }}
+            whileInView={{ opacity: 1, y: 0, scale: 1 }}
+            viewport={{ once: true, margin: '0px 0px -60px 0px' }}
+            transition={{ duration: 0.52, ease: [0.16, 1, 0.3, 1] }}
+            className="p-6 sm:p-8 bg-white rounded-lg border border-ink-200 shadow-sm col-span-1 lg:col-span-2 relative overflow-hidden hover-card"
+          >
+            <div className="flex flex-col md:flex-row md:items-center gap-6 md:gap-10">
+              <div className="h-[300px] w-full md:w-[340px] shrink-0 relative">
+                <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
+                  <span className="font-display font-extrabold text-[30px] leading-none text-ink-800 tabular-nums">{pct.toLocaleString('vi-VN', { maximumFractionDigits: 2 })}%</span>
+                  <span className="text-[12px] font-semibold uppercase tracking-wider text-ink-400 mt-1">Hoàn thành</span>
+                </div>
+                <ResponsiveContainer width="100%" height="100%">
+                  <PieChart id={`${idPrefix}pie-chart-total`}>
+                    <Pie data={pieData} cx="50%" cy="50%" innerRadius={82} outerRadius={122} paddingAngle={2} cornerRadius={6} dataKey="value" stroke="none" startAngle={90} endAngle={-270}>
+                      {pieData.map((d, i) => <Cell key={`cell-total-${i}`} fill={d.fill} />)}
+                    </Pie>
+                    <Tooltip formatter={(v) => `${fmt(Number(v))} MWh`} contentStyle={{ borderRadius: '12px', border: '1px solid #e3e8e7', boxShadow: '0 8px 24px rgb(4 33 31 / 0.12)' }} />
+                  </PieChart>
+                </ResponsiveContainer>
+              </div>
+              <div className="flex-1 min-w-0">
+                <h3 className="text-xl font-black text-slate-900 tracking-tighter leading-none">Tổng sản lượng năm 2 nhà máy</h3>
+                <p className="text-[13px] font-bold text-slate-400 mt-2">Ialy + Ialy mở rộng · Tổng chỉ tiêu {fmt(TOTAL_PLAN_2_PLANTS)} MWh</p>
+                <p className="mt-5 font-display font-extrabold text-[34px] sm:text-[40px] leading-none text-ink-900 tabular-nums">
+                  {fmt(total)} <span className="text-[16px] font-semibold text-ink-400">/ {fmt(TOTAL_PLAN_2_PLANTS)} MWh</span>
+                </p>
+                <div className="mt-4 h-3 w-full rounded-full bg-ink-100 overflow-hidden flex">
+                  <div className="h-full bg-gradient-to-r from-[#3fbfa9] to-[#0e564f]" style={{ width: `${Math.min(100, (a1 / TOTAL_PLAN_2_PLANTS) * 100)}%` }} />
+                  <div className="h-full bg-gradient-to-r from-[#ffbe55] to-[#d97400]" style={{ width: `${Math.min(100, (a2 / TOTAL_PLAN_2_PLANTS) * 100)}%` }} />
+                </div>
+                <div className="mt-5 grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  {[
+                    { label: 'Ialy', value: a1, dot: 'bg-[#16897a]' },
+                    { label: 'Ialy mở rộng', value: a2, dot: 'bg-[#e07d00]' },
+                    { label: 'Còn lại', value: remain, dot: 'bg-ink-300' },
+                  ].map((s) => (
+                    <div key={s.label} className="rounded-lg border border-ink-100 bg-ink-50/60 px-4 py-3">
+                      <div className="flex items-center gap-2 text-[13px] font-bold text-slate-500">
+                        <span className={`w-2.5 h-2.5 rounded-full ${s.dot}`} />{s.label}
+                      </div>
+                      <p className="mt-1 text-[18px] font-extrabold text-ink-900 tabular-nums">{fmt(s.value)} <span className="text-[12px] font-semibold text-ink-400">MWh</span></p>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+          </motion.div>
+        );
+      })()}
 
       {/* Yearly Production Pie Chart */}
       <motion.div 
