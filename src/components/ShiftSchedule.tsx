@@ -34,6 +34,22 @@ export const LEADERS: Leader[] = [
   { kip: 5, name: 'Hoàng Tấn Hùng', phone: '0912199903' },
 ];
 
+// Đọc danh bạ trưởng ca đã lưu (bảng settings, id 'shift_leaders'); null nếu chưa có.
+export async function fetchLeaders(): Promise<Leader[] | null> {
+  const { data, error } = await supabase.from('settings').select('url').eq('id', 'shift_leaders').maybeSingle();
+  if (error || !data?.url) return null;
+  try {
+    const arr = JSON.parse(data.url);
+    if (!Array.isArray(arr)) return null;
+    return LEADERS.map((d) => {
+      const r = arr.find((x: any) => x && x.kip === d.kip);
+      return r && typeof r.name === 'string' && typeof r.phone === 'string'
+        ? { kip: d.kip, name: r.name.slice(0, 60), phone: r.phone.slice(0, 15) }
+        : d;
+    });
+  } catch { return null; }
+}
+
 export const DOW = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'];
 
 export function shiftOf(kipIdx: number, d: Date): Shift {
@@ -137,19 +153,7 @@ export default function ShiftSchedule({ onClose }: { onClose: () => void }) {
 
   useEffect(() => {
     let alive = true;
-    supabase.from('settings').select('url').eq('id', 'shift_leaders').maybeSingle().then(({ data, error }) => {
-      if (!alive || error || !data?.url) return;
-      try {
-        const arr = JSON.parse(data.url);
-        if (!Array.isArray(arr)) return;
-        setLeaders(LEADERS.map((d) => {
-          const r = arr.find((x: any) => x && x.kip === d.kip);
-          return r && typeof r.name === 'string' && typeof r.phone === 'string'
-            ? { kip: d.kip, name: r.name.slice(0, 60), phone: r.phone.slice(0, 15) }
-            : d;
-        }));
-      } catch { /* dữ liệu hỏng → giữ mặc định */ }
-    });
+    fetchLeaders().then((l) => { if (alive && l) setLeaders(l); });
     supabase.rpc('is_admin').then(({ data }) => { if (alive) setCanEdit(data === true); });
     return () => { alive = false; };
   }, []);

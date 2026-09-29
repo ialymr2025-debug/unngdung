@@ -124,6 +124,7 @@ import { Target, Report, TargetStatus } from './types';
 import { cn } from './lib/utils';
 import ShiftSchedule from './components/ShiftSchedule';
 import CnnvViewer from './components/CnnvViewer';
+import OrgChart from './components/OrgChart';
 import * as htmlToImage from 'html-to-image';
 
 // db được cung cấp bởi lớp shim Supabase (src/lib/fireshim.ts) và re-export
@@ -2622,7 +2623,7 @@ const LINK_ROW_STYLE: Record<number, { box: string; icon: string; text: string; 
 };
 
 // Mục trong cổng mở công cụ tích hợp sẵn (thay cho link ngoài), khớp theo tên mục.
-type BuiltinToolId = 'shift' | 'cnnv';
+type BuiltinToolId = 'shift' | 'cnnv' | 'org';
 const BUILTIN_TOOLS: Record<string, BuiltinToolId> = {
   'bảng phân ca trực': 'shift',
 };
@@ -2632,17 +2633,20 @@ function builtinToolFor(label: unknown): BuiltinToolId | undefined {
   const t = String(label || '').trim().toLowerCase().replace(/^[\d.\s]+/, '');
   if (BUILTIN_TOOLS[t]) return BUILTIN_TOOLS[t];
   if (t.includes('chức năng nhiệm vụ') || t.includes('chức năng, nhiệm vụ')) return 'cnnv';
+  if (t.includes('cơ cấu tổ chức')) return 'org';
   return undefined;
 }
 
 function BuiltinTool({ tool, onClose }: { tool: BuiltinToolId; onClose: () => void }) {
-  return tool === 'shift' ? <ShiftSchedule onClose={onClose} /> : <CnnvViewer onClose={onClose} />;
+  if (tool === 'shift') return <ShiftSchedule onClose={onClose} />;
+  if (tool === 'org') return <OrgChart onClose={onClose} />;
+  return <CnnvViewer onClose={onClose} />;
 }
 
 function ToolTag({ tool }: { tool: BuiltinToolId }) {
   return (
     <span className="shrink-0 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-sky-100 text-sky-800 whitespace-nowrap">
-      {tool === 'shift' ? 'Xem lịch' : 'Tra cứu'}
+      {tool === 'shift' ? 'Xem lịch' : tool === 'org' ? 'Sơ đồ' : 'Tra cứu'}
     </span>
   );
 }
