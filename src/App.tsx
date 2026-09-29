@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect, useMemo, useCallback } from 'react';
+import React, { useState, useRef, useEffect, useMemo, useCallback, createContext, useContext, useSyncExternalStore } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import {
   db,
@@ -55,7 +55,8 @@ import {
   Tooltip 
 } from 'recharts';
 import { 
-  ExternalLink, 
+  ExternalLink,
+  Sparkles, 
   CheckCircle2,
   Settings,
   Activity as ActivityIcon,
@@ -2031,6 +2032,7 @@ export default function App() {
                           <AccordionCard
                             key={item.id}
                             id={item.id}
+                            subItems={item.subItems}
                             num={item.num}
                             title={item.title}
                             badge={item.badge}
@@ -2476,7 +2478,100 @@ function useHoverExpand() {
   return { expanded: pinned, pinned, toggle, hoverProps: {} as Record<string, never> };
 }
 
-function AccordionCard({ id, num, title, badge, color, children, href, desc, empty }: any) {
+// ---- "Đề xuất": mục con được mở gần đây nhất ở mỗi đầu mục (chung mọi người) ----
+// Lưu ở bảng portal_recent (supabase-portal-suggest.sql). Chưa có bảng thì dùng
+// tạm bộ nhớ trình duyệt. Chỉ hiện liên kết đang thật sự nằm trong đầu mục đó,
+// nên dữ liệu ghi sai/ác ý vào bảng cũng không chèn được link lạ lên cổng.
+type RecentLink = { label: string; href: string; at: number };
+type RecentMap = Record<string, RecentLink[]>;
+const RECENT_KEY = 'ialy.portalRecent';
+const recentListeners = new Set<() => void>();
+let recentMap: RecentMap = (() => { try { return JSON.parse(localStorage.getItem(RECENT_KEY) || '{}') || {}; } catch { return {}; } })();
+let recentServerOk = true;
+let recentTimer: ReturnType<typeof setInterval> | null = null;
+
+const emitRecent = () => recentListeners.forEach((f) => f());
+function mergeRecent(cardId: string, item: RecentLink) {
+  const list = (recentMap[cardId] || []).filter((r) => r.href !== item.href);
+  recentMap = { ...recentMap, [cardId]: [item, ...list].sort((x, y) => y.at - x.at).slice(0, 12) };
+}
+async function loadRecent() {
+  if (!recentServerOk) return;
+  const { data, error } = await supabase.from('portal_recent').select('card_id,href,label,clicked_at').order('clicked_at', { ascending: false }).limit(300);
+  if (error) { recentServerOk = false; return; }
+  const next: RecentMap = {};
+  for (const r of data || []) {
+    (next[r.card_id] ||= []).push({ label: String(r.label || ''), href: String(r.href), at: new Date(r.clicked_at).getTime() });
+  }
+  recentMap = next;
+  emitRecent();
+}
+function pushRecent(cardId: string, label: string, href: string) {
+  if (!cardId || !href || !/^https?:/i.test(href)) return;
+  const item = { label: String(label).slice(0, 120), href, at: Date.now() };
+  mergeRecent(cardId, item);
+  try { localStorage.setItem(RECENT_KEY, JSON.stringify(recentMap)); } catch { /* bộ nhớ bị chặn */ }
+  emitRecent();
+  if (recentServerOk) {
+    supabase.from('portal_recent')
+      .upsert({ card_id: cardId.slice(0, 64), href: href.slice(0, 1000), label: item.label, clicked_at: new Date().toISOString() }, { onConflict: 'card_id,href' })
+      .then(({ error }) => { if (error) recentServerOk = false; });
+  }
+}
+const subscribeRecent = (f: () => void) => {
+  recentListeners.add(f);
+  if (!recentTimer) { loadRecent(); recentTimer = setInterval(loadRecent, 60_000); }
+  return () => {
+    recentListeners.delete(f);
+    if (!recentListeners.size && recentTimer) { clearInterval(recentTimer); recentTimer = null; }
+  };
+};
+const getRecent = () => recentMap;
+const CardIdCtx = createContext<string>('');
+
+// Gom mọi liên kết thật (http/https) trong cây mục con của một đầu mục.
+function collectLinks(nodes: any[] | undefined, out: Map<string, string> = new Map()): Map<string, string> {
+  for (const n of nodes || []) {
+    if (n?.href && /^https?:/i.test(n.href)) out.set(n.href, n.label || '');
+    collectLinks(n?.childItems, out);
+    collectLinks(n?.grandChildItems, out);
+  }
+  return out;
+}
+
+function RecentChips({ cardId, links }: { cardId: string; links?: Map<string, string> }) {
+  const all = useSyncExternalStore(subscribeRecent, getRecent, getRecent);
+  if (!links?.size) return null;
+  const items = (all[cardId] || []).filter((r) => links.has(r.href)).slice(0, 2);
+  if (!items.length) return null;
+  return (
+    <div className="mt-2 flex flex-wrap items-center gap-1.5" onClick={(e) => e.stopPropagation()}>
+      <span className="inline-flex items-center gap-1 text-[11.5px] font-semibold text-brand-700 mr-0.5">
+        <Sparkles size={12} /> Đề xuất:
+      </span>
+      {items.map((r) => {
+        const label = links.get(r.href) || r.label;
+        return (
+          <a
+            key={r.href}
+            href={r.href}
+            target="_blank"
+            rel="noopener noreferrer"
+            onClick={() => pushRecent(cardId, label, r.href)}
+            className="inline-flex items-center gap-1 max-w-[260px] px-2.5 py-1 rounded-full border border-ink-200 bg-white text-[12px] text-ink-700 hover:border-ink-900 hover:text-ink-900 transition-colors"
+            title={label}
+          >
+            <span className="truncate">{label}</span>
+            <ExternalLink size={11} className="shrink-0 text-ink-400" />
+          </a>
+        );
+      })}
+    </div>
+  );
+}
+
+function AccordionCard({ id, num, title, badge, color, children, href, desc, empty, subItems }: any) {
+  const links = useMemo(() => collectLinks(subItems), [subItems]);
   const { expanded: isExpanded, pinned, toggle, hoverProps } = useHoverExpand();
   const tool = builtinToolFor(title);
   const [toolOpen, setToolOpen] = useState(false);
@@ -2539,6 +2634,7 @@ function AccordionCard({ id, num, title, badge, color, children, href, desc, emp
             </span>
           )}
         </div>
+        {!href && <RecentChips cardId={String(id)} links={links} />}
       </div>
       {!href ? (
         <ChevronDown
@@ -2581,7 +2677,7 @@ function AccordionCard({ id, num, title, badge, color, children, href, desc, emp
                 className="overflow-hidden"
               >
                 <div className="px-5 pb-5 pt-1 flex flex-col gap-2.5">
-                  {children}
+                  <CardIdCtx.Provider value={String(id)}>{children}</CardIdCtx.Provider>
                 </div>
               </motion.div>
             )}
@@ -2653,6 +2749,7 @@ function ToolTag({ tool }: { tool: BuiltinToolId }) {
 
 function LinkRow({ icon, label, href, desc, level = 2 }: any) {
   const st = LINK_ROW_STYLE[level] || LINK_ROW_STYLE[2];
+  const cardId = useContext(CardIdCtx);
   const tool = builtinToolFor(label);
   const [toolOpen, setToolOpen] = useState(false);
   const body = (
@@ -2697,6 +2794,7 @@ function LinkRow({ icon, label, href, desc, level = 2 }: any) {
       href={href}
       target="_blank"
       rel="noopener noreferrer"
+      onClick={() => pushRecent(cardId, label, href)}
       className={cn('group flex items-center bg-paper-white border border-hairline hover:border-ink-black transition-colors', st.box)}
     >
       {body}
