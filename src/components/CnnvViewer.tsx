@@ -70,7 +70,7 @@ export default function CnnvViewer({ onClose }: { onClose: () => void }) {
         <button onClick={() => toggle(u.article)} className={cn('w-full text-left flex items-start gap-3 px-4 py-3', home ? 'bg-ink-900 text-white' : 'bg-white hover:bg-ink-50')}>
           <span className={cn('mt-0.5 shrink-0 text-[11px] font-bold tracking-[0.1em] px-2 py-1 rounded', home ? 'bg-white text-ink-900' : 'bg-ink-100 text-ink-600')}>Đ.{u.article}</span>
           <span className="flex-1 min-w-0">
-            <span className={cn('flex items-center gap-2 text-[15.5px] font-bold', home ? 'text-white' : 'text-ink-900')}>
+            <span className={cn('flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[15.5px] font-bold', home ? 'text-white' : 'text-ink-900')}>
               <Hl text={u.name} q={q} />
               {home && <span className="inline-flex items-center gap-1 text-[10.5px] font-semibold uppercase tracking-[0.12em] text-yellow-300"><Star size={11} fill="currentColor" /> Đơn vị mình</span>}
             </span>
@@ -78,7 +78,7 @@ export default function CnnvViewer({ onClose }: { onClose: () => void }) {
               <span className={cn('block mt-1 text-[13.5px] leading-snug', home ? 'text-white/75' : 'text-ink-500')}><Hl text={u.func} q={q} /></span>
             )}
           </span>
-          <span className={cn('shrink-0 text-[12px] mt-1', home ? 'text-white/60' : 'text-ink-400')}>{q ? `${tasks.length}/${u.tasks.length}` : `${u.tasks.length} nhiệm vụ`}</span>
+          <span className={cn('hidden sm:inline shrink-0 text-[12px] mt-1', home ? 'text-white/60' : 'text-ink-400')}>{q ? `${tasks.length}/${u.tasks.length}` : `${u.tasks.length} nhiệm vụ`}</span>
           {!q && <ChevronDown size={18} className={cn('shrink-0 mt-0.5 transition-transform', isOpen && 'rotate-180', home ? 'text-white/70' : 'text-ink-400')} />}
         </button>
         {isOpen && tasks.length > 0 && (

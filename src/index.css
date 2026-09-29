@@ -578,3 +578,6 @@
 }
 .spx-btn:hover { background: #fff; color: #000; }
 .spx-btn-dim { border-color: rgba(255,255,255,.45); }
+@media (max-width: 639px) {
+  .spx-btn { padding: 13px 12px; font-size: 12px; letter-spacing: 0.16em; }
+}

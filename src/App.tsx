@@ -1876,7 +1876,7 @@ export default function App() {
                     <h2 className="font-display text-white text-[40px] sm:text-[60px] lg:text-[76px] font-extrabold uppercase leading-[0.95] tracking-[-0.01em] max-w-[900px]">
                     Cổng thông tin & Tiện ích<br />vận hành Ialy
                     </h2>
-                    <div className="mt-8 flex flex-wrap gap-3">
+                    <div className="mt-8 grid grid-cols-2 sm:flex gap-3 max-w-[420px] sm:max-w-none">
                       <button onClick={() => document.getElementById('portal-content')?.scrollIntoView({ behavior: 'smooth' })} className="spx-btn">Khám phá</button>
                       <button onClick={() => setMainView('repository')} className="spx-btn spx-btn-dim">Thông báo</button>
                     </div>
@@ -1892,6 +1892,7 @@ export default function App() {
 
                 {/* Thanh chọn nhóm — dính trên cùng khi cuộn */}
                 <div id="portal-content" className="shrink-0 bg-black border-t border-white/10 sticky top-0 z-40">
+                  <div className="pointer-events-none absolute right-0 top-0 bottom-0 w-10 bg-gradient-to-l from-black to-transparent sm:hidden" />
                   <div className="max-w-7xl mx-auto px-6 flex gap-1 overflow-x-auto no-scrollbar">
                     {PORTAL_TABS.map((tab) => (
                       <button
@@ -2487,12 +2488,11 @@ function AccordionCard({ id, num, title, badge, color, children, href, desc, emp
           type="button"
           data-reveal
           onClick={() => setToolOpen(true)}
-          className="steep-card w-full text-left px-6 py-5 hover:border-ink-black transition-colors"
+          className="steep-card w-full text-left px-5 sm:px-6 py-4 sm:py-5 hover:border-ink-black transition-colors"
         >
           <div className="flex items-start justify-between gap-4">
             <div className="min-w-0">
-              <div className="text-[20px] text-ink-black leading-snug" style={{ fontWeight: 480 }}>{title}</div>
-              {desc && <p className="mt-1 text-[14px] text-slate-gray leading-relaxed">{desc}</p>}
+              <div className="text-[18px] sm:text-[20px] text-ink-black leading-snug" style={{ fontWeight: 480 }}>{title}</div>
             </div>
             <ToolTag tool={tool} />
           </div>
@@ -2506,11 +2506,10 @@ function AccordionCard({ id, num, title, badge, color, children, href, desc, emp
   // (trước đây bấm vào mở ra một khung rỗng).
   if (empty) {
     return (
-      <div data-reveal className="steep-card px-6 py-5">
+      <div data-reveal className="steep-card px-5 sm:px-6 py-4 sm:py-5">
         <div className="flex items-start justify-between gap-4">
           <div className="min-w-0">
-            <div className="text-[20px] text-ink-black leading-snug" style={{ fontWeight: 480 }}>{title}</div>
-            {desc && <p className="mt-1 text-[14px] text-slate-gray leading-relaxed">{desc}</p>}
+            <div className="text-[18px] sm:text-[20px] text-ink-black leading-snug" style={{ fontWeight: 480 }}>{title}</div>
           </div>
           <EmptyLinkTag />
         </div>
@@ -2528,30 +2527,29 @@ function AccordionCard({ id, num, title, badge, color, children, href, desc, emp
       role={!href ? 'button' : undefined}
       tabIndex={!href ? 0 : undefined}
       aria-expanded={!href ? isExpanded : undefined}
-      className={`flex items-center justify-between gap-4 px-6 py-5 transition-colors ${!href ? 'cursor-pointer' : ''}`}
+      className={`flex items-center justify-between gap-4 px-5 sm:px-6 py-4 sm:py-5 transition-colors ${!href ? 'cursor-pointer' : ''}`}
     >
       <div className="min-w-0">
         <div className="flex items-center gap-4 flex-wrap">
-          <span className="text-[20px] text-ink-black leading-snug" style={{ fontWeight: 480 }}>{title}</span>
+          <span className="text-[18px] sm:text-[20px] text-ink-black leading-snug" style={{ fontWeight: 480 }}>{title}</span>
           {badge && (
             <span className="px-2.5 py-1 text-[13px] bg-blush-peach text-sienna-brown rounded-full leading-none">
               {badge}
             </span>
           )}
         </div>
-        {desc && <p className="mt-1 text-[14px] text-slate-gray leading-relaxed">{desc}</p>}
       </div>
       {!href ? (
         <ChevronDown
           size={18}
           className={cn(
-            'transition-transform duration-300',
+            'shrink-0 transition-transform duration-300',
             isExpanded ? 'rotate-180 text-brand-600' : 'text-slate-gray',
             pinned && 'text-brand-700'
           )}
         />
       ) : (
-        <ExternalLink size={16} className="text-slate-gray" />
+        <ExternalLink size={16} className="shrink-0 text-slate-gray" />
       )}
     </div>
   );
