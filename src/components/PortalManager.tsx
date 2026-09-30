@@ -899,19 +899,21 @@ export default function PortalManager() {
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
               {items.filter(i => i.category === cat.id).map(item => (
                 <div key={item.id} className="bg-white p-6 rounded-[2.5rem] border border-slate-100 shadow-sm relative group hover:shadow-xl hover:-translate-y-1 transition-all overflow-hidden border-b-4 border-b-slate-50">
-                  <div className="flex items-start justify-between mb-4">
-                    <div className="flex items-center gap-4">
-                      <div className={`w-10 h-10 rounded-2xl flex items-center justify-center text-xs font-black shadow-inner ${
+                  <div className="flex items-start justify-between gap-3 mb-4">
+                    <div className="flex items-center gap-4 min-w-0 flex-1">
+                      <div className={`w-10 h-10 shrink-0 rounded-2xl flex items-center justify-center text-xs font-black shadow-inner ${
                         item.color === 'red' ? 'bg-red-50 text-red-600' : 
                         item.color === 'grn' ? 'bg-green-50 text-green-600' : 
                         'bg-blue-50 text-blue-600'
                       }`}>{item.num}</div>
-                      <div>
-                        <h4 className="font-black text-slate-800 text-[15px] leading-tight">{item.title}</h4>
-                        <span className="text-[13px] font-black  text-slate-400 tracking-tighter">{item.badge}</span>
+                      <div className="min-w-0">
+                        <h4 className="font-black text-slate-800 text-[15px] leading-tight break-words">{item.title}</h4>
+                        {item.badge && (
+                          <span className="block truncate text-[13px] font-black text-slate-400 tracking-tighter" title={item.badge}>{item.badge}</span>
+                        )}
                       </div>
                     </div>
-                    <div className="flex gap-1">
+                    <div className="flex gap-1 shrink-0">
                       <button type="button" onClick={() => duplicatePortalItem(item)} className="p-2 bg-slate-50 text-slate-400 hover:text-green-600 rounded-xl transition-colors" title="Nhân bản mục này ngay">
                         <Copy size={14} />
                       </button>
