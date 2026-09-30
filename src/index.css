@@ -172,7 +172,7 @@
   --color-stone-600: #3a4658; --color-stone-700: #222c3a; --color-stone-800: #131a26;
   --color-stone-900: #0a0f18; --color-stone-950: #05080f;
 
-  /* Primary interactive: blue/sky/cyan/indigo/violet/purple/fuchsia -> Deep Teal */
+  /* Primary interactive: blue/sky/cyan/indigo/violet/purple/fuchsia -> Xanh EVN */
   --color-blue-50: #eef5fc;  --color-blue-100: #d6e8f7; --color-blue-200: #a9cdee;
   --color-blue-300: #6aa9e0; --color-blue-400: #2f86cf; --color-blue-500: #1566b8;
   --color-blue-600: #0d59a8; --color-blue-700: #0b4f9c; --color-blue-800: #083d7a;
@@ -211,16 +211,16 @@
   /* "Hoan thanh / ben vung": emerald/green/lime -> Success Green */
   --color-emerald-50: #e8f6ee;  --color-emerald-100: #c9ead5; --color-emerald-200: #9bd8b4;
   --color-emerald-300: #63c089; --color-emerald-400: #38ac68; --color-emerald-500: #1f9d55;
-  --color-emerald-600: #178048; --color-emerald-700: #0b4f9c; --color-emerald-800: #0e4e2d;
+  --color-emerald-600: #178048; --color-emerald-700: #11663a; --color-emerald-800: #0e4e2d;
   --color-emerald-900: #0a3a22;
 
   --color-green-50: #e8f6ee;  --color-green-100: #c9ead5; --color-green-200: #9bd8b4;
   --color-green-300: #63c089; --color-green-400: #38ac68; --color-green-500: #1f9d55;
-  --color-green-600: #178048; --color-green-700: #0b4f9c; --color-green-800: #0e4e2d;
+  --color-green-600: #178048; --color-green-700: #11663a; --color-green-800: #0e4e2d;
   --color-green-900: #0a3a22;
 
   --color-lime-50: #e8f6ee;  --color-lime-100: #c9ead5; --color-lime-400: #38ac68;
-  --color-lime-500: #1f9d55; --color-lime-600: #178048; --color-lime-700: #0b4f9c;
+  --color-lime-500: #1f9d55; --color-lime-600: #178048; --color-lime-700: #11663a;
 
   /* "Canh bao / CTA / so lieu": amber/orange/yellow -> Signal Amber */
   --color-amber-50: #fff6e9;  --color-amber-100: #ffedd1; --color-amber-200: #ffdba0;

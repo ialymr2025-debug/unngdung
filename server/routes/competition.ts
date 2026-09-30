@@ -5,7 +5,7 @@
 //     "Vi phạm PCT, LCT (PXVH)" của tháng đang chọn trên báo cáo; trừ 1 lần/tháng.
 import type { Express } from 'express';
 import * as XLSX from 'xlsx';
-import { fetchWithTimeout } from '../http';
+import { fetchWithTimeout } from '../http.js';
 
 export function registerCompetitionRoutes(app: Express) {
   app.get("/api/competition-data", async (req, res) => {

@@ -1,7 +1,7 @@
 // Hệ thống xử lý nước thải: số liệu ngày/tháng từ Google Sheets.
 import type { Express } from 'express';
 import * as XLSX from 'xlsx';
-import { fetchWithTimeout } from '../http';
+import { fetchWithTimeout } from '../http.js';
 
 export function registerWastewaterRoutes(app: Express) {
   app.get("/api/wastewater-data", async (req, res) => {

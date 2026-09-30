@@ -24,15 +24,26 @@ const SHIFT_BADGE: Record<string, { label: string; cls: string }> = {
 };
 
 const clean = (v: unknown) => (typeof v === 'string' ? v.trim().slice(0, 60) : '');
+
+// Mỗi cấp một sắc: lãnh đạo xanh EVN đậm, phó xanh nhạt, khối kỹ thuật xanh nước, khối vận hành vàng cam.
+// (sky/indigo trong dự án đã bị ép về xanh chính nên dùng mã màu trực tiếp.)
+type Tone = 'lead' | 'deputy' | 'tech' | 'ops';
+const TONE: Record<Tone, { card: string; role: string; name: string }> = {
+  lead: { card: 'bg-gradient-to-br from-[#062f63] to-[#1566b8] border-transparent text-white shadow-lg shadow-brand-900/25', role: 'text-white/70', name: 'text-white' },
+  deputy: { card: 'bg-brand-50 border-brand-300 shadow-sm', role: 'text-brand-600', name: 'text-brand-900' },
+  tech: { card: 'bg-white border-[#bfe6f7] border-t-[3px] border-t-[#1ba3e0] shadow-sm', role: 'text-[#0b7cb0]', name: 'text-ink-900' },
+  ops: { card: 'bg-white border-accent-200 border-t-[3px] border-t-accent-500 shadow-sm', role: 'text-accent-700', name: 'text-ink-900' },
+};
+
 interface PersonProps {
-  role: string; name: string; dark?: boolean; editing?: boolean; onChange?: (v: string) => void; extra?: React.ReactNode; compact?: boolean;
+  role: string; name: string; tone: Tone; editing?: boolean; onChange?: (v: string) => void; extra?: React.ReactNode; compact?: boolean;
 }
-const PersonCard: React.FC<PersonProps> = ({ role, name, dark, editing, onChange, extra, compact }) => {
+const PersonCard: React.FC<PersonProps> = ({ role, name, tone, editing, onChange, extra, compact }) => {
+  const t = TONE[tone];
   return (
-    <div className={cn('rounded-xl border px-4 py-3 min-w-0 text-center',
-      dark ? 'bg-ink-900 border-ink-900 text-white shadow-lg' : 'bg-white border-ink-200 shadow-sm', compact && 'py-2.5')}>
+    <div className={cn('rounded-xl border px-4 py-3 min-w-0 text-center', t.card, compact && 'py-2.5')}>
       <div className="min-w-0 flex-1">
-        <p className={cn('text-[11px] font-semibold uppercase tracking-[0.12em]', dark ? 'text-white/60' : 'text-ink-400')}>{role}</p>
+        <p className={cn('text-[11px] font-semibold uppercase tracking-[0.12em]', t.role)}>{role}</p>
         {editing ? (
           <input
             value={name}
@@ -42,7 +53,7 @@ const PersonCard: React.FC<PersonProps> = ({ role, name, dark, editing, onChange
             className="mt-1 w-full h-8 px-2 text-center text-[14px] text-ink-900 bg-white border border-ink-300 rounded-md focus:outline-none focus:border-ink-900"
           />
         ) : (
-          <p className={cn('text-[15px] font-semibold truncate', dark ? 'text-white' : name ? 'text-ink-900' : 'text-ink-300 italic font-normal')}>
+          <p className={cn('text-[15px] font-semibold truncate', name ? t.name : 'text-ink-300 italic font-normal')}>
             {name || 'Chưa cập nhật'}
           </p>
         )}
@@ -53,11 +64,11 @@ const PersonCard: React.FC<PersonProps> = ({ role, name, dark, editing, onChange
 };
 
 // Nhóm con có đường nối kiểu cây (desktop); mobile xếp lưới, không vẽ nhánh ngang.
-function Branch({ title, count, cols, children }: { title: string; count: string; cols: string; children: React.ReactNode }) {
+function Branch({ title, count, cols, pill, children }: { title: string; count: string; cols: string; pill: string; children: React.ReactNode }) {
   return (
     <div className="relative">
       <div className="flex items-center justify-center gap-2 mb-4">
-        <span className="px-3 py-1 rounded-full bg-ink-100 text-[12px] font-semibold text-ink-700">{title}</span>
+        <span className={cn('px-3 py-1 rounded-full text-[12px] font-semibold', pill)}>{title}</span>
         <span className="text-[12px] text-ink-400">{count}</span>
       </div>
       <div className={cn('grid gap-3 relative', cols)}>{children}</div>
@@ -65,7 +76,7 @@ function Branch({ title, count, cols, children }: { title: string; count: string
   );
 }
 
-const VLine = ({ h = 'h-6' }: { h?: string }) => <div className={cn('mx-auto w-px bg-ink-300', h)} />;
+const VLine = ({ h = 'h-6' }: { h?: string }) => <div className={cn('mx-auto w-0.5 bg-brand-200', h)} />;
 
 export default function OrgChart({ onClose }: { onClose: () => void }) {
   const [names, setNames] = useState<OrgNames>(DEFAULT_NAMES);
@@ -121,14 +132,18 @@ export default function OrgChart({ onClose }: { onClose: () => void }) {
   };
 
   const stats = [
-    { n: '01', l: 'Quản đốc' }, { n: '01', l: 'Phó Quản đốc' }, { n: '03', l: 'QLKT' }, { n: '01', l: 'TKPX' }, { n: '05', l: 'Kíp vận hành' },
+    { n: '01', l: 'Quản đốc', c: 'text-brand-800 border-t-brand-800' },
+    { n: '01', l: 'Phó Quản đốc', c: 'text-brand-500 border-t-brand-500' },
+    { n: '03', l: 'QLKT', c: 'text-[#0b7cb0] border-t-[#1ba3e0]' },
+    { n: '01', l: 'TKPX', c: 'text-[#0b7cb0] border-t-[#1ba3e0]' },
+    { n: '05', l: 'Kíp vận hành', c: 'text-accent-600 border-t-accent-500' },
   ];
 
   return (
     <div className="fixed inset-0 z-[400] flex items-center justify-center p-2 sm:p-6">
       <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={onClose} />
-      <div className="relative w-full max-w-[1200px] h-full max-h-[94vh] flex flex-col bg-[#f6f8f8] rounded-xl shadow-2xl overflow-hidden">
-        <div className="flex items-center justify-between gap-3 px-5 py-4 bg-black text-white shrink-0">
+      <div className="relative w-full max-w-[1200px] h-full max-h-[94vh] flex flex-col bg-[#f3f6fa] rounded-xl shadow-2xl overflow-hidden">
+        <div className="flex items-center justify-between gap-3 px-5 py-4 bg-gradient-to-r from-[#062f63] via-[#0b4f9c] to-[#1ba3e0] text-white shrink-0">
           <div className="flex items-center gap-3 min-w-0">
             <Network size={20} className="shrink-0" />
             <div className="min-w-0">
@@ -138,14 +153,14 @@ export default function OrgChart({ onClose }: { onClose: () => void }) {
           </div>
           <div className="flex items-center gap-2 shrink-0">
             {canEdit && !editing && (
-              <button onClick={() => { setDraft(names); setErr(''); setEditing(true); }} className="inline-flex items-center gap-1.5 px-3 h-8 text-[12px] font-semibold border border-white/40 rounded-md hover:bg-white hover:text-black">
+              <button onClick={() => { setDraft(names); setErr(''); setEditing(true); }} className="inline-flex items-center gap-1.5 px-3 h-8 text-[12px] font-semibold border border-white/40 rounded-md hover:bg-white hover:text-brand-800">
                 <Pencil size={13} /> Sửa tên
               </button>
             )}
             {editing && (
               <>
                 <button onClick={() => setEditing(false)} disabled={saving} className="px-3 h-8 text-[12px] font-semibold border border-white/40 rounded-md hover:bg-white/10">Huỷ</button>
-                <button onClick={save} disabled={saving} className="inline-flex items-center gap-1.5 px-3 h-8 text-[12px] font-semibold bg-white text-black rounded-md disabled:opacity-60">
+                <button onClick={save} disabled={saving} className="inline-flex items-center gap-1.5 px-3 h-8 text-[12px] font-semibold bg-white text-brand-800 rounded-md disabled:opacity-60">
                   <Save size={13} /> {saving ? 'Đang lưu…' : 'Lưu'}
                 </button>
               </>
@@ -160,8 +175,8 @@ export default function OrgChart({ onClose }: { onClose: () => void }) {
           {/* Tổng quân số theo chức danh */}
           <div className="grid grid-cols-3 sm:grid-cols-5 gap-2 max-w-[760px] mx-auto mb-8">
             {stats.map((s) => (
-              <div key={s.l} className="bg-white border border-ink-200 rounded-lg px-3 py-2.5 text-center">
-                <p className="font-display text-[24px] font-extrabold leading-none text-ink-900">{s.n}</p>
+              <div key={s.l} className={cn('bg-white border border-ink-200 border-t-[3px] rounded-lg px-3 py-2.5 text-center', s.c)}>
+                <p className="font-display text-[24px] font-extrabold leading-none">{s.n}</p>
                 <p className="mt-1 text-[11.5px] text-ink-500">{s.l}</p>
               </div>
             ))}
@@ -169,36 +184,37 @@ export default function OrgChart({ onClose }: { onClose: () => void }) {
 
           {/* Cấp lãnh đạo */}
           <div className="max-w-[320px] mx-auto">
-            <PersonCard role="Quản đốc" name={view.qd} dark editing={editing} onChange={(v) => set({ qd: v })} />
+            <PersonCard role="Quản đốc" name={view.qd} tone="lead" editing={editing} onChange={(v) => set({ qd: v })} />
           </div>
           <VLine />
           <div className="max-w-[320px] mx-auto">
-            <PersonCard role="Phó Quản đốc" name={view.pqd} editing={editing} onChange={(v) => set({ pqd: v })} />
+            <PersonCard role="Phó Quản đốc" name={view.pqd} tone="deputy" editing={editing} onChange={(v) => set({ pqd: v })} />
           </div>
           <VLine h="h-8" />
 
           {/* Nhánh ngang nối hai khối (desktop) */}
           <div className="hidden lg:block relative h-6 mx-[25%]">
-            <div className="absolute top-0 left-0 right-0 h-px bg-ink-300" />
-            <div className="absolute top-0 left-0 w-px h-full bg-ink-300" />
-            <div className="absolute top-0 right-0 w-px h-full bg-ink-300" />
+            <div className="absolute top-0 left-0 right-0 h-0.5 bg-brand-200" />
+            <div className="absolute top-0 left-0 w-0.5 h-full bg-[#8fd3f2]" />
+            <div className="absolute top-0 right-0 w-0.5 h-full bg-accent-300" />
           </div>
 
           <div className="grid lg:grid-cols-2 gap-8 lg:gap-6 items-start">
-            <Branch title="Khối quản lý kỹ thuật" count="4 người" cols="grid-cols-1 sm:grid-cols-2">
+            <Branch title="Khối quản lý kỹ thuật" count="4 người" cols="grid-cols-1 sm:grid-cols-2" pill="bg-[#e0f3fb] text-[#0b6e9e]">
               {[0, 1, 2].map((i) => (
-                <PersonCard key={i} compact role={`QLKT ${i + 1}`} name={view.qlkt[i]} editing={editing} onChange={(v) => setQ(i, v)} />
+                <PersonCard key={i} compact tone="tech" role={`QLKT ${i + 1}`} name={view.qlkt[i]} editing={editing} onChange={(v) => setQ(i, v)} />
               ))}
-              <PersonCard compact role="TKPX" name={view.tkpx} editing={editing} onChange={(v) => set({ tkpx: v })} />
+              <PersonCard compact tone="tech" role="TKPX" name={view.tkpx} editing={editing} onChange={(v) => set({ tkpx: v })} />
             </Branch>
 
-            <Branch title="Khối vận hành ca" count="5 kíp" cols="grid-cols-1 sm:grid-cols-2">
+            <Branch title="Khối vận hành ca" count="5 kíp" cols="grid-cols-1 sm:grid-cols-2" pill="bg-accent-100 text-accent-800">
               {leaders.map((ld, k) => {
                 const b = SHIFT_BADGE[shiftOf(k, today)];
                 return (
                   <PersonCard
                     key={ld.kip}
                     compact
+                    tone="ops"
                     role={`Kíp ${ld.kip} · Trưởng ca`}
                     name={ld.name}
                     extra={

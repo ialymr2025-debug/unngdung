@@ -1,6 +1,6 @@
 // Tổng hợp sổ "Tồn tại, điểm không phù hợp" (4 sheet) cho tab Dashboard.
 import type { Express } from 'express';
-import { fetchWithTimeout } from '../http';
+import { fetchWithTimeout } from '../http.js';
 
 export function registerDashboardSummaryRoutes(app: Express) {
   app.get("/api/dashboard-summary", async (req, res) => {

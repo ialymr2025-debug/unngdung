@@ -3,13 +3,13 @@
 //  - Production / Vercel: phục vụ thư mục dist; trên Vercel file này là serverless function.
 import express from "express";
 import path from "path";
-import { registerProductionRoutes } from "./server/routes/production";
-import { registerCompetitionRoutes } from "./server/routes/competition";
-import { registerDashboardSummaryRoutes } from "./server/routes/dashboardSummary";
-import { registerWastewaterRoutes } from "./server/routes/wastewater";
-import { registerAuditRoutes } from "./server/routes/audit";
-import { registerSsoRoutes } from "./server/routes/sso";
-import { registerSheetWebhookRoutes } from "./server/routes/sheetWebhook";
+import { registerProductionRoutes } from "./server/routes/production.js";
+import { registerCompetitionRoutes } from "./server/routes/competition.js";
+import { registerDashboardSummaryRoutes } from "./server/routes/dashboardSummary.js";
+import { registerWastewaterRoutes } from "./server/routes/wastewater.js";
+import { registerAuditRoutes } from "./server/routes/audit.js";
+import { registerSsoRoutes } from "./server/routes/sso.js";
+import { registerSheetWebhookRoutes } from "./server/routes/sheetWebhook.js";
 
 const app = express();
 const PORT = Number(process.env.PORT) || 3000;

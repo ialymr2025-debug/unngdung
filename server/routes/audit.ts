@@ -1,7 +1,7 @@
 // Hậu kiểm phiếu công tác / lệnh công tác (P-LCT).
 import type { Express } from 'express';
 import * as XLSX from 'xlsx';
-import { fetchWithTimeout } from '../http';
+import { fetchWithTimeout } from '../http.js';
 
 export function registerAuditRoutes(app: Express) {
   app.get("/api/audit-data", async (req, res) => {

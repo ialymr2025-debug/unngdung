@@ -1,7 +1,7 @@
 // Sản lượng Ialy / Ialy mở rộng: đọc 2 file Google Sheets (xuất xlsx).
 import type { Express } from 'express';
 import * as XLSX from 'xlsx';
-import { fetchWithTimeout } from '../http';
+import { fetchWithTimeout } from '../http.js';
 
 export function registerProductionRoutes(app: Express) {
   app.get("/api/production-data", async (req, res) => {
