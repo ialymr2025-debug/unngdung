@@ -192,13 +192,13 @@ export default function ShiftSchedule({ onClose }: { onClose: () => void }) {
   }, [ym]);
 
 
-  // Lịch quý được ban hành trước → mặc định xuất quý KẾ TIẾP so với hôm nay
-  // (tháng 10–12 → Quý 1 năm sau). Nếu đang xem một tháng thuộc quý xa hơn thì
-  // xuất đúng quý đang xem.
+  // Lịch quý được ban hành trước → xuất quý KẾ TIẾP so với tháng đang xem
+  // (đang xem tháng 10–12/2026 → Quý 1/2027). Không lùi về trước quý kế tiếp
+  // của hôm nay (quý hiện tại đã ban hành rồi).
   const target = (() => {
     const idx = (y: number, m: number) => y * 4 + Math.floor(m / 3);
     const next = idx(today.getFullYear(), today.getMonth()) + 1;
-    const t = Math.max(next, idx(ym.y, ym.m));
+    const t = Math.max(next, idx(ym.y, ym.m) + 1);
     return { y: Math.floor(t / 4), q: (t % 4) + 1 };
   })();
 

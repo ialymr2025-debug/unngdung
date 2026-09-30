@@ -25,11 +25,11 @@ const SHIFT_BADGE: Record<string, { label: string; cls: string }> = {
 
 const clean = (v: unknown) => (typeof v === 'string' ? v.trim().slice(0, 60) : '');
 
-// Mỗi cấp một sắc: lãnh đạo xanh EVN đậm, phó xanh nhạt, khối kỹ thuật xanh nước, khối vận hành vàng cam.
+// Mỗi khối một sắc: lãnh đạo (Quản đốc, Phó) xanh nhạt, khối kỹ thuật xanh nước, khối vận hành vàng cam.
 // (sky/indigo trong dự án đã bị ép về xanh chính nên dùng mã màu trực tiếp.)
 type Tone = 'lead' | 'deputy' | 'tech' | 'ops';
 const TONE: Record<Tone, { card: string; role: string; name: string }> = {
-  lead: { card: 'bg-gradient-to-br from-[#062f63] to-[#1566b8] border-transparent text-white shadow-lg shadow-brand-900/25', role: 'text-white/70', name: 'text-white' },
+  lead: { card: 'bg-brand-50 border-brand-300 shadow-sm', role: 'text-brand-600', name: 'text-brand-900' },
   deputy: { card: 'bg-brand-50 border-brand-300 shadow-sm', role: 'text-brand-600', name: 'text-brand-900' },
   tech: { card: 'bg-white border-[#bfe6f7] border-t-[3px] border-t-[#1ba3e0] shadow-sm', role: 'text-[#0b7cb0]', name: 'text-ink-900' },
   ops: { card: 'bg-white border-accent-200 border-t-[3px] border-t-accent-500 shadow-sm', role: 'text-accent-700', name: 'text-ink-900' },
