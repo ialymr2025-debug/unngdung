@@ -17,7 +17,12 @@ const PLANT_STATS = [
   { v: '24/7', l: 'Vận hành' },
 ];
 
-const scrollToContent = () => document.getElementById('portal-content')?.scrollIntoView({ behavior: 'smooth' });
+// Thanh chọn nhóm là sticky: khi đã dính trên đầu thì scrollIntoView coi như "đang thấy"
+// và không cuộn. Vì vậy cuộn tới một mốc KHÔNG sticky đặt ngay trước thanh đó.
+const contentAnchor = () => document.getElementById('portal-content-anchor');
+const scrollToContent = () => contentAnchor()?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+// Bấm tab ở thanh trên: chỉ cuộn khi đã cuộn quá đầu danh sách (để thấy đầu mục của nhóm mới).
+const scrollToContentIfBelow = () => { const a = contentAnchor(); if (a && a.getBoundingClientRect().top < 0) scrollToContent(); };
 
 type Props = {
   items: PortalItem[];
@@ -69,13 +74,14 @@ export function PortalView({ items, tab: activeTab, onTabChange, oneDriveVerifie
       </section>
 
       {/* Thanh chọn nhóm — dính trên cùng khi cuộn */}
+      <div id="portal-content-anchor" aria-hidden="true" />
       <div id="portal-content" className="shrink-0 bg-[#062f63] border-t border-white/10 sticky top-0 z-40">
         <div className="pointer-events-none absolute right-0 top-0 bottom-0 w-10 bg-gradient-to-l from-[#062f63] to-transparent sm:hidden" />
         <div className="max-w-7xl mx-auto px-6 flex gap-1 overflow-x-auto no-scrollbar">
           {PORTAL_TABS.map((t) => (
             <button
               key={t.id}
-              onClick={() => onTabChange(t.id)}
+              onClick={() => { onTabChange(t.id); scrollToContentIfBelow(); }}
               className={cn(
                 'relative shrink-0 px-4 py-4 text-[12px] font-semibold uppercase tracking-[0.14em] transition-colors',
                 activeTab === t.id ? 'text-white after:absolute after:inset-x-4 after:bottom-0 after:h-[2px] after:bg-white' : 'text-white/55 hover:text-white'
