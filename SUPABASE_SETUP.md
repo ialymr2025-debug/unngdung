@@ -12,7 +12,7 @@ liệu đi qua lớp tương thích `src/lib/fireshim.ts`.
 
 1. Vào https://supabase.com → tạo project mới.
 2. Mở **SQL Editor → New query**, dán toàn bộ nội dung file
-   [`supabase-schema.sql`](supabase-schema.sql) và bấm **Run**.
+   [`supabase/sql/schema.sql`](supabase/sql/schema.sql) và bấm **Run**.
    - Lệnh an toàn để chạy lại nhiều lần (idempotent).
    - Nó tạo các bảng: `portal_items`, `settings`, `activity_logs`,
      `forum_messages`, `feedback_threads`, `feedback_replies`, `admins`
@@ -87,7 +87,7 @@ on conflict (email) do nothing;
   (`collection/doc/query/onSnapshot/addDoc/setDoc/updateDoc/deleteDoc/writeBatch/
   serverTimestamp/Timestamp`) trên nền Supabase. `onSnapshot` dùng Realtime để
   nhận tín hiệu thay đổi rồi truy vấn lại qua PostgREST (được RLS lọc).
-- **Bảo mật** thực thi bằng RLS trong Postgres (xem `supabase-schema.sql`):
+- **Bảo mật** thực thi bằng RLS trong Postgres (xem `supabase/sql/schema.sql`):
   góp ý riêng tư chỉ người tạo & admin đọc được; nhật ký chỉ admin; tin nhắn
   diễn đàn/phản hồi bất biến.
 - Dữ liệu Firestore cũ **không** được tự động di chuyển. Nếu cần mang dữ liệu

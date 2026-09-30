@@ -5,7 +5,7 @@ import {
   Table, TableCell, TableRow, TextDirection, TextRun, VerticalAlign, VerticalMergeType, WidthType, HeightRule,
 } from 'docx';
 import { saveAs } from 'file-saver';
-import { DOW, LEADERS, isHoliday, shiftOf, toLunar, type Leader } from './ShiftSchedule';
+import { DOW, LEADERS, isHoliday, shiftOf, toLunar, type Leader } from '../components/ShiftSchedule';
 
 const MANAGER = 'Nguyễn Văn Nghị';
 const FONT = 'Times New Roman';

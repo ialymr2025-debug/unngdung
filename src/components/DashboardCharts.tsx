@@ -22,8 +22,8 @@ const getYesterdayStr = () => {
 };
 
 const DEFAULT_YEARLY_DATA = [
-  { name: 'Đã thực hiện', value: 25.2, color: '#141a1a' },
-  { name: 'Chưa thực hiện', value: 74.8, color: '#16897a' },
+  { name: 'Đã thực hiện', value: 25.2, color: '#131a26' },
+  { name: 'Chưa thực hiện', value: 74.8, color: '#1566b8' },
 ];
 
 // Tổng chỉ tiêu sản lượng năm của 2 nhà máy Ialy + Ialy mở rộng (MWh)
@@ -130,13 +130,13 @@ export function DashboardCharts({ idPrefix = '' }: DashboardChartsProps) {
       setDailyMachineData(data.dailyMachines || []);
       setPlantProductionLive(data.plantMonthly || []);
       setYearlyData([
-        { name: 'Đã thực hiện', value: data.completedPercent, color: '#141a1a' },
-        { name: 'Chưa thực hiện', value: data.remainingPercent, color: '#16897a' },
+        { name: 'Đã thực hiện', value: data.completedPercent, color: '#131a26' },
+        { name: 'Chưa thực hiện', value: data.remainingPercent, color: '#1566b8' },
       ]);
       if (data.ialyMR) {
         setYearlyDataMR([
-          { name: 'Đã thực hiện', value: data.ialyMR.completedPercent, color: '#141a1a' },
-          { name: 'Chưa thực hiện', value: data.ialyMR.remainingPercent, color: '#16897a' },
+          { name: 'Đã thực hiện', value: data.ialyMR.completedPercent, color: '#131a26' },
+          { name: 'Chưa thực hiện', value: data.ialyMR.remainingPercent, color: '#1566b8' },
         ]);
       }
     } catch (err) {
@@ -176,20 +176,20 @@ export function DashboardCharts({ idPrefix = '' }: DashboardChartsProps) {
       <svg width="0" height="0" className="absolute" aria-hidden="true">
         <defs>
           <linearGradient id="gTeal" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="#3fbfa9" />
-            <stop offset="100%" stopColor="#0e564f" />
+            <stop offset="0%" stopColor="#1ba3e0" />
+            <stop offset="100%" stopColor="#0b4f9c" />
           </linearGradient>
           <linearGradient id="gTealSoft" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="#8fd7ca" />
-            <stop offset="100%" stopColor="#35a896" />
+            <stop offset="0%" stopColor="#8fcdf0" />
+            <stop offset="100%" stopColor="#2f86cf" />
           </linearGradient>
           <linearGradient id="gAmber" x1="0" y1="0" x2="0" y2="1">
             <stop offset="0%" stopColor="#ffbe55" />
             <stop offset="100%" stopColor="#d97400" />
           </linearGradient>
           <linearGradient id="gInk" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="#3b4645" />
-            <stop offset="100%" stopColor="#0b0f0f" />
+            <stop offset="0%" stopColor="#3a4658" />
+            <stop offset="100%" stopColor="#0a0f18" />
           </linearGradient>
           <linearGradient id="gMuted" x1="0" y1="0" x2="0" y2="1">
             <stop offset="0%" stopColor="#dfe4e3" />
@@ -197,12 +197,12 @@ export function DashboardCharts({ idPrefix = '' }: DashboardChartsProps) {
           </linearGradient>
           {/* Dải màu 6 tổ máy — teal → xanh sâu → amber, hài hoà trong hệ thương hiệu */}
           {[
-            ['#3fbfa9', '#16897a'],
-            ['#2f9d8c', '#0e6b60'],
-            ['#6fc7b9', '#35a896'],
+            ['#1ba3e0', '#1566b8'],
+            ['#1d8fd6', '#0b5aa8'],
+            ['#6aa9e0', '#2f86cf'],
             ['#ffbe55', '#e07d00'],
-            ['#4bb89a', '#12673a'],
-            ['#0e564f', '#083b36'],
+            ['#3fa9e6', '#0b4f9c'],
+            ['#0b4f9c', '#062f63'],
           ].map(([a, b], i) => (
             <linearGradient key={i} id={`gM${i}`} x1="0" y1="0" x2="1" y2="0">
               <stop offset="0%" stopColor={a} />
@@ -245,7 +245,7 @@ export function DashboardCharts({ idPrefix = '' }: DashboardChartsProps) {
                     <Pie data={pieData} cx="50%" cy="50%" innerRadius={82} outerRadius={122} paddingAngle={2} cornerRadius={6} dataKey="value" stroke="none" startAngle={90} endAngle={-270}>
                       {pieData.map((d, i) => <Cell key={`cell-total-${i}`} fill={d.fill} />)}
                     </Pie>
-                    <Tooltip formatter={(v) => `${fmt(Number(v))} MWh`} contentStyle={{ borderRadius: '12px', border: '1px solid #e3e8e7', boxShadow: '0 8px 24px rgb(4 33 31 / 0.12)' }} />
+                    <Tooltip formatter={(v) => `${fmt(Number(v))} MWh`} contentStyle={{ borderRadius: '12px', border: '1px solid #e3e9f1', boxShadow: '0 8px 24px rgb(4 33 31 / 0.12)' }} />
                   </PieChart>
                 </ResponsiveContainer>
               </div>
@@ -256,12 +256,12 @@ export function DashboardCharts({ idPrefix = '' }: DashboardChartsProps) {
                   {fmt(total)} <span className="text-[16px] font-semibold text-ink-400">/ {fmt(TOTAL_PLAN_2_PLANTS)} MWh</span>
                 </p>
                 <div className="mt-4 h-3 w-full rounded-full bg-ink-100 overflow-hidden flex">
-                  <div className="h-full bg-gradient-to-r from-[#3fbfa9] to-[#0e564f]" style={{ width: `${Math.min(100, (a1 / TOTAL_PLAN_2_PLANTS) * 100)}%` }} />
+                  <div className="h-full bg-gradient-to-r from-[#1ba3e0] to-[#0b4f9c]" style={{ width: `${Math.min(100, (a1 / TOTAL_PLAN_2_PLANTS) * 100)}%` }} />
                   <div className="h-full bg-gradient-to-r from-[#ffbe55] to-[#d97400]" style={{ width: `${Math.min(100, (a2 / TOTAL_PLAN_2_PLANTS) * 100)}%` }} />
                 </div>
                 <div className="mt-5 grid grid-cols-1 sm:grid-cols-3 gap-3">
                   {[
-                    { label: 'Ialy', value: a1, dot: 'bg-[#16897a]' },
+                    { label: 'Ialy', value: a1, dot: 'bg-[#1566b8]' },
                     { label: 'Ialy mở rộng', value: a2, dot: 'bg-[#e07d00]' },
                     { label: 'Còn lại', value: remain, dot: 'bg-ink-300' },
                   ].map((s) => (
@@ -448,7 +448,7 @@ export function DashboardCharts({ idPrefix = '' }: DashboardChartsProps) {
                   <Cell key={`cell-${index}`} fill={index === 0 ? 'url(#gTeal)' : 'url(#gMuted)'} />
                 ))}
               </Pie>
-              <Tooltip formatter={(value) => `${value}%`} contentStyle={{ borderRadius: '12px', border: '1px solid #e3e8e7', boxShadow: '0 8px 24px rgb(4 33 31 / 0.12)' }} />
+              <Tooltip formatter={(value) => `${value}%`} contentStyle={{ borderRadius: '12px', border: '1px solid #e3e9f1', boxShadow: '0 8px 24px rgb(4 33 31 / 0.12)' }} />
             </PieChart>
           </ResponsiveContainer>
         </div>
@@ -473,17 +473,17 @@ export function DashboardCharts({ idPrefix = '' }: DashboardChartsProps) {
         <div className="h-[350px] w-full">
           <ResponsiveContainer width="100%" height="100%">
             <BarChart data={monthlyData} id={`${idPrefix}bar-chart-monthly`}>
-              <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e3e8e7" />
+              <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e3e9f1" />
               <XAxis 
                 dataKey="month" 
                 axisLine={false} 
                 tickLine={false} 
-                tick={{ fontSize: 11, fontWeight: 700, fill: '#5a6564' }} 
+                tick={{ fontSize: 11, fontWeight: 700, fill: '#586476' }} 
                 formatter={(val) => `T${val}`}
               />
-              <YAxis axisLine={false} tickLine={false} tick={{ fontSize: 11, fontWeight: 500, fill: '#5a6564' }} />
+              <YAxis axisLine={false} tickLine={false} tick={{ fontSize: 11, fontWeight: 500, fill: '#586476' }} />
               <Tooltip 
-                cursor={{ fill: '#f2f5f4' }}
+                cursor={{ fill: '#f3f6fa' }}
                 contentStyle={{ borderRadius: '16px', border: 'none', boxShadow: '0 10px 15px -3px rgb(0 0 0 / 0.1)' }}
               />
               <Bar dataKey="value" name="Kế hoạch" radius={[8, 8, 0, 0]}>
@@ -534,17 +534,17 @@ export function DashboardCharts({ idPrefix = '' }: DashboardChartsProps) {
         <div className="h-[400px] w-full">
           <ResponsiveContainer width="100%" height="100%">
             <BarChart data={dailyMachineData} layout="vertical" id={`${idPrefix}bar-chart-daily`}>
-              <CartesianGrid strokeDasharray="3 3" horizontal={false} stroke="#e3e8e7" />
-              <XAxis type="number" axisLine={false} tickLine={false} tick={{ fontSize: 11, fontWeight: 500, fill: '#5a6564' }} />
+              <CartesianGrid strokeDasharray="3 3" horizontal={false} stroke="#e3e9f1" />
+              <XAxis type="number" axisLine={false} tickLine={false} tick={{ fontSize: 11, fontWeight: 500, fill: '#586476' }} />
               <YAxis 
                 dataKey="name" 
                 type="category" 
                 axisLine={false} 
                 tickLine={false} 
-                tick={{ fontSize: 12, fontWeight: 800, fill: '#141a1a' }} 
+                tick={{ fontSize: 12, fontWeight: 800, fill: '#131a26' }} 
                 width={120}
               />
-              <Tooltip cursor={{ fill: '#f2f5f4' }} />
+              <Tooltip cursor={{ fill: '#f3f6fa' }} />
               <Bar dataKey="value" name="Sản lượng" radius={[0, 8, 8, 0]} barSize={30}>
                 {dailyMachineData.map((entry, index) => (
                   <Cell key={`cell-${index}`} fill={`url(#gM${index % 6})`} />
@@ -605,7 +605,7 @@ export function DashboardCharts({ idPrefix = '' }: DashboardChartsProps) {
                   <Cell key={`cell-mr-${index}`} fill={index === 0 ? 'url(#gTeal)' : 'url(#gMuted)'} />
                 ))}
               </Pie>
-              <Tooltip formatter={(value) => `${value}%`} contentStyle={{ borderRadius: '12px', border: '1px solid #e3e8e7', boxShadow: '0 8px 24px rgb(4 33 31 / 0.12)' }} />
+              <Tooltip formatter={(value) => `${value}%`} contentStyle={{ borderRadius: '12px', border: '1px solid #e3e9f1', boxShadow: '0 8px 24px rgb(4 33 31 / 0.12)' }} />
             </PieChart>
           </ResponsiveContainer>
         </div>
@@ -628,17 +628,17 @@ export function DashboardCharts({ idPrefix = '' }: DashboardChartsProps) {
         <div className="h-[350px] w-full">
           <ResponsiveContainer width="100%" height="100%">
             <BarChart data={monthlyMRData} id={`${idPrefix}bar-chart-monthly-mr`}>
-              <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e3e8e7" />
+              <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e3e9f1" />
               <XAxis 
                 dataKey="month" 
                 axisLine={false} 
                 tickLine={false} 
-                tick={{ fontSize: 11, fontWeight: 700, fill: '#5a6564' }} 
+                tick={{ fontSize: 11, fontWeight: 700, fill: '#586476' }} 
                 formatter={(val) => `Tháng ${val}`}
               />
-              <YAxis axisLine={false} tickLine={false} tick={{ fontSize: 11, fontWeight: 500, fill: '#5a6564' }} />
+              <YAxis axisLine={false} tickLine={false} tick={{ fontSize: 11, fontWeight: 500, fill: '#586476' }} />
               <Tooltip 
-                cursor={{ fill: '#f2f5f4' }}
+                cursor={{ fill: '#f3f6fa' }}
                 contentStyle={{ borderRadius: '16px', border: 'none', boxShadow: '0 10px 15px -3px rgb(0 0 0 / 0.1)' }}
               />
               <Bar dataKey="value" name="Sản lượng thực tế" radius={[8, 8, 0, 0]}>

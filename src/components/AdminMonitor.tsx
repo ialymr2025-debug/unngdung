@@ -1,12 +1,12 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import {
+  db,
   collection,
   query,
   orderBy,
   onSnapshot,
   Timestamp
 } from '../lib/fireshim';
-import { db } from '../App';
 import { motion } from 'motion/react';
 import PortalManager from './PortalManager';
 import { AccountManager } from './AccountManager';
@@ -320,13 +320,13 @@ export const AdminMonitor: React.FC<{
           <div className="h-[300px]">
             <ResponsiveContainer width="100%" height="100%">
               <ReBarChart data={stats.chartData} layout="vertical" margin={{ left: 20 }}>
-                <CartesianGrid strokeDasharray="3 3" horizontal={false} stroke="#e3e8e7" />
+                <CartesianGrid strokeDasharray="3 3" horizontal={false} stroke="#e3e9f1" />
                 <XAxis type="number" hide />
-                <YAxis dataKey="name" type="category" stroke="#a5aead" fontSize={10} width={100} />
-                <ReTooltip cursor={{ fill: '#f2f5f4' }} contentStyle={{ borderRadius: '12px', border: 'none', boxShadow: '0 10px 15px -3px rgb(0 0 0 / 0.1)' }} />
+                <YAxis dataKey="name" type="category" stroke="#a3aebb" fontSize={10} width={100} />
+                <ReTooltip cursor={{ fill: '#f3f6fa' }} contentStyle={{ borderRadius: '12px', border: 'none', boxShadow: '0 10px 15px -3px rgb(0 0 0 / 0.1)' }} />
                 <Bar dataKey="count" radius={[0, 4, 4, 0]}>
                   {stats.chartData.map((_, i) => (
-                    <Cell key={`cell-${i}`} fill={['#141a1a', '#16897a', '#f59102', '#c2382c', '#3b4645'][i % 5]} />
+                    <Cell key={`cell-${i}`} fill={['#131a26', '#1566b8', '#f59102', '#c2382c', '#3a4658'][i % 5]} />
                   ))}
                 </Bar>
               </ReBarChart>
@@ -345,11 +345,11 @@ export const AdminMonitor: React.FC<{
           <div className="h-[300px]">
             <ResponsiveContainer width="100%" height="100%">
               <LineChart data={stats.monthlyData}>
-                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e3e8e7" />
-                <XAxis dataKey="month" stroke="#a5aead" fontSize={10} tickLine={false} axisLine={false} />
-                <YAxis stroke="#a5aead" fontSize={10} tickLine={false} axisLine={false} />
+                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e3e9f1" />
+                <XAxis dataKey="month" stroke="#a3aebb" fontSize={10} tickLine={false} axisLine={false} />
+                <YAxis stroke="#a3aebb" fontSize={10} tickLine={false} axisLine={false} />
                 <ReTooltip contentStyle={{ borderRadius: '12px', border: 'none', boxShadow: '0 10px 15px -3px rgb(0 0 0 / 0.1)' }} />
-                <Line type="monotone" dataKey="count" stroke="#3b4645" strokeWidth={4} dot={{ r: 4, fill: '#3b4645', strokeWidth: 2, stroke: '#fff' }} activeDot={{ r: 6 }} />
+                <Line type="monotone" dataKey="count" stroke="#3a4658" strokeWidth={4} dot={{ r: 4, fill: '#3a4658', strokeWidth: 2, stroke: '#fff' }} activeDot={{ r: 6 }} />
               </LineChart>
             </ResponsiveContainer>
           </div>

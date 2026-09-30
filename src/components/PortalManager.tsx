@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import {
+  db,
   collection,
   query,
   onSnapshot,
@@ -11,7 +12,6 @@ import {
   orderBy,
   writeBatch
 } from '../lib/fireshim';
-import { db } from '../App';
 import { 
   Plus, 
   Trash2, 
@@ -1565,11 +1565,11 @@ export default function PortalManager() {
           background: transparent;
         }
         .custom-scrollbar::-webkit-scrollbar-thumb {
-          background: #e3e8e7;
+          background: #e3e9f1;
           border-radius: 10px;
         }
         .custom-scrollbar::-webkit-scrollbar-thumb:hover {
-          background: #e3e8e7;
+          background: #e3e9f1;
         }
       `}</style>
     </div>

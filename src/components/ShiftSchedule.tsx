@@ -296,7 +296,7 @@ export default function ShiftSchedule({ onClose }: { onClose: () => void }) {
               <button onClick={() => move(1)} className="w-9 h-9 flex items-center justify-center border border-ink-200 rounded-md hover:bg-ink-50" aria-label="Tháng sau"><ChevronRight size={18} /></button>
               <button onClick={() => setYm({ y: today.getFullYear(), m: today.getMonth() })} className="ml-1 px-3 h-9 text-[12px] font-semibold uppercase tracking-[0.1em] border border-ink-900 rounded-md hover:bg-ink-900 hover:text-white transition-colors">Hôm nay</button>
               <button
-                onClick={() => import('./shiftDocx').then((m) => m.exportQuarterDocx(target.y, target.q, leaders)).catch((e) => alert('Không xuất được file Word: ' + (e?.message || e)))}
+                onClick={() => import('../services/shiftDocx').then((m) => m.exportQuarterDocx(target.y, target.q, leaders)).catch((e) => alert('Không xuất được file Word: ' + (e?.message || e)))}
                 className="inline-flex items-center gap-1.5 px-3 h-9 text-[12px] font-semibold uppercase tracking-[0.1em] bg-[#185abd] text-white rounded-md hover:bg-[#124a9c] transition-colors"
                 title="Tải file Word lịch cả quý theo mẫu văn bản (không có ảnh chữ ký)"
               >

@@ -1,19 +1,4 @@
 import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
-import {
-  collection,
-  addDoc,
-  onSnapshot,
-  query,
-  orderBy,
-  limit,
-  serverTimestamp,
-  doc,
-  updateDoc,
-  deleteDoc,
-  Timestamp,
-} from '../lib/fireshim';
-import { db, FORUM_MEDIA_TTL_DAYS } from '../App';
-import { supabase } from '../lib/supabase';
 import { motion, AnimatePresence } from 'motion/react';
 import {
   MessagesSquare,
@@ -40,7 +25,23 @@ import {
   ChevronDown,
   ChevronLeft,
 } from 'lucide-react';
+import {
+  db,
+  collection,
+  addDoc,
+  onSnapshot,
+  query,
+  orderBy,
+  limit,
+  serverTimestamp,
+  doc,
+  updateDoc,
+  deleteDoc,
+  Timestamp,
+} from '../lib/fireshim';
+import { supabase } from '../lib/supabase';
 import { cn } from '../lib/utils';
+import { FORUM_MEDIA_TTL_DAYS } from '../constants';
 import { SurveyBoard } from './SurveyBoard';
 
 interface ForumNotif {
@@ -311,7 +312,7 @@ function Forum({ user, isAdmin }: { user: any; isAdmin: boolean }) {
     return onSnapshot(
       q,
       (snap) => setReads(snap.docs.map((d) => ({ id: d.id, ...d.data() }))),
-      // Chưa chạy supabase-forum-reads.sql thì lặng lẽ bỏ qua, phần còn lại vẫn chạy.
+      // Chưa chạy supabase/sql/forum-reads.sql thì lặng lẽ bỏ qua, phần còn lại vẫn chạy.
       () => {}
     );
   }, []);
@@ -389,7 +390,7 @@ function Forum({ user, isAdmin }: { user: any; isAdmin: boolean }) {
         setUploading(false);
         if (upErr) {
           const m = upErr.message || '';
-          // Chưa chạy supabase-forum-media.sql thì bucket chưa tồn tại.
+          // Chưa chạy supabase/sql/forum-media.sql thì bucket chưa tồn tại.
           setMediaErr(
             /bucket not found/i.test(m)
               ? 'Chưa bật chức năng đính kèm tệp trên Supabase (chưa chạy SQL). Tin nhắn chưa được gửi.'
@@ -440,7 +441,7 @@ function Forum({ user, isAdmin }: { user: any; isAdmin: boolean }) {
     } catch (e: any) {
       console.error('Send message failed:', e);
       const raw = e?.message || '';
-      // Chưa chạy supabase-forum-media.sql thì thiếu các cột media.
+      // Chưa chạy supabase/sql/forum-media.sql thì thiếu các cột media.
       if (/media(Path|Type|Name|Size)/i.test(raw)) {
         setMediaErr('Chưa chạy SQL bật đính kèm tệp trên Supabase. Tin nhắn chưa được gửi.');
         // Dọn tệp vừa tải lên để không bỏ rác trong Storage.
@@ -957,7 +958,7 @@ function FeedbackDetail({
       setReplyDraft('');
     } catch (e: any) {
       console.error('Edit reply failed:', e);
-      // Chưa chạy supabase-reply-edit.sql thì thiếu cột updatedAt / policy update.
+      // Chưa chạy supabase/sql/reply-edit.sql thì thiếu cột updatedAt / policy update.
       setReplyErr(
         /updatedAt/.test(e?.message || '')
           ? 'Chưa chạy SQL bật chức năng sửa phản hồi trên Supabase.'

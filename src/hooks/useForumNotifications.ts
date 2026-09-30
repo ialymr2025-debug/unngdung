@@ -199,7 +199,7 @@ export function useForumNotifications(user: any, isAdmin: boolean) {
       .then(({ error }) => {
         if (error) {
           serverOk.current = false;
-          console.warn('Không lưu được mốc đã xem lên máy chủ (đã chạy supabase-notification-seen.sql chưa?):', error.message);
+          console.warn('Không lưu được mốc đã xem lên máy chủ (đã chạy supabase/sql/notification-seen.sql chưa?):', error.message);
         }
       });
   }, [uid]);

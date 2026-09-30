@@ -164,42 +164,42 @@ export function WastewaterChart() {
                   <BarChart data={chartData} margin={{ top: 20, right: 30, left: 10, bottom: 20 }}>
                     <defs>
                       <linearGradient id="gwTeal" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="0%" stopColor="#3fbfa9" /><stop offset="100%" stopColor="#0e564f" />
+                        <stop offset="0%" stopColor="#1ba3e0" /><stop offset="100%" stopColor="#0b4f9c" />
                       </linearGradient>
                       <linearGradient id="gwTealSoft" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="0%" stopColor="#8fd7ca" /><stop offset="100%" stopColor="#35a896" />
+                        <stop offset="0%" stopColor="#8fcdf0" /><stop offset="100%" stopColor="#2f86cf" />
                       </linearGradient>
                       <linearGradient id="gwAmber" x1="0" y1="0" x2="0" y2="1">
                         <stop offset="0%" stopColor="#ffbe55" /><stop offset="100%" stopColor="#d97400" />
                       </linearGradient>
                     </defs>
-                    <CartesianGrid strokeDasharray="5 5" vertical={false} stroke="#e3e8e7" />
+                    <CartesianGrid strokeDasharray="5 5" vertical={false} stroke="#e3e9f1" />
                     <XAxis
                       dataKey={filterType === 'daily' ? 'date' : 'name'}
                       axisLine={false}
                       tickLine={false}
-                      tick={{ fill: '#5a6564', fontSize: 10, fontWeight: 700 }}
+                      tick={{ fill: '#586476', fontSize: 10, fontWeight: 700 }}
                       dy={10}
                     />
                     <YAxis 
                       yAxisId="left"
                       axisLine={false} 
                       tickLine={false} 
-                      tick={{ fill: '#141a1a', fontSize: 10, fontWeight: 700 }}
+                      tick={{ fill: '#131a26', fontSize: 10, fontWeight: 700 }}
                     />
                     <YAxis 
                       yAxisId="right"
                       orientation="right"
                       axisLine={false} 
                       tickLine={false} 
-                      tick={{ fill: '#16897a', fontSize: 10, fontWeight: 700 }}
+                      tick={{ fill: '#1566b8', fontSize: 10, fontWeight: 700 }}
                     />
                     <Tooltip 
                       contentStyle={{ backgroundColor: '#fff', borderRadius: '20px', border: 'none', boxShadow: '0 20px 25px -5px rgb(0 0 0 / 0.1)', padding: '16px' }}
-                      cursor={{ fill: '#f2f5f4' }}
+                      cursor={{ fill: '#f3f6fa' }}
                       itemStyle={{ fontSize: '12px', fontWeight: 900, textTransform: '' }}
                     />
-                    <Legend iconType="circle" wrapperStyle={{ paddingTop: '30px', fontSize: '10px', fontWeight: 800, textTransform: '', color: '#5a6564' }} />
+                    <Legend iconType="circle" wrapperStyle={{ paddingTop: '30px', fontSize: '10px', fontWeight: 800, textTransform: '', color: '#586476' }} />
                     <Bar yAxisId="left" name="Ialy (m³)" dataKey="production" fill="url(#gwTeal)" radius={[8, 8, 0, 0]} barSize={filterType === 'daily' ? 40 : 15} />
                     <Bar yAxisId="left" name="Ialy MR (m³)" dataKey="productionMR" fill="url(#gwTealSoft)" radius={[8, 8, 0, 0]} barSize={filterType === 'daily' ? 40 : 15} />
                     <Bar yAxisId="right" name="Sinh hoạt IMR (m³)" dataKey="domestic" fill="url(#gwAmber)" radius={[8, 8, 0, 0]} barSize={filterType === 'daily' ? 40 : 15} />

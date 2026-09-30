@@ -12,8 +12,8 @@ import {
   doc,
   serverTimestamp,
   Timestamp,
+  db,
 } from '../lib/fireshim';
-import { db } from '../App';
 import { saveAs } from 'file-saver';
 import ExcelJS from 'exceljs';
 import {
