@@ -69,8 +69,8 @@ export function PortalView({ items, tab: activeTab, onTabChange, oneDriveVerifie
       </section>
 
       {/* Thanh chọn nhóm — dính trên cùng khi cuộn */}
-      <div id="portal-content" className="shrink-0 bg-black border-t border-white/10 sticky top-0 z-40">
-        <div className="pointer-events-none absolute right-0 top-0 bottom-0 w-10 bg-gradient-to-l from-black to-transparent sm:hidden" />
+      <div id="portal-content" className="shrink-0 bg-[#062f63] border-t border-white/10 sticky top-0 z-40">
+        <div className="pointer-events-none absolute right-0 top-0 bottom-0 w-10 bg-gradient-to-l from-[#062f63] to-transparent sm:hidden" />
         <div className="max-w-7xl mx-auto px-6 flex gap-1 overflow-x-auto no-scrollbar">
           {PORTAL_TABS.map((t) => (
             <button

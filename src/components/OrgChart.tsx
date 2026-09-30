@@ -143,7 +143,7 @@ export default function OrgChart({ onClose }: { onClose: () => void }) {
     <div className="fixed inset-0 z-[400] flex items-center justify-center p-2 sm:p-6">
       <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={onClose} />
       <div className="relative w-full max-w-[1200px] h-full max-h-[94vh] flex flex-col bg-[#f3f6fa] rounded-xl shadow-2xl overflow-hidden">
-        <div className="flex items-center justify-between gap-3 px-5 py-4 bg-gradient-to-r from-[#062f63] via-[#0b4f9c] to-[#1ba3e0] text-white shrink-0">
+        <div className="flex items-center justify-between gap-3 px-5 py-4 bg-gradient-to-br from-[#062f63] to-[#1566b8] text-white shrink-0">
           <div className="flex items-center gap-3 min-w-0">
             <Network size={20} className="shrink-0" />
             <div className="min-w-0">

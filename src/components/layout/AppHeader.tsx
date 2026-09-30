@@ -32,7 +32,7 @@ const VIEW_LABELS: Record<MainView, string> = Object.fromEntries(NAV_ITEMS.map((
 const NAV_LINK =
   'relative flex items-center gap-2 h-full px-3 lg:px-4 text-[12.5px] font-semibold uppercase tracking-[0.12em] whitespace-nowrap transition-colors after:absolute after:left-3 after:right-3 after:-bottom-px after:h-[2px] after:rounded-full after:transition-transform after:origin-left';
 const NAV_LINK_ACTIVE = 'text-white after:bg-white after:scale-x-100';
-const NAV_LINK_IDLE = 'text-white/65 hover:text-white after:bg-white after:scale-x-0 hover:after:scale-x-100';
+const NAV_LINK_IDLE = 'text-white/75 hover:text-white after:bg-white after:scale-x-0 hover:after:scale-x-100';
 
 type Props = {
   user: AppUser;
@@ -51,7 +51,12 @@ type Props = {
 function Brand({ dark }: { dark?: boolean }) {
   return (
     <>
-      <div className="w-9 h-9 rounded-md flex items-center justify-center text-white font-display font-bold text-[15px]" style={{ background: 'var(--gradient-brand)' }}>IA</div>
+      <div
+        className={cn('w-9 h-9 rounded-md flex items-center justify-center font-display font-bold text-[15px]', dark ? 'bg-white text-brand-700' : 'text-white')}
+        style={dark ? undefined : { background: 'var(--gradient-brand)' }}
+      >
+        IA
+      </div>
       {dark ? (
         <div className="flex-col hidden sm:flex text-left leading-none">
           <span className="font-display font-extrabold text-[16px] tracking-[0.28em] text-white">VHIALY</span>
@@ -88,7 +93,7 @@ export function AppHeader(props: Props) {
 
   return (
     <>
-      <header className="shrink-0 z-[200] bg-black text-white border-b border-white/10">
+      <header className="shrink-0 z-[200] bg-gradient-to-br from-[#062f63] to-[#1566b8] text-white border-b border-white/10">
         <div className="h-16 flex items-center justify-between gap-3 px-4 sm:px-6 lg:px-8">
           {/* Trái: hamburger (mobile) + thương hiệu */}
           <div className="flex items-center gap-2 sm:gap-3 min-w-0">
@@ -124,7 +129,7 @@ export function AppHeader(props: Props) {
               onClick={onOpenOneDrive}
               className={cn(
                 'inline-flex items-center gap-2 text-[12px] font-semibold uppercase tracking-[0.1em] py-2 px-3 border transition-colors',
-                oneDriveVerified ? 'border-white/20 text-white/70 hover:text-white' : 'border-white text-white hover:bg-white hover:text-black'
+                oneDriveVerified ? 'border-white/30 text-white/80 hover:text-white' : 'border-white text-white hover:bg-white hover:text-brand-800'
               )}
             >
               {oneDriveVerified ? <CheckCircle2 size={15} /> : <Cloud size={15} />}
@@ -190,7 +195,7 @@ export function AppHeader(props: Props) {
         </div>
 
         {/* Breadcrumb */}
-        <div className="h-9 flex items-center gap-2 px-4 sm:px-6 lg:px-8 border-t border-white/10 bg-[#0b0b0b]">
+        <div className="h-9 flex items-center gap-2 px-4 sm:px-6 lg:px-8 border-t border-white/10 bg-[#041f42]/60">
           <button onClick={() => onNavigate('portal')} className="flex items-center text-white/50 hover:text-white transition-colors" aria-label="Trang chủ">
             <Home size={13} />
           </button>
