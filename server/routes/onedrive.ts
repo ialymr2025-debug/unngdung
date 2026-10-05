@@ -97,6 +97,16 @@ async function loadConnection(): Promise<Connection | null> {
   return rows[0] || null;
 }
 
+/** Chỉ cập nhật refresh token mới (PATCH — upsert thiếu cột account sẽ vi phạm NOT NULL). */
+async function updateRefreshToken(refreshToken: string) {
+  const r = await serviceFetch('onedrive_connection?id=eq.main', {
+    method: 'PATCH',
+    headers: { Prefer: 'return=minimal' },
+    body: JSON.stringify({ refresh_token: refreshToken, updated_at: new Date().toISOString() }),
+  });
+  if (!r.ok) throw new Error(`PATCH onedrive_connection ${r.status}: ${(await r.text()).slice(0, 200)}`);
+}
+
 async function saveConnection(row: Partial<Connection>) {
   const r = await serviceFetch('onedrive_connection?on_conflict=id', {
     method: 'POST',
@@ -144,7 +154,10 @@ async function getAccessToken(): Promise<string> {
     throw new HttpError(503, 'Kết nối OneDrive đã hết hạn — admin cần kết nối lại. ' + (e instanceof Error ? e.message : ''));
   }
   // Microsoft cấp refresh token mới mỗi lần làm mới — lưu lại để kết nối không hết hạn.
-  if (t.refresh_token && t.refresh_token !== conn.refresh_token) await saveConnection({ refresh_token: t.refresh_token });
+  // Lưu hỏng thì token cũ vẫn còn hạn — không chặn việc tải lên, chỉ ghi log.
+  if (t.refresh_token && t.refresh_token !== conn.refresh_token) {
+    await updateRefreshToken(t.refresh_token).catch((e) => console.warn('[onedrive] không lưu được refresh token mới:', e));
+  }
   cachedAccess = { token: t.access_token, exp: Date.now() + t.expires_in * 1000 };
   return t.access_token;
 }
