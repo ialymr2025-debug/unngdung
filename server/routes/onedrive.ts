@@ -180,7 +180,7 @@ async function graph<T>(path: string, init: RequestInit = {}): Promise<T> {
     const body = await r.json().catch(() => ({})) as { error?: { message?: string } };
     throw new HttpError(r.status === 404 || r.status === 403 ? 400 : 502,
       r.status === 404 || r.status === 403
-        ? 'Tài khoản OneDrive đã kết nối không có quyền ghi vào thư mục này'
+        ? `Không truy cập được (${r.status}: ${(body.error?.message || '').slice(0, 120)})`
         : `OneDrive báo lỗi: ${body.error?.message || r.status}`);
   }
   return r.json() as Promise<T>;
@@ -303,29 +303,47 @@ const fileIdCache = new Map<string, string>();
 export async function downloadOneDriveFile(fileName: string, sourceDocId: string, folderPath?: string): Promise<ArrayBuffer> {
   if (!isConfigured()) throw new Error('OneDrive chưa được cấu hình');
   // Biết thư mục thì đọc thẳng theo đường dẫn (chắc chắn nhất); không được mới phải dò tìm.
+  let pathError = '';
   if (folderPath) {
     try {
       const rel = [...folderPath.split('/').filter(Boolean), fileName].map(encodeURIComponent).join('/');
-      const meta = await graph<{ '@microsoft.graph.downloadUrl'?: string }>(`/me/drive/root:/${rel}?$select=id,@microsoft.graph.downloadUrl`);
-      const dl = meta['@microsoft.graph.downloadUrl'];
-      if (dl) {
-        const r = await fetch(dl);
-        if (r.ok) return r.arrayBuffer();
-        throw new Error(`Không tải được file (${r.status})`);
-      }
+      return await fetchDriveContent(`/me/drive/root:/${rel}`);
     } catch (e) {
-      console.warn('[onedrive] đọc theo đường dẫn lỗi, chuyển sang dò tìm:', e instanceof Error ? e.message : e);
+      pathError = e instanceof Error ? e.message : String(e);
+      console.warn('[onedrive] đọc theo đường dẫn lỗi, chuyển sang dò tìm:', pathError);
     }
   }
   try {
     return await downloadOnce(fileName, sourceDocId);
   } catch (e) {
+    if (pathError) {
+      // Báo cả lỗi đọc theo đường dẫn để biết nguyên nhân thật.
+      const retry = await downloadOnce(fileName, sourceDocId).catch((e2) => e2);
+      if (retry instanceof ArrayBuffer) return retry;
+      throw new Error(`Đường dẫn: ${pathError} | Dò tìm: ${retry instanceof Error ? retry.message : retry}`);
+    }
     // Thử lại một lần với token và id file mới (token cache có thể đã bị thu hồi, file có thể đã đổi id).
     console.warn('[onedrive] tải file lỗi, thử lại:', e instanceof Error ? e.message : e);
     cachedAccess = null;
     fileIdCache.delete(sourceDocId.toLowerCase());
     return downloadOnce(fileName, sourceDocId);
   }
+}
+
+/**
+ * Tải nội dung một driveItem (itemPath: "/me/drive/items/{id}" hoặc "/me/drive/root:/a/b.xlsx").
+ * Ưu tiên link tải sẵn quyền (@microsoft.graph.downloadUrl — KHÔNG dùng $select vì có lúc
+ * Microsoft bỏ trường này); không có thì gọi /content kèm token.
+ */
+async function fetchDriveContent(itemPath: string): Promise<ArrayBuffer> {
+  const meta = await graph<{ id: string; file?: unknown; '@microsoft.graph.downloadUrl'?: string }>(itemPath);
+  if (!meta.file) throw new Error('Đường dẫn không phải là file');
+  const dl = meta['@microsoft.graph.downloadUrl'];
+  const r = dl
+    ? await fetch(dl)
+    : await fetch(`${GRAPH}/me/drive/items/${meta.id}/content`, { headers: { Authorization: `Bearer ${await getAccessToken()}` } });
+  if (!r.ok) throw new Error(`Không tải được nội dung file (${r.status}${dl ? ', link tải' : ', /content'})`);
+  return r.arrayBuffer();
 }
 
 type DriveFile = { id: string; name: string; sharepointIds?: { listItemUniqueId?: string } };
@@ -379,19 +397,12 @@ async function findFileId(fileName: string, sourceDocId: string): Promise<string
 async function downloadOnce(fileName: string, sourceDocId: string): Promise<ArrayBuffer> {
   const key = sourceDocId.toLowerCase();
   const id = await findFileId(fileName, sourceDocId);
-  const token = await getAccessToken();
-  // Lấy link tải trực tiếp (đã kèm quyền) rồi tải không gửi kèm token Graph — tránh lỗi 401
-  // khi chuyển hướng sang máy chủ SharePoint.
-  const meta = await graph<{ '@microsoft.graph.downloadUrl'?: string }>(`/me/drive/items/${id}?$select=id,@microsoft.graph.downloadUrl`);
-  const dl = meta['@microsoft.graph.downloadUrl'];
-  const r = dl
-    ? await fetch(dl)
-    : await fetch(`${GRAPH}/me/drive/items/${id}/content`, { headers: { Authorization: `Bearer ${token}` } });
-  if (!r.ok) {
-    if (r.status === 404) fileIdCache.delete(key);
-    throw new Error(`Không tải được file từ OneDrive (${r.status})`);
+  try {
+    return await fetchDriveContent(`/me/drive/items/${id}`);
+  } catch (e) {
+    fileIdCache.delete(key);
+    throw e;
   }
-  return r.arrayBuffer();
 }
 
 export function registerOneDriveRoutes(app: Express) {
