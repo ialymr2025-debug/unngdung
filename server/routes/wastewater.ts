@@ -3,6 +3,7 @@ import type { Express } from 'express';
 import * as XLSX from 'xlsx';
 import { fetchWithTimeout } from '../http.js';
 import { downloadOneDriveFile } from './onedrive.js';
+import { vnToday, vnYesterday } from '../time.js';
 
 // Sổ nước thải sản xuất Ialy nằm trên OneDrive (tài khoản đã kết nối ở mục Tải lên OneDrive).
 // Lỗi/chưa kết nối thì dùng lại Google Sheet cũ (chỉ có số tới 9/7/2026).
@@ -19,11 +20,10 @@ export function registerWastewaterRoutes(app: Express) {
     res.set('Expires', '0');
 
     const queryDateStr = req.query.date as string;
-    const queryMonth = parseInt(req.query.month as string) || (new Date().getMonth() + 1);
-    const queryYear = parseInt(req.query.year as string) || new Date().getFullYear();
+    const queryMonth = parseInt(req.query.month as string) || (vnToday().getMonth() + 1);
+    const queryYear = parseInt(req.query.year as string) || vnToday().getFullYear();
 
-    let targetDate = new Date();
-    targetDate.setDate(targetDate.getDate() - 1);
+    let targetDate = vnYesterday();
     if (queryDateStr) {
       const parts = queryDateStr.split('-');
       if (parts.length === 3) {
@@ -212,8 +212,7 @@ export function registerWastewaterRoutes(app: Express) {
       const dataSXMR = combine(extractOld(sheetSX_MR, 5), tnmtSheet(workbook2, tnmtNameSX), 4); // Ialy MR sản xuất: cột E
       const dataSH = combine(extractOld(sheetSH, 4), tnmtSheet(workbook2, tnmtNameSH), 4); // Ialy MR sinh hoạt: cột E
 
-      const now = new Date();
-      const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+      const today = vnToday(); // ngày theo giờ Việt Nam, không phải giờ UTC của Vercel
 
       const allDates = [...dataSX.map(i => i.date), ...dataSXMR.map(i => i.date), ...dataSH.map(i => i.date)]
         .filter(d => !isNaN(d.getTime()) && d < today) // Cap at today - 1

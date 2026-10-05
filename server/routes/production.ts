@@ -2,6 +2,7 @@
 import type { Express } from 'express';
 import * as XLSX from 'xlsx';
 import { fetchWithTimeout } from '../http.js';
+import { vnYesterday } from '../time.js';
 
 export function registerProductionRoutes(app: Express) {
   app.get("/api/production-data", async (req, res) => {
@@ -14,8 +15,7 @@ export function registerProductionRoutes(app: Express) {
 
     // Handle optional date from query params (format: YYYY-MM-DD)
     const queryDateStr = req.query.date as string;
-    let targetDate = new Date();
-    targetDate.setDate(targetDate.getDate() - 1); // Default to yesterday relative to server time
+    let targetDate = vnYesterday(); // mặc định: hôm qua theo giờ Việt Nam
 
     if (queryDateStr) {
       const parts = queryDateStr.split('-');
