@@ -66,15 +66,28 @@ export function registerWastewaterRoutes(app: Express) {
         });
       };
 
+      // Sổ cũ (không có chữ TNMT) và sổ mới theo mẫu TNMT của Ialy MR.
+      const findOldSheet = (wb: XLSX.WorkBook, keywords: string[]) => {
+        const sub: XLSX.WorkBook = { ...wb, Sheets: Object.fromEntries(Object.entries(wb.Sheets).filter(([n]) => !/tnmt/i.test(n))) };
+        return findSheet(sub, keywords);
+      };
+      const findTnmtSheet = (wb: XLSX.WorkBook, keyword: string) =>
+        Object.keys(wb.Sheets).find((n) => {
+          const l = n.toLowerCase();
+          return l.includes('tnmt') && l.includes(keyword) && l.includes(queryYearStr);
+        });
+
       const sheetNameSX1 = findSheet(workbook1, ['NT', 'Sản xuất']);
-      const sheetNameSX2 = findSheet(workbook2, ['NT', 'Sản xuất']);
-      const sheetNameSH2 = findSheet(workbook2, ['NT', 'Sinh hoạt']);
+      const sheetNameSX2 = findOldSheet(workbook2, ['NT', 'Sản xuất']);
+      const sheetNameSH2 = findOldSheet(workbook2, ['NT', 'Sinh hoạt']);
+      const tnmtNameSX = findTnmtSheet(workbook2, 'sản xuất');
+      const tnmtNameSH = findTnmtSheet(workbook2, 'sinh hoạt');
 
       const sheetSX_Ialy = sheetNameSX1 ? workbook1.Sheets[sheetNameSX1] : null;
       const sheetSX_MR = sheetNameSX2 ? workbook2.Sheets[sheetNameSX2] : null;
       const sheetSH = sheetNameSH2 ? workbook2.Sheets[sheetNameSH2] : null;
 
-      if (!sheetSX_Ialy || !sheetSX_MR || !sheetSH) {
+      if (!sheetSX_Ialy || (!sheetSX_MR && !tnmtNameSX) || (!sheetSH && !tnmtNameSH)) {
         throw new Error(`Không tìm thấy đủ các sheet nước thải cho năm ${queryYearStr}.`);
       }
 
@@ -130,18 +143,50 @@ export function registerWastewaterRoutes(app: Express) {
         return results;
       };
 
-      const dataSX = extractData(sheetSX_Ialy, 5); // Column F - Ialy
-      const dataSXMR = extractData(sheetSX_MR, 5); // Column F - Ialy MR
-      const dataSH = extractData(sheetSH, 4); // Column E - Sinh hoạt
+      // Sổ TNMT (Ialy MR): ngày ở cột A, lưu lượng cột E, dữ liệu từ hàng 5 (mới nhất ở trên).
+      // Ô ngày có thể là ngày thật hoặc chữ theo ca "Ca K 21/08/26" — cộng các ca vào cùng ngày.
+      // Năm lấy theo tên sheet vì chữ ghi tay hay gõ nhầm năm. Hàng không có tên bơm (cột B) là hàng tổng, bỏ qua.
+      const extractTnmt = (sheet: XLSX.WorkSheet) => {
+        const range = XLSX.utils.decode_range(sheet["!ref"] || "A1:L2000");
+        const byDay = new Map<number, number>();
+        for (let r = 4; r <= range.e.r; r++) {
+          const dateV = sheet[XLSX.utils.encode_cell({ r, c: 0 })]?.v;
+          const pump = sheet[XLSX.utils.encode_cell({ r, c: 1 })]?.v;
+          if (dateV == null || dateV === '' || pump == null || String(pump).trim() === '') continue;
+          let d: Date | null = null;
+          if (typeof dateV === 'string') {
+            const m = dateV.match(/(\d{1,2})\s*\/\s*(\d{1,2})/);
+            if (m) d = new Date(queryYear, parseInt(m[2]) - 1, parseInt(m[1]));
+          } else {
+            d = cellToDate(dateV);
+          }
+          if (!d || isNaN(d.getTime())) continue;
+          const valV = sheet[XLSX.utils.encode_cell({ r, c: 4 })]?.v;
+          const val = typeof valV === 'number' ? valV : parseFloat(String(valV ?? '').replace(/,/g, '.').replace(/[^\d.-]/g, ''));
+          byDay.set(d.getTime(), (byDay.get(d.getTime()) || 0) + (isNaN(val) ? 0 : val));
+        }
+        return [...byDay].map(([t, value]) => ({ date: new Date(t), value }));
+      };
 
-      // Shift dates by -1 day for Ialy MR and Domestic as requested
-      // When spreadsheet says 25/04, it actually represents volume for 24/04
-      dataSXMR.forEach(item => {
-        item.date = new Date(item.date.getFullYear(), item.date.getMonth(), item.date.getDate() - 1);
-      });
-      dataSH.forEach(item => {
-        item.date = new Date(item.date.getFullYear(), item.date.getMonth(), item.date.getDate() - 1);
-      });
+      // Sổ cũ ghi ngày hôm sau (25/04 là lượng của 24/04) nên lùi 1 ngày.
+      const extractOld = (sheet: XLSX.WorkSheet | null, col: number) =>
+        (sheet ? extractData(sheet, col) : []).map((i) => ({
+          date: new Date(i.date.getFullYear(), i.date.getMonth(), i.date.getDate() - 1),
+          value: i.value,
+        }));
+
+      // Ghép: trước ngày đầu tiên của sổ TNMT dùng sổ cũ, từ đó trở đi dùng sổ TNMT.
+      const combine = (oldData: { date: Date; value: number }[], tnmtName: string | undefined) => {
+        if (!tnmtName) return oldData;
+        const tnmt = extractTnmt(workbook2.Sheets[tnmtName]);
+        if (!tnmt.length) return oldData;
+        const start = Math.min(...tnmt.map((i) => i.date.getTime()));
+        return [...oldData.filter((i) => i.date.getTime() < start), ...tnmt];
+      };
+
+      const dataSX = extractData(sheetSX_Ialy, 5); // Cột F - Ialy
+      const dataSXMR = combine(extractOld(sheetSX_MR, 5), tnmtNameSX); // Ialy MR sản xuất
+      const dataSH = combine(extractOld(sheetSH, 4), tnmtNameSH); // Ialy MR sinh hoạt
 
       const now = new Date();
       const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
