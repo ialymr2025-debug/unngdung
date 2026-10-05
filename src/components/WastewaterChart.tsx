@@ -157,8 +157,8 @@ export function WastewaterChart() {
           <button onClick={() => loadData()} className="px-6 py-3 rounded-2xl bg-rose-600 text-white font-black text-[13px]   shadow-lg shadow-rose-600/20 hover:bg-rose-700 transition-all active:scale-95">Thử lại ngay</button>
         </div>
       ) : (
-        <div className="grid grid-cols-1 xl:grid-cols-4 gap-12">
-           <div className="xl:col-span-3 h-[400px]">
+        <div className="flex flex-col gap-8">
+           <div className="h-[400px]">
              {filterType !== 'yearly' ? (
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart data={chartData} margin={{ top: 20, right: 30, left: 10, bottom: 20 }}>
@@ -215,46 +215,27 @@ export function WastewaterChart() {
              )}
           </div>
           
-          <div className="flex flex-col gap-6">
-             <div className="p-6 bg-blue-50/50 rounded-[32px] border border-blue-100/50">
-               <div className="flex items-center gap-2 mb-6">
-                 <div className="w-1.5 h-1.5 rounded-full bg-blue-600 animate-pulse" />
-                 <p className="text-[13px] font-black text-blue-600  ">Tổng hợp năm {selectedYear}</p>
-               </div>
-               <div className="space-y-6">
-                 <div>
-                    <div className="flex justify-between items-end mb-2">
-                       <p className="text-[13px] font-black text-slate-400  ">SX Ialy</p>
-                       <p className="text-lg font-black text-blue-600 tracking-tight">{(data?.yearlyTotal.production || 0).toLocaleString()} <span className="text-[10px]">m³</span></p>
-                    </div>
-                    <div className="w-full h-1.5 bg-blue-100 rounded-full overflow-hidden">
-                       <div className="h-full bg-blue-600 rounded-full" style={{ width: '100%' }} />
-                    </div>
-                 </div>
-                 
-                 <div>
-                    <div className="flex justify-between items-end mb-2">
-                       <p className="text-[13px] font-black text-slate-400  ">SX Ialy MR</p>
-                       <p className="text-lg font-black text-violet-600 tracking-tight">{(data?.yearlyTotal.productionMR || 0).toLocaleString()} <span className="text-[10px]">m³</span></p>
-                    </div>
-                    <div className="w-full h-1.5 bg-violet-100 rounded-full overflow-hidden">
-                       <div className="h-full bg-violet-600 rounded-full" style={{ width: '100%' }} />
-                    </div>
-                 </div>
-
-                 <div>
-                    <div className="flex justify-between items-end mb-2">
-                       <p className="text-[13px] font-black text-slate-400  ">Sinh hoạt IMR</p>
-                       <p className="text-lg font-black text-emerald-600 tracking-tight">{(data?.yearlyTotal.domestic || 0).toLocaleString()} <span className="text-[10px]">m³</span></p>
-                    </div>
-                    <div className="w-full h-1.5 bg-emerald-100 rounded-full overflow-hidden">
-                       <div className="h-full bg-emerald-600 rounded-full" style={{ width: '100%' }} />
-                    </div>
-                 </div>
-               </div>
-             </div>
-             
-            
+          {/* Tổng hợp năm: 3 ô ngang dưới biểu đồ (thẻ chỉ rộng nửa màn hình nên không đặt cột bên cạnh). */}
+          <div>
+            <p className="flex items-center gap-2 mb-3 text-[13px] font-bold text-slate-500">
+              <span className="w-1.5 h-1.5 rounded-full bg-brand-600" />
+              Tổng hợp năm {selectedYear}
+            </p>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              {[
+                { label: 'Sản xuất Ialy', value: data?.yearlyTotal.production, color: '#0b4f9c' },
+                { label: 'Sản xuất Ialy MR', value: data?.yearlyTotal.productionMR, color: '#2f86cf' },
+                { label: 'Sinh hoạt Ialy MR', value: data?.yearlyTotal.domestic, color: '#d97400' },
+              ].map((t) => (
+                <div key={t.label} className="p-4 rounded-2xl bg-slate-50 border border-slate-100" style={{ borderTop: `3px solid ${t.color}` }}>
+                  <p className="text-[12px] font-semibold text-slate-500">{t.label}</p>
+                  <p className="mt-1 whitespace-nowrap text-xl font-black text-ink-900 tracking-tight">
+                    {(t.value || 0).toLocaleString('vi-VN')}
+                    <span className="ml-1 text-[12px] font-bold text-slate-500">m³</span>
+                  </p>
+                </div>
+              ))}
+            </div>
           </div>
         </div>
       )}
