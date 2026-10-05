@@ -38,12 +38,14 @@ export function registerWastewaterRoutes(app: Express) {
     try {
       let workbook1: XLSX.WorkBook;
       let ialySource: 'onedrive' | 'google' = 'onedrive';
+      let ialyError: string | undefined;
       try {
         const buf = await downloadOneDriveFile(IALY_ONEDRIVE_FILE.name, IALY_ONEDRIVE_FILE.sourceDocId);
         workbook1 = XLSX.read(new Uint8Array(buf), { type: 'array', cellDates: true });
       } catch (e) {
         console.warn('[wastewater] không đọc được sổ Ialy trên OneDrive, dùng Google Sheet:', e instanceof Error ? e.message : e);
         ialySource = 'google';
+        ialyError = (e instanceof Error ? e.message : String(e)).slice(0, 300);
         const resp1 = await fetchWithTimeout(wwLink1);
         if (!resp1.ok) {
           if (resp1.status === 403 || resp1.status === 401) {
@@ -266,7 +268,7 @@ export function registerWastewaterRoutes(app: Express) {
         date: `${finalTargetDate.getDate()}/${finalTargetDate.getMonth() + 1}/${finalTargetDate.getFullYear()}`
       };
 
-      res.json({ daily, monthly, yearlyTotal, selectedDateData, latestDate: finalTargetDate.toISOString().split('T')[0], ialySource });
+      res.json({ daily, monthly, yearlyTotal, selectedDateData, latestDate: finalTargetDate.toISOString().split('T')[0], ialySource, ...(ialyError ? { ialyError } : {}) });
     } catch (error) {
       console.error('Wastewater API Error:', error);
       res.status(500).json({ error: error instanceof Error ? error.message : "Lỗi dữ liệu nước thải" });

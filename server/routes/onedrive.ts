@@ -294,6 +294,18 @@ const fileIdCache = new Map<string, string>();
  */
 export async function downloadOneDriveFile(fileName: string, sourceDocId: string): Promise<ArrayBuffer> {
   if (!isConfigured()) throw new Error('OneDrive chưa được cấu hình');
+  try {
+    return await downloadOnce(fileName, sourceDocId);
+  } catch (e) {
+    // Thử lại một lần với token và id file mới (token cache có thể đã bị thu hồi, file có thể đã đổi id).
+    console.warn('[onedrive] tải file lỗi, thử lại:', e instanceof Error ? e.message : e);
+    cachedAccess = null;
+    fileIdCache.delete(sourceDocId.toLowerCase());
+    return downloadOnce(fileName, sourceDocId);
+  }
+}
+
+async function downloadOnce(fileName: string, sourceDocId: string): Promise<ArrayBuffer> {
   const key = sourceDocId.toLowerCase();
   let id = fileIdCache.get(key);
   if (!id) {
@@ -308,7 +320,13 @@ export async function downloadOneDriveFile(fileName: string, sourceDocId: string
     fileIdCache.set(key, id);
   }
   const token = await getAccessToken();
-  const r = await fetch(`${GRAPH}/me/drive/items/${id}/content`, { headers: { Authorization: `Bearer ${token}` } });
+  // Lấy link tải trực tiếp (đã kèm quyền) rồi tải không gửi kèm token Graph — tránh lỗi 401
+  // khi chuyển hướng sang máy chủ SharePoint.
+  const meta = await graph<{ '@microsoft.graph.downloadUrl'?: string }>(`/me/drive/items/${id}?$select=id,@microsoft.graph.downloadUrl`);
+  const dl = meta['@microsoft.graph.downloadUrl'];
+  const r = dl
+    ? await fetch(dl)
+    : await fetch(`${GRAPH}/me/drive/items/${id}/content`, { headers: { Authorization: `Bearer ${token}` } });
   if (!r.ok) {
     if (r.status === 404) fileIdCache.delete(key);
     throw new Error(`Không tải được file từ OneDrive (${r.status})`);
