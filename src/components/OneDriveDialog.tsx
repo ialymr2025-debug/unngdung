@@ -55,6 +55,12 @@ const STEPS = [
 export function OneDriveDialog({ open, onClose, isAdmin, notify, loginUrl, verified, setVerified }: Props) {
   const [editingUrl, setEditingUrl] = useState(loginUrl);
   useEffect(() => { if (open) setEditingUrl(loginUrl); }, [open, loginUrl]);
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [open, onClose]);
 
   const saveUrl = async () => {
     const url = editingUrl.trim();
@@ -72,14 +78,18 @@ export function OneDriveDialog({ open, onClose, isAdmin, notify, loginUrl, verif
   return (
     <AnimatePresence>
       {open && (
-        <div className="fixed inset-0 z-[200] flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-md">
+        // Hộp cao hơn màn hình thì cuộn bên trong; bấm ra ngoài hoặc Esc để đóng.
+        <div className="fixed inset-0 z-[200] flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-md" onClick={onClose}>
           <motion.div
             initial={{ scale: 0.95, opacity: 0 }}
             animate={{ scale: 1, opacity: 1 }}
             exit={{ scale: 0.95, opacity: 0 }}
-            className="w-full max-w-lg bg-white rounded-[2.5rem] p-8 shadow-2xl border border-slate-100 flex flex-col gap-6"
+            onClick={(e) => e.stopPropagation()}
+            role="dialog"
+            aria-modal="true"
+            className="w-full max-w-lg max-h-[calc(100dvh-2rem)] overflow-y-auto overscroll-contain bg-white rounded-[2.5rem] px-6 sm:px-8 pb-8 shadow-2xl border border-slate-100 flex flex-col gap-6"
           >
-            <div className="flex items-center justify-between border-b border-slate-100 pb-4">
+            <div className="sticky top-0 z-10 -mx-6 sm:-mx-8 px-6 sm:px-8 pt-6 sm:pt-8 bg-white flex items-center justify-between border-b border-slate-100 pb-4">
               <div className="flex items-center gap-3">
                 <div className="w-10 h-10 bg-sky-50 text-sky-600 rounded-2xl flex items-center justify-center">
                   <Cloud size={24} className="text-sky-500 animate-pulse" />
