@@ -1,0 +1,323 @@
+// Tải file lên OneDrive mà người dùng không phải đăng nhập Microsoft.
+//  - Admin kết nối MỘT tài khoản Microsoft một lần (OAuth, quyền Files.ReadWrite.All).
+//    Refresh token lưu ở bảng onedrive_connection (chỉ service role đọc được).
+//  - Người dùng đã đăng nhập cổng xin "phiên tải lên" cho một thư mục; máy chủ chỉ
+//    chấp nhận thư mục đang là liên kết của một mục trong Cổng thông tin.
+//  - Trình duyệt gửi file thẳng tới URL phiên của Microsoft (không đi qua Vercel,
+//    nên không vướng giới hạn 4,5 MB của serverless).
+// Biến môi trường: MS_CLIENT_ID, MS_CLIENT_SECRET, MS_TENANT_ID (mặc định "organizations"),
+// MS_REDIRECT_URI (tuỳ chọn), SUPABASE_SERVICE_ROLE_KEY, SUPABASE_URL/VITE_SUPABASE_URL,
+// SUPABASE_ANON_KEY/VITE_SUPABASE_ANON_KEY.
+import type { Express, Request, Response } from 'express';
+import crypto from 'crypto';
+
+const GRAPH = 'https://graph.microsoft.com/v1.0';
+const SCOPES = 'offline_access User.Read Files.ReadWrite.All';
+const STATE_TTL_MS = 10 * 60_000;
+export const MAX_UPLOAD_BYTES = 250 * 1024 * 1024;
+const ALLOWED_EXT = new Set([
+  'pdf', 'doc', 'docx', 'xls', 'xlsx', 'xlsm', 'ppt', 'pptx', 'vsd', 'vsdx', 'txt', 'csv', 'rtf',
+  'dwg', 'dxf', 'jpg', 'jpeg', 'png', 'gif', 'bmp', 'tif', 'tiff', 'heic', 'webp',
+  'zip', 'rar', '7z', 'mp4', 'mov', 'avi', 'mp3', 'msg', 'eml', 'xml',
+]);
+
+const cfg = () => ({
+  supaUrl: (process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL || '').replace(/\/$/, ''),
+  anonKey: process.env.SUPABASE_ANON_KEY || process.env.VITE_SUPABASE_ANON_KEY || '',
+  serviceKey: process.env.SUPABASE_SERVICE_ROLE_KEY || '',
+  clientId: process.env.MS_CLIENT_ID || '',
+  clientSecret: process.env.MS_CLIENT_SECRET || '',
+  tenant: process.env.MS_TENANT_ID || 'organizations',
+});
+const isConfigured = () => {
+  const c = cfg();
+  return !!(c.supaUrl && c.anonKey && c.serviceKey && c.clientId && c.clientSecret);
+};
+
+class HttpError extends Error {
+  constructor(public status: number, message: string) { super(message); }
+}
+
+const fail = (res: Response, e: unknown) => {
+  const status = e instanceof HttpError ? e.status : 500;
+  if (status >= 500) console.error('[onedrive]', e);
+  res.status(status).json({ error: e instanceof Error ? e.message : 'Lỗi không xác định' });
+};
+
+const b64url = (s: string | Buffer) => Buffer.from(s).toString('base64').replace(/=+$/, '').replace(/\+/g, '-').replace(/\//g, '_');
+
+// ---- Người dùng cổng (Supabase) ---------------------------------------------
+
+type PortalUser = { id: string; email: string; token: string };
+
+async function requireUser(req: Request): Promise<PortalUser> {
+  const token = (req.headers.authorization || '').replace(/^Bearer\s+/i, '');
+  if (!token) throw new HttpError(401, 'Chưa đăng nhập');
+  const { supaUrl, anonKey } = cfg();
+  const r = await fetch(`${supaUrl}/auth/v1/user`, { headers: { apikey: anonKey, Authorization: `Bearer ${token}` } });
+  if (!r.ok) throw new HttpError(401, 'Phiên đăng nhập không hợp lệ');
+  const u = await r.json() as { id?: string; email?: string };
+  if (!u.id) throw new HttpError(401, 'Phiên đăng nhập không hợp lệ');
+  return { id: u.id, email: u.email || '', token };
+}
+
+async function checkAdmin(user: PortalUser): Promise<boolean> {
+  const { supaUrl, anonKey } = cfg();
+  const r = await fetch(`${supaUrl}/rest/v1/rpc/is_admin`, {
+    method: 'POST',
+    headers: { apikey: anonKey, Authorization: `Bearer ${user.token}`, 'Content-Type': 'application/json' },
+    body: '{}',
+  });
+  return r.ok && (await r.json()) === true;
+}
+
+async function requireAdmin(req: Request): Promise<PortalUser> {
+  const user = await requireUser(req);
+  if (!(await checkAdmin(user))) throw new HttpError(403, 'Chỉ admin được thực hiện');
+  return user;
+}
+
+// ---- Bảng onedrive_connection (service role) -------------------------------
+
+type Connection = { account: string; refresh_token: string; connected_by: string | null; updated_at: string };
+
+async function serviceFetch(path: string, init: RequestInit = {}) {
+  const { supaUrl, serviceKey } = cfg();
+  return fetch(`${supaUrl}/rest/v1/${path}`, {
+    ...init,
+    headers: { apikey: serviceKey, Authorization: `Bearer ${serviceKey}`, 'Content-Type': 'application/json', ...(init.headers || {}) },
+  });
+}
+
+async function loadConnection(): Promise<Connection | null> {
+  const r = await serviceFetch('onedrive_connection?id=eq.main&select=account,refresh_token,connected_by,updated_at&limit=1');
+  if (!r.ok) throw new HttpError(500, `Không đọc được kết nối OneDrive (${r.status}). Đã chạy supabase/sql/onedrive-upload.sql chưa?`);
+  const rows = await r.json() as Connection[];
+  return rows[0] || null;
+}
+
+async function saveConnection(row: Partial<Connection>) {
+  const r = await serviceFetch('onedrive_connection?on_conflict=id', {
+    method: 'POST',
+    headers: { Prefer: 'resolution=merge-duplicates,return=minimal' },
+    body: JSON.stringify({ id: 'main', ...row, updated_at: new Date().toISOString() }),
+  });
+  if (!r.ok) throw new HttpError(500, `Không lưu được kết nối OneDrive (${r.status})`);
+}
+
+async function logUpload(user: PortalUser, details: string) {
+  await serviceFetch('activity_logs', {
+    method: 'POST',
+    headers: { Prefer: 'return=minimal' },
+    body: JSON.stringify({
+      userId: user.id, userEmail: user.email, userName: user.email.split('@')[0],
+      action: 'Tải lên OneDrive', details: details.slice(0, 500),
+    }),
+  }).catch(() => { /* ghi nhật ký lỗi không chặn việc tải lên */ });
+}
+
+// ---- Microsoft token ---------------------------------------------------------
+
+let cachedAccess: { token: string; exp: number } | null = null;
+
+async function tokenRequest(params: Record<string, string>) {
+  const { clientId, clientSecret, tenant } = cfg();
+  const r = await fetch(`https://login.microsoftonline.com/${tenant}/oauth2/v2.0/token`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({ client_id: clientId, client_secret: clientSecret, scope: SCOPES, ...params }),
+  });
+  const data = await r.json() as { access_token?: string; refresh_token?: string; expires_in?: number; error_description?: string };
+  if (!r.ok || !data.access_token) throw new HttpError(502, `Microsoft từ chối: ${(data.error_description || r.status).toString().split('\n')[0]}`);
+  return data as { access_token: string; refresh_token?: string; expires_in: number };
+}
+
+async function getAccessToken(): Promise<string> {
+  if (cachedAccess && cachedAccess.exp > Date.now() + 60_000) return cachedAccess.token;
+  const conn = await loadConnection();
+  if (!conn) throw new HttpError(503, 'Admin chưa kết nối OneDrive');
+  let t;
+  try {
+    t = await tokenRequest({ grant_type: 'refresh_token', refresh_token: conn.refresh_token });
+  } catch (e) {
+    throw new HttpError(503, 'Kết nối OneDrive đã hết hạn — admin cần kết nối lại. ' + (e instanceof Error ? e.message : ''));
+  }
+  // Microsoft cấp refresh token mới mỗi lần làm mới — lưu lại để kết nối không hết hạn.
+  if (t.refresh_token && t.refresh_token !== conn.refresh_token) await saveConnection({ refresh_token: t.refresh_token });
+  cachedAccess = { token: t.access_token, exp: Date.now() + t.expires_in * 1000 };
+  return t.access_token;
+}
+
+async function graph<T>(path: string, init: RequestInit = {}): Promise<T> {
+  const token = await getAccessToken();
+  const r = await fetch(`${GRAPH}${path}`, {
+    ...init,
+    headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json', ...(init.headers || {}) },
+  });
+  if (!r.ok) {
+    const body = await r.json().catch(() => ({})) as { error?: { message?: string } };
+    throw new HttpError(r.status === 404 || r.status === 403 ? 400 : 502,
+      r.status === 404 || r.status === 403
+        ? 'Tài khoản OneDrive đã kết nối không có quyền ghi vào thư mục này'
+        : `OneDrive báo lỗi: ${body.error?.message || r.status}`);
+  }
+  return r.json() as Promise<T>;
+}
+
+// ---- state OAuth (ký HMAC, không cần lưu) ------------------------------------
+
+const sign = (payload: string) => b64url(crypto.createHmac('sha256', cfg().clientSecret).update(payload).digest());
+
+function makeState(uid: string) {
+  const payload = b64url(JSON.stringify({ uid, exp: Date.now() + STATE_TTL_MS, n: crypto.randomBytes(8).toString('hex') }));
+  return `${payload}.${sign(payload)}`;
+}
+
+function readState(state: string): { uid: string } {
+  const [payload, sig] = state.split('.');
+  if (!payload || !sig) throw new HttpError(400, 'Yêu cầu kết nối không hợp lệ');
+  const expect = sign(payload);
+  if (sig.length !== expect.length || !crypto.timingSafeEqual(Buffer.from(sig), Buffer.from(expect))) {
+    throw new HttpError(400, 'Yêu cầu kết nối không hợp lệ');
+  }
+  const data = JSON.parse(Buffer.from(payload.replace(/-/g, '+').replace(/_/g, '/'), 'base64').toString());
+  if (!data.exp || data.exp < Date.now()) throw new HttpError(400, 'Yêu cầu kết nối đã hết hạn, hãy thử lại');
+  return data;
+}
+
+const redirectUri = (req: Request) =>
+  process.env.MS_REDIRECT_URI || `https://${req.headers['x-forwarded-host'] || req.headers.host}/api/onedrive/callback`;
+
+// ---- Kiểm tra thư mục đích ----------------------------------------------------
+
+type PortalNode = { href?: string; childItems?: PortalNode[]; grandChildItems?: PortalNode[] };
+
+function collectHrefs(nodes: PortalNode[] | undefined, out = new Set<string>()) {
+  for (const n of nodes || []) {
+    if (n?.href) out.add(n.href);
+    collectHrefs(n?.childItems, out);
+    collectHrefs(n?.grandChildItems, out);
+  }
+  return out;
+}
+
+/** Chỉ link thư mục OneDrive/SharePoint (dạng /:f:/) mới có nút tải lên. */
+export const isUploadableFolder = (href: string) =>
+  /^https:\/\/[a-z0-9-]+(-my)?\.sharepoint\.com\/:f:\//i.test(href);
+
+async function assertFolderInPortal(user: PortalUser, itemId: string, href: string) {
+  if (!/^[0-9a-f-]{36}$/i.test(itemId)) throw new HttpError(400, 'Mục không hợp lệ');
+  if (!isUploadableFolder(href)) throw new HttpError(400, 'Liên kết không phải thư mục OneDrive');
+  const { supaUrl, anonKey } = cfg();
+  const r = await fetch(`${supaUrl}/rest/v1/portal_items?id=eq.${itemId}&select=href,subItems&limit=1`, {
+    headers: { apikey: anonKey, Authorization: `Bearer ${user.token}` },
+  });
+  const rows = r.ok ? await r.json() as { href?: string; subItems?: PortalNode[] }[] : [];
+  const item = rows[0];
+  if (!item) throw new HttpError(404, 'Không tìm thấy mục');
+  const hrefs = collectHrefs(item.subItems);
+  if (item.href) hrefs.add(item.href);
+  if (!hrefs.has(href)) throw new HttpError(403, 'Thư mục này không thuộc mục đã chọn');
+}
+
+const cleanFileName = (name: string) =>
+  name.normalize('NFC').replace(/[\u0000-\u001f"*:<>?/\\|#%]/g, '_').replace(/^[\s.]+|[\s.]+$/g, '').slice(0, 180);
+
+// ---- Routes ------------------------------------------------------------------
+
+export function registerOneDriveRoutes(app: Express) {
+  app.get('/api/onedrive/status', async (req, res) => {
+    try {
+      const user = await requireUser(req);
+      if (!isConfigured()) return res.json({ configured: false, connected: false, isAdmin: await checkAdmin(user) });
+      const [conn, admin] = await Promise.all([loadConnection(), checkAdmin(user)]);
+      res.json({
+        configured: true,
+        connected: !!conn,
+        isAdmin: admin,
+        maxBytes: MAX_UPLOAD_BYTES,
+        // Tài khoản Microsoft đang dùng chỉ hiện cho admin.
+        ...(admin && conn ? { account: conn.account, updatedAt: conn.updated_at } : {}),
+      });
+    } catch (e) { fail(res, e); }
+  });
+
+  app.post('/api/onedrive/connect', async (req, res) => {
+    try {
+      if (!isConfigured()) throw new HttpError(503, 'Máy chủ chưa cấu hình MS_CLIENT_ID / MS_CLIENT_SECRET / SUPABASE_SERVICE_ROLE_KEY');
+      const admin = await requireAdmin(req);
+      const { clientId, tenant } = cfg();
+      const url = `https://login.microsoftonline.com/${tenant}/oauth2/v2.0/authorize?` + new URLSearchParams({
+        client_id: clientId,
+        response_type: 'code',
+        redirect_uri: redirectUri(req),
+        response_mode: 'query',
+        scope: SCOPES,
+        prompt: 'select_account',
+        state: makeState(admin.id),
+      });
+      res.json({ url });
+    } catch (e) { fail(res, e); }
+  });
+
+  app.get('/api/onedrive/callback', async (req, res) => {
+    const back = (status: string, msg = '') =>
+      res.redirect(`/?onedrive=${status}${msg ? `&msg=${encodeURIComponent(msg.slice(0, 200))}` : ''}`);
+    try {
+      if (!isConfigured()) return back('error', 'Máy chủ chưa cấu hình');
+      if (req.query.error) return back('error', String(req.query.error_description || req.query.error));
+      const { uid } = readState(String(req.query.state || ''));
+      const t = await tokenRequest({ grant_type: 'authorization_code', code: String(req.query.code || ''), redirect_uri: redirectUri(req) });
+      if (!t.refresh_token) throw new HttpError(502, 'Microsoft không cấp refresh token (thiếu quyền offline_access)');
+      const me = await fetch(`${GRAPH}/me?$select=userPrincipalName,mail`, { headers: { Authorization: `Bearer ${t.access_token}` } })
+        .then((r) => r.json()) as { userPrincipalName?: string; mail?: string };
+      await saveConnection({ account: me.mail || me.userPrincipalName || 'không rõ', refresh_token: t.refresh_token, connected_by: uid });
+      cachedAccess = { token: t.access_token, exp: Date.now() + t.expires_in * 1000 };
+      back('connected');
+    } catch (e) {
+      console.error('[onedrive] callback', e);
+      back('error', e instanceof Error ? e.message : 'Lỗi kết nối');
+    }
+  });
+
+  app.post('/api/onedrive/disconnect', async (req, res) => {
+    try {
+      await requireAdmin(req);
+      const r = await serviceFetch('onedrive_connection?id=eq.main', { method: 'DELETE' });
+      if (!r.ok) throw new HttpError(500, 'Không xoá được kết nối');
+      cachedAccess = null;
+      res.json({ ok: true });
+    } catch (e) { fail(res, e); }
+  });
+
+  app.post('/api/onedrive/upload-session', async (req, res) => {
+    try {
+      if (!isConfigured()) throw new HttpError(503, 'Chức năng tải lên chưa được cấu hình');
+      const user = await requireUser(req);
+      const { itemId, folderHref, fileName, size } = req.body || {};
+      if (typeof itemId !== 'string' || typeof folderHref !== 'string' || typeof fileName !== 'string') {
+        throw new HttpError(400, 'Thiếu thông tin tệp');
+      }
+      const bytes = Number(size);
+      if (!Number.isFinite(bytes) || bytes <= 0) throw new HttpError(400, 'Tệp rỗng');
+      if (bytes > MAX_UPLOAD_BYTES) throw new HttpError(400, `Tệp quá lớn (tối đa ${MAX_UPLOAD_BYTES / 1024 / 1024} MB)`);
+      const name = cleanFileName(fileName);
+      const ext = (name.split('.').pop() || '').toLowerCase();
+      if (!name || !name.includes('.') || !ALLOWED_EXT.has(ext)) throw new HttpError(400, `Không cho phép tải lên tệp .${ext || '?'}`);
+
+      await assertFolderInPortal(user, itemId, folderHref);
+
+      const folder = await graph<{ id: string; name: string; folder?: unknown; parentReference?: { driveId?: string } }>(
+        `/shares/u!${b64url(folderHref)}/driveItem?$select=id,name,folder,parentReference`,
+      );
+      if (!folder.folder || !folder.parentReference?.driveId) throw new HttpError(400, 'Liên kết không trỏ tới một thư mục');
+
+      const session = await graph<{ uploadUrl: string }>(
+        `/drives/${folder.parentReference.driveId}/items/${folder.id}:/${encodeURIComponent(name)}:/createUploadSession`,
+        { method: 'POST', body: JSON.stringify({ item: { '@microsoft.graph.conflictBehavior': 'rename', name } }) },
+      );
+      await logUpload(user, `${name} (${(bytes / 1024 / 1024).toFixed(2)} MB) → ${folder.name}`);
+      res.json({ uploadUrl: session.uploadUrl, name, folder: folder.name });
+    } catch (e) { fail(res, e); }
+  });
+}

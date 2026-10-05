@@ -66,6 +66,18 @@ export default function App() {
   const [dialog, setDialog] = useState<'onedrive' | 'profile' | 'password' | null>(null);
   const closeDialog = () => setDialog(null);
 
+  // Quay về từ trang đăng nhập Microsoft sau khi admin kết nối OneDrive tải lên.
+  useEffect(() => {
+    if (!user) return;
+    const params = new URLSearchParams(window.location.search);
+    const result = params.get('onedrive');
+    if (!result) return;
+    if (result === 'connected') notify('Đã kết nối OneDrive — mọi người có thể tải file lên.');
+    else notify('Kết nối OneDrive thất bại: ' + (params.get('msg') || 'không rõ'), 'error');
+    setDialog('onedrive');
+    window.history.replaceState(null, '', window.location.pathname);
+  }, [user, notify]);
+
   if (!ready) {
     return (
       <div className="fixed inset-0 bg-paper-white flex">

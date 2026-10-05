@@ -1,11 +1,13 @@
 // Thẻ đầu mục cấp 1 và cây mục con (tối đa 3 tầng) của Cổng thông tin.
 import React, { createContext, useCallback, useContext, useMemo, useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { ChevronDown, ExternalLink, Sparkles } from 'lucide-react';
+import { ChevronDown, CloudUpload, ExternalLink, Sparkles } from 'lucide-react';
 import { cn } from '../../lib/utils';
 import { collectLinks, type PortalItem, type PortalNode } from './config';
 import { pushRecent, useRecent } from './recentStore';
 import { BuiltinTool, ToolTag, builtinToolFor } from './builtinTools';
+import { UploadDialog } from './UploadDialog';
+import { isUploadableFolder, useOneDriveStatus } from '../../services/onedriveUpload';
 
 // Id của đầu mục đang chứa, để mục con ghi nhận "vừa mở" đúng chỗ.
 const CardIdCtx = createContext<string>('');
@@ -281,19 +283,48 @@ const LinkRow: React.FC<{ label: string; href?: string; desc?: string; level: Le
     );
   }
 
-  return (
+  const link = (
     <a
       href={href}
       target="_blank"
       rel="noopener noreferrer"
       onClick={() => pushRecent(cardId, label, href)}
-      className={cn('group flex items-center bg-paper-white border border-hairline hover:border-ink-black transition-colors', st.box)}
+      className={cn('group flex flex-1 min-w-0 items-center bg-paper-white border border-hairline hover:border-ink-black transition-colors', st.box)}
     >
       {body}
       <ExternalLink size={st.ext} className="shrink-0 text-smoke-gray opacity-0 group-hover:opacity-100 transition-opacity" />
     </a>
   );
+
+  if (!isUploadableFolder(href)) return link;
+  return <UploadableLink link={link} label={label} href={href} cardId={cardId} level={level} />;
 };
+
+// Link thư mục OneDrive kèm nút "Tải lên" (chỉ hiện khi admin đã kết nối OneDrive).
+function UploadableLink({ link, label, href, cardId, level }: { link: React.ReactNode; label: string; href: string; cardId: string; level: Level }) {
+  const status = useOneDriveStatus();
+  const [open, setOpen] = useState(false);
+  if (!status?.connected || !cardId) return <>{link}</>;
+  return (
+    <div className={cn('flex items-stretch gap-2', level !== 2 && 'relative z-10')}>
+      {link}
+      <button
+        type="button"
+        onClick={() => setOpen(true)}
+        className={cn(
+          'shrink-0 inline-flex items-center gap-1.5 px-3 border border-brand-200 bg-brand-50 text-brand-700 hover:bg-brand-100 hover:border-brand-400 transition-colors font-semibold text-[13px]',
+          level === 2 ? 'rounded-2xl' : 'rounded-xl',
+        )}
+        title={`Tải tệp lên thư mục “${label}”`}
+        aria-label={`Tải lên: ${label}`}
+      >
+        <CloudUpload size={16} />
+        <span className="hidden sm:inline">Tải lên</span>
+      </button>
+      {open && <UploadDialog itemId={cardId} folderHref={href} label={label} maxBytes={status.maxBytes} onClose={() => setOpen(false)} />}
+    </div>
+  );
+}
 
 type GroupProps = { label: string; desc?: string; children: React.ReactNode };
 
