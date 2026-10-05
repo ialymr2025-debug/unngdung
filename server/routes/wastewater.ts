@@ -9,6 +9,7 @@ import { downloadOneDriveFile } from './onedrive.js';
 const IALY_ONEDRIVE_FILE = {
   name: '0. Sổ theo dõi hệ thống xử lý nước thải sản xuất NMTĐ IALY.xlsx',
   sourceDocId: '9D81933C-5E8B-4CB9-9449-DCF312C31E97',
+  folderPath: '41. Dung Chung VHIALY/0. Thu muc App dung chung/3. An toàn/2. Công tác môi trường/1. Ialy/4. Sổ theo dõi',
 };
 
 export function registerWastewaterRoutes(app: Express) {
@@ -40,7 +41,7 @@ export function registerWastewaterRoutes(app: Express) {
       let ialySource: 'onedrive' | 'google' = 'onedrive';
       let ialyError: string | undefined;
       try {
-        const buf = await downloadOneDriveFile(IALY_ONEDRIVE_FILE.name, IALY_ONEDRIVE_FILE.sourceDocId);
+        const buf = await downloadOneDriveFile(IALY_ONEDRIVE_FILE.name, IALY_ONEDRIVE_FILE.sourceDocId, IALY_ONEDRIVE_FILE.folderPath);
         workbook1 = XLSX.read(new Uint8Array(buf), { type: 'array', cellDates: true });
       } catch (e) {
         console.warn('[wastewater] không đọc được sổ Ialy trên OneDrive, dùng Google Sheet:', e instanceof Error ? e.message : e);

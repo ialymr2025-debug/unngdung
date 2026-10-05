@@ -300,8 +300,23 @@ const fileIdCache = new Map<string, string>();
  * Tải nội dung một file trong OneDrive của tài khoản đã kết nối, tìm theo tên file và
  * mã sourcedoc (GUID trong link Doc.aspx?sourcedoc={…}) để không nhầm file trùng tên.
  */
-export async function downloadOneDriveFile(fileName: string, sourceDocId: string): Promise<ArrayBuffer> {
+export async function downloadOneDriveFile(fileName: string, sourceDocId: string, folderPath?: string): Promise<ArrayBuffer> {
   if (!isConfigured()) throw new Error('OneDrive chưa được cấu hình');
+  // Biết thư mục thì đọc thẳng theo đường dẫn (chắc chắn nhất); không được mới phải dò tìm.
+  if (folderPath) {
+    try {
+      const rel = [...folderPath.split('/').filter(Boolean), fileName].map(encodeURIComponent).join('/');
+      const meta = await graph<{ '@microsoft.graph.downloadUrl'?: string }>(`/me/drive/root:/${rel}?$select=id,@microsoft.graph.downloadUrl`);
+      const dl = meta['@microsoft.graph.downloadUrl'];
+      if (dl) {
+        const r = await fetch(dl);
+        if (r.ok) return r.arrayBuffer();
+        throw new Error(`Không tải được file (${r.status})`);
+      }
+    } catch (e) {
+      console.warn('[onedrive] đọc theo đường dẫn lỗi, chuyển sang dò tìm:', e instanceof Error ? e.message : e);
+    }
+  }
   try {
     return await downloadOnce(fileName, sourceDocId);
   } catch (e) {
