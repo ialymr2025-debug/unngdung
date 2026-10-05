@@ -284,6 +284,38 @@ const cleanFileName = (name: string) =>
 
 // ---- Routes ------------------------------------------------------------------
 
+// ---- Đọc file trong OneDrive đã kết nối (dùng cho số liệu nước thải) ---------
+
+const fileIdCache = new Map<string, string>();
+
+/**
+ * Tải nội dung một file trong OneDrive của tài khoản đã kết nối, tìm theo tên file và
+ * mã sourcedoc (GUID trong link Doc.aspx?sourcedoc={…}) để không nhầm file trùng tên.
+ */
+export async function downloadOneDriveFile(fileName: string, sourceDocId: string): Promise<ArrayBuffer> {
+  if (!isConfigured()) throw new Error('OneDrive chưa được cấu hình');
+  const key = sourceDocId.toLowerCase();
+  let id = fileIdCache.get(key);
+  if (!id) {
+    const q = fileName.replace(/'/g, "''");
+    const found = await graph<{ value: { id: string; name: string; sharepointIds?: { listItemUniqueId?: string } }[] }>(
+      `/me/drive/root/search(q='${encodeURIComponent(q)}')?$select=id,name,sharepointIds&$top=50`,
+    );
+    const hit = found.value.find((f) => (f.sharepointIds?.listItemUniqueId || '').toLowerCase() === key)
+      || found.value.find((f) => f.name === fileName);
+    if (!hit) throw new Error(`Không tìm thấy file "${fileName}" trong OneDrive`);
+    id = hit.id;
+    fileIdCache.set(key, id);
+  }
+  const token = await getAccessToken();
+  const r = await fetch(`${GRAPH}/me/drive/items/${id}/content`, { headers: { Authorization: `Bearer ${token}` } });
+  if (!r.ok) {
+    if (r.status === 404) fileIdCache.delete(key);
+    throw new Error(`Không tải được file từ OneDrive (${r.status})`);
+  }
+  return r.arrayBuffer();
+}
+
 export function registerOneDriveRoutes(app: Express) {
   app.get('/api/onedrive/status', async (req, res) => {
     try {

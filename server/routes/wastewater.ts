@@ -2,6 +2,14 @@
 import type { Express } from 'express';
 import * as XLSX from 'xlsx';
 import { fetchWithTimeout } from '../http.js';
+import { downloadOneDriveFile } from './onedrive.js';
+
+// Sổ nước thải sản xuất Ialy nằm trên OneDrive (tài khoản đã kết nối ở mục Tải lên OneDrive).
+// Lỗi/chưa kết nối thì dùng lại Google Sheet cũ (chỉ có số tới 9/7/2026).
+const IALY_ONEDRIVE_FILE = {
+  name: '0. Sổ theo dõi hệ thống xử lý nước thải sản xuất NMTĐ IALY.xlsx',
+  sourceDocId: '9D81933C-5E8B-4CB9-9449-DCF312C31E97',
+};
 
 export function registerWastewaterRoutes(app: Express) {
   app.get("/api/wastewater-data", async (req, res) => {
@@ -28,16 +36,23 @@ export function registerWastewaterRoutes(app: Express) {
     const wwLink2 = `https://docs.google.com/spreadsheets/d/${wwSheetId2}/export?format=xlsx&v=${Math.floor(Date.now() / 60000)}`;
 
     try {
-      console.log(`Fetching Wastewater Sheet 1: ${wwSheetId1}...`);
-      const resp1 = await fetchWithTimeout(wwLink1);
-      if (!resp1.ok) {
-         if (resp1.status === 403 || resp1.status === 401) {
-          throw new Error(`Google Sheets từ chối truy cập (403). ID: ${wwSheetId1}`);
+      let workbook1: XLSX.WorkBook;
+      let ialySource: 'onedrive' | 'google' = 'onedrive';
+      try {
+        const buf = await downloadOneDriveFile(IALY_ONEDRIVE_FILE.name, IALY_ONEDRIVE_FILE.sourceDocId);
+        workbook1 = XLSX.read(new Uint8Array(buf), { type: 'array', cellDates: true });
+      } catch (e) {
+        console.warn('[wastewater] không đọc được sổ Ialy trên OneDrive, dùng Google Sheet:', e instanceof Error ? e.message : e);
+        ialySource = 'google';
+        const resp1 = await fetchWithTimeout(wwLink1);
+        if (!resp1.ok) {
+          if (resp1.status === 403 || resp1.status === 401) {
+            throw new Error(`Google Sheets từ chối truy cập (403). ID: ${wwSheetId1}`);
+          }
+          throw new Error(`Lỗi export Wastewater 1 (${resp1.status})`);
         }
-        throw new Error(`Lỗi export Wastewater 1 (${resp1.status})`);
+        workbook1 = XLSX.read(new Uint8Array(await resp1.arrayBuffer()), { type: 'array', cellDates: true });
       }
-      const data1 = new Uint8Array(await resp1.arrayBuffer());
-      const workbook1 = XLSX.read(data1, { type: 'array', cellDates: true });
 
       console.log(`Fetching Wastewater Sheet 2: ${wwSheetId2}...`);
       const resp2 = await fetchWithTimeout(wwLink2);
@@ -77,7 +92,12 @@ export function registerWastewaterRoutes(app: Express) {
           return l.includes('tnmt') && l.includes(keyword) && l.includes(queryYearStr);
         });
 
-      const sheetNameSX1 = findSheet(workbook1, ['NT', 'Sản xuất']);
+      const sheetNameSX1 = findOldSheet(workbook1, ['NT', 'Sản xuất']);
+      // Sổ TNMT của Ialy: lấy hệ thống GM (bỏ GBA).
+      const tnmtNameIaly = Object.keys(workbook1.Sheets).find((n) => {
+        const l = n.toLowerCase();
+        return l.includes('tnmt') && l.includes('sản xuất') && l.split(/[\s()]+/).includes('gm') && l.includes(queryYearStr);
+      });
       const sheetNameSX2 = findOldSheet(workbook2, ['NT', 'Sản xuất']);
       const sheetNameSH2 = findOldSheet(workbook2, ['NT', 'Sinh hoạt']);
       const tnmtNameSX = findTnmtSheet(workbook2, 'sản xuất');
@@ -143,10 +163,10 @@ export function registerWastewaterRoutes(app: Express) {
         return results;
       };
 
-      // Sổ TNMT (Ialy MR): ngày ở cột A, lưu lượng cột E, dữ liệu từ hàng 5 (mới nhất ở trên).
-      // Ô ngày có thể là ngày thật hoặc chữ theo ca "Ca K 21/08/26" — cộng các ca vào cùng ngày.
+      // Sổ TNMT: ngày ở cột A, dữ liệu từ hàng 5 (mới nhất ở trên); lưu lượng ở cột valueCol.
+      // Ô ngày có thể là ngày thật hoặc chữ theo ca "Ca K 21/08/26", "31/8: Ca C" — cộng các ca vào cùng ngày.
       // Năm lấy theo tên sheet vì chữ ghi tay hay gõ nhầm năm. Hàng không có tên bơm (cột B) là hàng tổng, bỏ qua.
-      const extractTnmt = (sheet: XLSX.WorkSheet) => {
+      const extractTnmt = (sheet: XLSX.WorkSheet, valueCol: number) => {
         const range = XLSX.utils.decode_range(sheet["!ref"] || "A1:L2000");
         const byDay = new Map<number, number>();
         for (let r = 4; r <= range.e.r; r++) {
@@ -161,7 +181,7 @@ export function registerWastewaterRoutes(app: Express) {
             d = cellToDate(dateV);
           }
           if (!d || isNaN(d.getTime())) continue;
-          const valV = sheet[XLSX.utils.encode_cell({ r, c: 4 })]?.v;
+          const valV = sheet[XLSX.utils.encode_cell({ r, c: valueCol })]?.v;
           const val = typeof valV === 'number' ? valV : parseFloat(String(valV ?? '').replace(/,/g, '.').replace(/[^\d.-]/g, ''));
           byDay.set(d.getTime(), (byDay.get(d.getTime()) || 0) + (isNaN(val) ? 0 : val));
         }
@@ -176,17 +196,18 @@ export function registerWastewaterRoutes(app: Express) {
         }));
 
       // Ghép: trước ngày đầu tiên của sổ TNMT dùng sổ cũ, từ đó trở đi dùng sổ TNMT.
-      const combine = (oldData: { date: Date; value: number }[], tnmtName: string | undefined) => {
-        if (!tnmtName) return oldData;
-        const tnmt = extractTnmt(workbook2.Sheets[tnmtName]);
+      const combine = (oldData: { date: Date; value: number }[], tnmtSheet: XLSX.WorkSheet | undefined, valueCol: number) => {
+        if (!tnmtSheet) return oldData;
+        const tnmt = extractTnmt(tnmtSheet, valueCol);
         if (!tnmt.length) return oldData;
         const start = Math.min(...tnmt.map((i) => i.date.getTime()));
         return [...oldData.filter((i) => i.date.getTime() < start), ...tnmt];
       };
 
-      const dataSX = extractData(sheetSX_Ialy, 5); // Cột F - Ialy
-      const dataSXMR = combine(extractOld(sheetSX_MR, 5), tnmtNameSX); // Ialy MR sản xuất
-      const dataSH = combine(extractOld(sheetSH, 4), tnmtNameSH); // Ialy MR sinh hoạt
+      const tnmtSheet = (wb: XLSX.WorkBook, name: string | undefined) => (name ? wb.Sheets[name] : undefined);
+      const dataSX = combine(extractData(sheetSX_Ialy, 5), tnmtSheet(workbook1, tnmtNameIaly), 5); // Ialy: cột F cả sổ cũ lẫn sổ GM
+      const dataSXMR = combine(extractOld(sheetSX_MR, 5), tnmtSheet(workbook2, tnmtNameSX), 4); // Ialy MR sản xuất: cột E
+      const dataSH = combine(extractOld(sheetSH, 4), tnmtSheet(workbook2, tnmtNameSH), 4); // Ialy MR sinh hoạt: cột E
 
       const now = new Date();
       const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
@@ -245,7 +266,7 @@ export function registerWastewaterRoutes(app: Express) {
         date: `${finalTargetDate.getDate()}/${finalTargetDate.getMonth() + 1}/${finalTargetDate.getFullYear()}`
       };
 
-      res.json({ daily, monthly, yearlyTotal, selectedDateData, latestDate: finalTargetDate.toISOString().split('T')[0] });
+      res.json({ daily, monthly, yearlyTotal, selectedDateData, latestDate: finalTargetDate.toISOString().split('T')[0], ialySource });
     } catch (error) {
       console.error('Wastewater API Error:', error);
       res.status(500).json({ error: error instanceof Error ? error.message : "Lỗi dữ liệu nước thải" });
