@@ -143,8 +143,16 @@ async function tokenRequest(params: Record<string, string>) {
   return data as { access_token: string; refresh_token?: string; expires_in: number };
 }
 
-async function getAccessToken(): Promise<string> {
-  if (cachedAccess && cachedAccess.exp > Date.now() + 60_000) return cachedAccess.token;
+let refreshing: Promise<string> | null = null;
+
+/** Access token Microsoft; nhiều lời gọi cùng lúc dùng chung một lần làm mới. */
+function getAccessToken(): Promise<string> {
+  if (cachedAccess && cachedAccess.exp > Date.now() + 60_000) return Promise.resolve(cachedAccess.token);
+  refreshing ||= refreshAccessToken().finally(() => { refreshing = null; });
+  return refreshing;
+}
+
+async function refreshAccessToken(): Promise<string> {
   const conn = await loadConnection();
   if (!conn) throw new HttpError(503, 'Admin chưa kết nối OneDrive');
   let t;
@@ -305,20 +313,57 @@ export async function downloadOneDriveFile(fileName: string, sourceDocId: string
   }
 }
 
+type DriveFile = { id: string; name: string; sharepointIds?: { listItemUniqueId?: string } };
+const FILE_SELECT = '$select=id,name,sharepointIds';
+
+/**
+ * Tìm id của file trong OneDrive đã kết nối. Tìm kiếm của OneDrive lúc được lúc không,
+ * nên id tìm được lưu vào bảng settings (settings/onedrive_file_<guid>) để lần sau dùng thẳng.
+ */
+async function findFileId(fileName: string, sourceDocId: string): Promise<string> {
+  const key = sourceDocId.toLowerCase();
+  const cached = fileIdCache.get(key);
+  if (cached) return cached;
+
+  const nameNfc = fileName.normalize('NFC');
+  const matches = (f: DriveFile) =>
+    (f.sharepointIds?.listItemUniqueId || '').toLowerCase() === key || f.name.normalize('NFC') === nameNfc;
+  const settingId = `onedrive_file_${key}`;
+
+  // 1. id đã lưu từ lần trước
+  const saved = await serviceFetch(`settings?id=eq.${settingId}&select=url&limit=1`)
+    .then((r) => (r.ok ? r.json() as Promise<{ url: string }[]> : []))
+    .catch(() => [] as { url: string }[]);
+  if (saved[0]?.url) {
+    const f = await graph<DriveFile>(`/me/drive/items/${encodeURIComponent(saved[0].url)}?${FILE_SELECT}`).catch(() => null);
+    if (f && matches(f)) { fileIdCache.set(key, f.id); return f.id; }
+  }
+
+  // 2. tìm theo nhiều cách: các từ khoá ngắn dần + danh sách file mở gần đây
+  const base = fileName.replace(/\.[^.]+$/, '');
+  const queries = [base, base.replace(/^\d+\.\s*/, ''), 'nước thải sản xuất', 'NMTĐ IALY'];
+  const lists: Promise<DriveFile[]>[] = queries.map((q) =>
+    graph<{ value: DriveFile[] }>(`/me/drive/root/search(q='${encodeURIComponent(q.replace(/'/g, "''"))}')?${FILE_SELECT}&$top=100`)
+      .then((r) => r.value).catch(() => []));
+  lists.push(graph<{ value: (DriveFile & { remoteItem?: DriveFile })[] }>('/me/drive/recent?$top=100')
+    .then((r) => r.value.map((v) => ({ ...v, ...(v.remoteItem ? { id: v.remoteItem.id, sharepointIds: v.remoteItem.sharepointIds } : {}) })))
+    .catch(() => []));
+  const all = (await Promise.all(lists)).flat();
+  const hit = all.find((f) => (f.sharepointIds?.listItemUniqueId || '').toLowerCase() === key) || all.find(matches);
+  if (!hit) throw new Error(`Không tìm thấy file "${fileName}" trong OneDrive (đã xét ${all.length} kết quả)`);
+
+  fileIdCache.set(key, hit.id);
+  await serviceFetch('settings?on_conflict=id', {
+    method: 'POST',
+    headers: { Prefer: 'resolution=merge-duplicates,return=minimal' },
+    body: JSON.stringify({ id: settingId, url: hit.id, updatedAt: new Date().toISOString() }),
+  }).catch(() => { /* không lưu được thì lần sau tìm lại */ });
+  return hit.id;
+}
+
 async function downloadOnce(fileName: string, sourceDocId: string): Promise<ArrayBuffer> {
   const key = sourceDocId.toLowerCase();
-  let id = fileIdCache.get(key);
-  if (!id) {
-    const q = fileName.replace(/'/g, "''");
-    const found = await graph<{ value: { id: string; name: string; sharepointIds?: { listItemUniqueId?: string } }[] }>(
-      `/me/drive/root/search(q='${encodeURIComponent(q)}')?$select=id,name,sharepointIds&$top=50`,
-    );
-    const hit = found.value.find((f) => (f.sharepointIds?.listItemUniqueId || '').toLowerCase() === key)
-      || found.value.find((f) => f.name === fileName);
-    if (!hit) throw new Error(`Không tìm thấy file "${fileName}" trong OneDrive`);
-    id = hit.id;
-    fileIdCache.set(key, id);
-  }
+  const id = await findFileId(fileName, sourceDocId);
   const token = await getAccessToken();
   // Lấy link tải trực tiếp (đã kèm quyền) rồi tải không gửi kèm token Graph — tránh lỗi 401
   // khi chuyển hướng sang máy chủ SharePoint.
