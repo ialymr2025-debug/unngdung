@@ -8,6 +8,7 @@ import { HeroVideo } from '../HeroVideo';
 import CompetitionBoard from '../CompetitionBoard';
 import { PortalItemCard } from './PortalTree';
 import { PORTAL_CAT_BADGE, PORTAL_CAT_LABELS, PORTAL_TABS, flattenPortalLinks, type PortalCat, type PortalItem } from './config';
+import { pushRecent } from './recentStore';
 
 const MAX_SEARCH_RESULTS = 12;
 
@@ -104,7 +105,10 @@ export function PortalView({ items, tab: activeTab, onTabChange, oneDriveVerifie
               onChange={(e) => setSearch(e.target.value)}
               onKeyDown={(e) => {
                 if (e.key === 'Escape') setSearch('');
-                if (e.key === 'Enter' && results[0]) window.open(results[0].href, '_blank', 'noopener,noreferrer');
+                if (e.key === 'Enter' && results[0]) {
+                  pushRecent(results[0].cardId, results[0].label, results[0].href);
+                  window.open(results[0].href, '_blank', 'noopener,noreferrer');
+                }
               }}
               placeholder="Tìm nhanh tài liệu, quy trình…"
               title="Tìm nhanh đầu mục, tài liệu, quy trình (vd: kpi, nhật ký)"
@@ -134,6 +138,8 @@ export function PortalView({ items, tab: activeTab, onTabChange, oneDriveVerifie
                       href={r.href}
                       target="_blank"
                       rel="noopener noreferrer"
+                      onClick={() => pushRecent(r.cardId, r.label, r.href)}
+                      onAuxClick={(e) => { if (e.button === 1) pushRecent(r.cardId, r.label, r.href); }}
                       className="group flex items-center gap-3 px-4 py-3 border-b border-ink-100 last:border-none hover:bg-brand-50 transition-colors"
                     >
                       <span className="w-8 h-8 shrink-0 rounded-md bg-brand-50 group-hover:bg-white flex items-center justify-center text-[15px] transition-colors">

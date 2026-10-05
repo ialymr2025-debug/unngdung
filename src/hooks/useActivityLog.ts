@@ -75,8 +75,7 @@ export function useActivityLog(user: AppUser | null) {
       // SSO sang app Soát lỗi phiếu công tác: gửi kèm access token sau dấu #
       // (không bị gửi lên máy chủ nào); app đích tự xác thực lại với Supabase.
       if (soatLoiHost && linkHost === soatLoiHost) {
-        e.preventDefault();
-        e.stopPropagation();
+        e.preventDefault(); // không stopPropagation: để onClick của mục vẫn ghi "Đề xuất"
         const { data: sess } = await supabase.auth.getSession();
         const token = sess?.session?.access_token;
         const target = new URL(a.href);
@@ -88,8 +87,7 @@ export function useActivityLog(user: AppUser | null) {
 
       // SSO sang app Lịch trực ca: xin URL đăng nhập một lần từ máy chủ.
       if (a.getAttribute('href') === 'sso:ltc' || LTC_HOST.test(linkHost)) {
-        e.preventDefault();
-        e.stopPropagation();
+        e.preventDefault(); // không stopPropagation: để onClick của mục vẫn ghi "Đề xuất"
         try {
           const r = await fetch('/api/sso/ltc');
           const data = await r.json();

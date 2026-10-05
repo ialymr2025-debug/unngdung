@@ -41,7 +41,8 @@ export interface PortalItem {
 }
 
 // Một liên kết đã làm phẳng, dùng cho ô tìm nhanh.
-export type PortalLink = { label: string; href: string; path: string[]; category: string; icon?: string };
+// cardId: id đầu mục cấp 1 chứa liên kết (để ghi "Đề xuất" đúng thẻ).
+export type PortalLink = { label: string; href: string; path: string[]; category: string; cardId: string; icon?: string };
 
 // Duyệt cây Cổng thông tin -> danh sách phẳng các mục có liên kết.
 export function flattenPortalLinks(items: PortalItem[]): PortalLink[] {
@@ -49,15 +50,16 @@ export function flattenPortalLinks(items: PortalItem[]): PortalLink[] {
   for (const item of items || []) {
     const cat = item.category;
     const catLabel = PORTAL_CAT_LABELS[cat] || '';
-    if (item.href) out.push({ label: item.title, href: item.href, path: [catLabel], category: cat });
+    const cardId = item.id;
+    if (item.href) out.push({ label: item.title, href: item.href, path: [catLabel], category: cat, cardId });
     for (const sub of item.subItems || []) {
       const subPath = [catLabel, item.title];
-      if (sub.href) out.push({ label: sub.label, href: sub.href, path: subPath, category: cat, icon: sub.icon });
+      if (sub.href) out.push({ label: sub.label, href: sub.href, path: subPath, category: cat, cardId, icon: sub.icon });
       for (const child of sub.childItems || []) {
         const childPath = [...subPath, sub.label];
-        if (child.href) out.push({ label: child.label, href: child.href, path: childPath, category: cat, icon: child.icon });
+        if (child.href) out.push({ label: child.label, href: child.href, path: childPath, category: cat, cardId, icon: child.icon });
         for (const grand of child.grandChildItems || []) {
-          if (grand.href) out.push({ label: grand.label, href: grand.href, path: [...childPath, child.label], category: cat, icon: grand.icon });
+          if (grand.href) out.push({ label: grand.label, href: grand.href, path: [...childPath, child.label], category: cat, cardId, icon: grand.icon });
         }
       }
     }

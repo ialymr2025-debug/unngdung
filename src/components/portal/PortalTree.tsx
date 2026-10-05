@@ -196,6 +196,7 @@ function RecentChips({ cardId, links }: { cardId: string; links: Map<string, str
             target="_blank"
             rel="noopener noreferrer"
             onClick={() => pushRecent(cardId, label, r.href)}
+            onAuxClick={(e) => { if (e.button === 1) pushRecent(cardId, label, r.href); }}
             className="inline-flex items-center gap-1 max-w-[260px] px-2.5 py-1 rounded-full border border-ink-200 bg-white text-[12px] text-ink-700 hover:border-ink-900 hover:text-ink-900 transition-colors"
             title={label}
           >
@@ -289,6 +290,7 @@ const LinkRow: React.FC<{ label: string; href?: string; desc?: string; level: Le
       target="_blank"
       rel="noopener noreferrer"
       onClick={() => pushRecent(cardId, label, href)}
+      onAuxClick={(e) => { if (e.button === 1) pushRecent(cardId, label, href); }}
       className={cn('group flex flex-1 min-w-0 items-center bg-paper-white border border-hairline hover:border-ink-black transition-colors', st.box)}
     >
       {body}
