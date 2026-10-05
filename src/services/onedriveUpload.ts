@@ -15,9 +15,9 @@ export type OneDriveStatus = {
 // Mỗi phần phải là bội số của 320 KiB (yêu cầu của OneDrive).
 const CHUNK_BYTES = 320 * 1024 * 16; // 5 MiB
 
-/** Chỉ link thư mục OneDrive/SharePoint (dạng /:f:/) mới có nút tải lên — khớp với máy chủ. */
+/** Link thư mục OneDrive (/:f:/r/personal/… hoặc onedrive.aspx?id=…) mới có nút tải lên — khớp với máy chủ. */
 export const isUploadableFolder = (href?: string) =>
-  !!href && /^https:\/\/[a-z0-9-]+(-my)?\.sharepoint\.com\/:f:\//i.test(href);
+  !!href && /^https:\/\/[a-z0-9-]+\.sharepoint\.com\/(:f:\/r\/personal\/|personal\/[^/]+\/_layouts\/15\/onedrive\.aspx\?(.*&)?id=)/i.test(href);
 
 async function authHeaders(): Promise<Record<string, string>> {
   const { data } = await supabase.auth.getSession();

@@ -1,5 +1,5 @@
 // Tải file lên OneDrive mà người dùng không phải đăng nhập Microsoft.
-//  - Admin kết nối MỘT tài khoản Microsoft một lần (OAuth, quyền Files.ReadWrite.All).
+//  - Admin kết nối MỘT tài khoản Microsoft một lần (OAuth, quyền Files.ReadWrite — chỉ OneDrive của chính tài khoản đó).
 //    Refresh token lưu ở bảng onedrive_connection (chỉ service role đọc được).
 //  - Người dùng đã đăng nhập cổng xin "phiên tải lên" cho một thư mục; máy chủ chỉ
 //    chấp nhận thư mục đang là liên kết của một mục trong Cổng thông tin.
@@ -12,7 +12,8 @@ import type { Express, Request, Response } from 'express';
 import crypto from 'crypto';
 
 const GRAPH = 'https://graph.microsoft.com/v1.0';
-const SCOPES = 'offline_access User.Read Files.ReadWrite.All';
+// Chỉ xin quyền với OneDrive của CHÍNH tài khoản kết nối (EVN không cho tự cấp Files.ReadWrite.All).
+const SCOPES = 'offline_access User.Read Files.ReadWrite';
 const STATE_TTL_MS = 10 * 60_000;
 export const MAX_UPLOAD_BYTES = 250 * 1024 * 1024;
 const ALLOWED_EXT = new Set([
@@ -201,9 +202,54 @@ function collectHrefs(nodes: PortalNode[] | undefined, out = new Set<string>()) 
   return out;
 }
 
-/** Chỉ link thư mục OneDrive/SharePoint (dạng /:f:/) mới có nút tải lên. */
+/** Link thư mục OneDrive có đường dẫn: /:f:/r/personal/… hoặc link copy từ thanh địa chỉ (onedrive.aspx?id=…). */
 export const isUploadableFolder = (href: string) =>
-  /^https:\/\/[a-z0-9-]+(-my)?\.sharepoint\.com\/:f:\//i.test(href);
+  /^https:\/\/[a-z0-9-]+\.sharepoint\.com\/(:f:\/r\/personal\/|personal\/[^/]+\/_layouts\/15\/onedrive\.aspx\?(.*&)?id=)/i.test(href);
+
+/**
+ * Tách (máy chủ, site cá nhân, đường dẫn trong "Documents") từ link OneDrive cá nhân:
+ *  - https://x-my.sharepoint.com/:f:/r/personal/u/Documents/A/B?…
+ *  - https://x-my.sharepoint.com/personal/u/_layouts/15/onedrive.aspx?id=/personal/u/Documents/A/B&…
+ * Link chia sẻ dạng mã (/:f:/g/…) không có đường dẫn → không hỗ trợ (trả null).
+ */
+export function parsePersonalPath(href: string): { host: string; site: string; path: string } | null {
+  let url: URL;
+  try { url = new URL(href); } catch { return null; }
+  let full = '';
+  if (/\/_layouts\/15\/onedrive\.aspx$/i.test(url.pathname)) full = url.searchParams.get('id') || '';
+  else if (url.pathname.startsWith('/:f:/r/')) full = decodeURIComponent(url.pathname.slice('/:f:/r'.length));
+  const m = full.match(/^\/personal\/([^/]+)\/Documents(\/.*)?$/i);
+  if (!m) return null;
+  const path = (m[2] || '').split('/').filter(Boolean);
+  if (path.some((seg) => seg === '..' || seg === '.')) return null;
+  return { host: url.host, site: m[1], path: path.join('/') };
+}
+
+let myDrive: { id: string; root: string } | null = null;
+
+/** OneDrive của tài khoản đã kết nối: id + đường dẫn gốc dạng "host/personal/u". */
+async function getMyDrive() {
+  if (myDrive) return myDrive;
+  const d = await graph<{ id: string; webUrl: string }>('/me/drive?$select=id,webUrl');
+  const u = new URL(d.webUrl); // https://x-my.sharepoint.com/personal/u/Documents
+  myDrive = { id: d.id, root: `${u.host}${u.pathname.replace(/\/Documents\/?$/i, '')}`.toLowerCase() };
+  return myDrive;
+}
+
+async function resolveFolder(href: string): Promise<{ driveId: string; id: string; name: string }> {
+  const p = parsePersonalPath(href);
+  if (!p) throw new HttpError(400, 'Hãy dùng link thư mục dạng copy từ thanh địa chỉ OneDrive (…onedrive.aspx?id=…) hoặc /:f:/r/…');
+  const drive = await getMyDrive();
+  if (`${p.host}/personal/${p.site}`.toLowerCase() !== drive.root) {
+    throw new HttpError(400, 'Thư mục này không nằm trong OneDrive của tài khoản đã kết nối');
+  }
+  const rel = p.path.split('/').map(encodeURIComponent).join('/');
+  const item = await graph<{ id: string; name: string; folder?: unknown }>(
+    `/me/drive/${rel ? `root:/${rel}` : 'root'}?$select=id,name,folder`,
+  );
+  if (!item.folder) throw new HttpError(400, 'Liên kết không trỏ tới một thư mục');
+  return { driveId: drive.id, id: item.id, name: item.name };
+}
 
 async function assertFolderInPortal(user: PortalUser, itemId: string, href: string) {
   if (!/^[0-9a-f-]{36}$/i.test(itemId)) throw new HttpError(400, 'Mục không hợp lệ');
@@ -273,6 +319,7 @@ export function registerOneDriveRoutes(app: Express) {
         .then((r) => r.json()) as { userPrincipalName?: string; mail?: string };
       await saveConnection({ account: me.mail || me.userPrincipalName || 'không rõ', refresh_token: t.refresh_token, connected_by: uid });
       cachedAccess = { token: t.access_token, exp: Date.now() + t.expires_in * 1000 };
+      myDrive = null;
       back('connected');
     } catch (e) {
       console.error('[onedrive] callback', e);
@@ -286,6 +333,7 @@ export function registerOneDriveRoutes(app: Express) {
       const r = await serviceFetch('onedrive_connection?id=eq.main', { method: 'DELETE' });
       if (!r.ok) throw new HttpError(500, 'Không xoá được kết nối');
       cachedAccess = null;
+      myDrive = null;
       res.json({ ok: true });
     } catch (e) { fail(res, e); }
   });
@@ -307,13 +355,9 @@ export function registerOneDriveRoutes(app: Express) {
 
       await assertFolderInPortal(user, itemId, folderHref);
 
-      const folder = await graph<{ id: string; name: string; folder?: unknown; parentReference?: { driveId?: string } }>(
-        `/shares/u!${b64url(folderHref)}/driveItem?$select=id,name,folder,parentReference`,
-      );
-      if (!folder.folder || !folder.parentReference?.driveId) throw new HttpError(400, 'Liên kết không trỏ tới một thư mục');
-
+      const folder = await resolveFolder(folderHref);
       const session = await graph<{ uploadUrl: string }>(
-        `/drives/${folder.parentReference.driveId}/items/${folder.id}:/${encodeURIComponent(name)}:/createUploadSession`,
+        `/drives/${folder.driveId}/items/${folder.id}:/${encodeURIComponent(name)}:/createUploadSession`,
         { method: 'POST', body: JSON.stringify({ item: { '@microsoft.graph.conflictBehavior': 'rename', name } }) },
       );
       await logUpload(user, `${name} (${(bytes / 1024 / 1024).toFixed(2)} MB) → ${folder.name}`);
