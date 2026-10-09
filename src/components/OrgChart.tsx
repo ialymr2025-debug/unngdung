@@ -4,6 +4,9 @@ import { cn } from '../lib/utils';
 import { supabase } from '../lib/supabase';
 import { LEADERS, fetchLeaders, shiftOf, type Leader } from './ShiftSchedule';
 
+// Trưởng kíp của 5 kíp (theo thứ tự kíp 1 → 5).
+const TRUONG_KIP = ['Nguyễn Lâm Tiến', 'Đỗ Văn Anh', 'Trịnh Xuân An', 'Tào Trọng Thi', 'Vũ Huy Hùng'];
+
 // Sơ đồ nhân sự Phân xưởng Vận hành Ialy:
 // Quản đốc → Phó Quản đốc → khối quản lý (03 QLKT + TKPX) và khối vận hành (5 kíp).
 // Tên cán bộ quản lý lưu trong bảng settings (id 'org_chart', JSON) — admin sửa;
@@ -81,6 +84,26 @@ const VLine = ({ h = 'h-6' }: { h?: string }) => <div className={cn('mx-auto w-0
 export default function OrgChart({ onClose }: { onClose: () => void }) {
   const [names, setNames] = useState<OrgNames>(DEFAULT_NAMES);
   const [leaders, setLeaders] = useState<Leader[]>(LEADERS);
+  // Ca hôm nay theo Bảng cơm ca (N/C; trống = khuya hoặc nghỉ → phân biệt bằng lịch kíp).
+  const [meal, setMeal] = useState<Record<string, string | null>>({});
+  useEffect(() => {
+    const names = [...leaders.map((l) => l.name), ...TRUONG_KIP].join('|');
+    fetch(`/api/leader-shifts?names=${encodeURIComponent(names)}`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => { if (d?.shifts) setMeal(d.shifts); })
+      .catch(() => { /* lỗi thì dùng lịch kíp */ });
+  }, [leaders]);
+  // changed = ca thực tế (theo bảng cơm ca) khác lịch kíp: đổi ca, đi thay, nghỉ phép…
+  const shiftFor = (name: string, kipIdx: number): { code: ReturnType<typeof shiftOf>; changed: boolean } => {
+    const byKip = shiftOf(kipIdx, today);
+    const v = meal[name];
+    if (v === 'N' || v === 'C') return { code: v, changed: v !== byKip };
+    if (v === '') {
+      const code = byKip === 'K' ? 'K' : 'O';
+      return { code, changed: byKip === 'N' || byKip === 'C' };
+    }
+    return { code: byKip, changed: false };
+  };
   const [canEdit, setCanEdit] = useState(false);
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState<OrgNames>(DEFAULT_NAMES);
@@ -131,14 +154,6 @@ export default function OrgChart({ onClose }: { onClose: () => void }) {
     setNames(out); setEditing(false);
   };
 
-  const stats = [
-    { n: '01', l: 'Quản đốc', c: 'text-brand-800 border-t-brand-800' },
-    { n: '01', l: 'Phó Quản đốc', c: 'text-brand-500 border-t-brand-500' },
-    { n: '03', l: 'QLKT', c: 'text-[#0b7cb0] border-t-[#1ba3e0]' },
-    { n: '01', l: 'TKPX', c: 'text-[#0b7cb0] border-t-[#1ba3e0]' },
-    { n: '05', l: 'Kíp vận hành', c: 'text-accent-600 border-t-accent-500' },
-  ];
-
   return (
     <div className="fixed inset-0 z-[400] flex items-center justify-center p-2 sm:p-6">
       <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={onClose} />
@@ -172,16 +187,6 @@ export default function OrgChart({ onClose }: { onClose: () => void }) {
         <div className="flex-1 overflow-y-auto p-4 sm:p-8">
           {err && <p className="mb-4 text-[13px] text-red-600">{err}</p>}
 
-          {/* Tổng quân số theo chức danh */}
-          <div className="grid grid-cols-3 sm:grid-cols-5 gap-2 max-w-[760px] mx-auto mb-8">
-            {stats.map((s) => (
-              <div key={s.l} className={cn('bg-white border border-ink-200 border-t-[3px] rounded-lg px-3 py-2.5 text-center', s.c)}>
-                <p className="font-display text-[24px] font-extrabold leading-none">{s.n}</p>
-                <p className="mt-1 text-[11.5px] text-ink-500">{s.l}</p>
-              </div>
-            ))}
-          </div>
-
           {/* Cấp lãnh đạo */}
           <div className="max-w-[320px] mx-auto">
             <PersonCard role="Quản đốc" name={view.qd} tone="lead" editing={editing} onChange={(v) => set({ qd: v })} />
@@ -209,7 +214,11 @@ export default function OrgChart({ onClose }: { onClose: () => void }) {
 
             <Branch title="Khối vận hành ca" count="5 kíp" cols="grid-cols-1 sm:grid-cols-2" pill="bg-accent-100 text-accent-800">
               {leaders.map((ld, k) => {
-                const b = SHIFT_BADGE[shiftOf(k, today)];
+                const tk = TRUONG_KIP[ld.kip - 1] || '';
+                const sc = shiftFor(ld.name, k), sk = shiftFor(tk, k);
+                const b = SHIFT_BADGE[sc.code];
+                const bk = SHIFT_BADGE[sk.code];
+                const changedCls = 'bg-[#ffe600] text-[#3d3200] ring-2 ring-[#e0b800]';
                 return (
                   <PersonCard
                     key={ld.kip}
@@ -218,10 +227,16 @@ export default function OrgChart({ onClose }: { onClose: () => void }) {
                     role={`Kíp ${ld.kip} · Trưởng ca`}
                     name={ld.name}
                     extra={
+                      <>
                       <div className="mt-1 flex items-center justify-center gap-2 flex-wrap">
-                        <span className={cn('px-1.5 py-0.5 rounded text-[10.5px] font-semibold', b.cls)}>Hôm nay: {b.label}</span>
+                        <span className={cn('px-1.5 py-0.5 rounded text-[10.5px] font-semibold', sc.changed ? changedCls : b.cls)} title={sc.changed ? 'Khác lịch kíp (đổi ca / đi thay / nghỉ phép)' : undefined}>Hôm nay: {b.label}{sc.changed && ' · đổi ca'}</span>
                         <a href={`tel:${ld.phone}`} className="inline-flex items-center gap-1 text-[12px] text-brand-700 hover:underline"><Phone size={11} />{ld.phone}</a>
                       </div>
+                      <div className="mt-2 pt-2 border-t border-accent-100 flex items-center justify-center gap-2 flex-wrap">
+                        <span className="text-[12.5px] text-ink-600">Trưởng kíp: <b className="text-ink-900">{tk || '—'}</b></span>
+                        {tk && <span className={cn('px-1.5 py-0.5 rounded text-[10.5px] font-semibold', sk.changed ? changedCls : bk.cls)} title={sk.changed ? 'Khác lịch kíp (đổi ca / đi thay / nghỉ phép)' : undefined}>Hôm nay: {bk.label}{sk.changed && ' · đổi ca'}</span>}
+                      </div>
+                      </>
                     }
                   />
                 );
