@@ -166,13 +166,15 @@ export function registerWastewaterRoutes(app: Express) {
         return results;
       };
 
-      // Sổ TNMT: ngày ở cột A, dữ liệu từ hàng 5 (mới nhất ở trên); lưu lượng ở cột valueCol.
+      // Sổ TNMT: ngày ở cột A (mới nhất ở trên); lưu lượng ở cột valueCol.
       // Ô ngày có thể là ngày thật hoặc chữ theo ca "Ca K 21/08/26", "31/8: Ca C" — cộng các ca vào cùng ngày.
       // Năm lấy theo tên sheet vì chữ ghi tay hay gõ nhầm năm. Hàng không có tên bơm (cột B) là hàng tổng, bỏ qua.
       const extractTnmt = (sheet: XLSX.WorkSheet, valueCol: number) => {
         const range = XLSX.utils.decode_range(sheet["!ref"] || "A1:L2000");
         const byDay = new Map<number, number>();
-        for (let r = 4; r <= range.e.r; r++) {
+        // Không cố định hàng bắt đầu (dòng ghi chú có thể bị xoá, ngày mới chèn lên hàng 4):
+        // từ hàng 3 trở xuống, dòng nào có ngày ở cột A + tên bơm ở cột B là dòng số liệu.
+        for (let r = 2; r <= range.e.r; r++) {
           const dateV = sheet[XLSX.utils.encode_cell({ r, c: 0 })]?.v;
           const pump = sheet[XLSX.utils.encode_cell({ r, c: 1 })]?.v;
           if (dateV == null || dateV === '' || pump == null || String(pump).trim() === '') continue;
