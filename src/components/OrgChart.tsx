@@ -24,6 +24,7 @@ const SHIFT_BADGE: Record<string, { label: string; cls: string }> = {
   C: { label: 'Ca Chiều', cls: 'bg-sky-100 text-sky-800' },
   K: { label: 'Ca Khuya', cls: 'bg-indigo-600 text-white' },
   O: { label: 'Nghỉ', cls: 'bg-ink-100 text-ink-500' },
+  F: { label: 'Nghỉ phép', cls: 'bg-rose-100 text-rose-700' },
 };
 
 const clean = (v: unknown) => (typeof v === 'string' ? v.trim().slice(0, 60) : '');
@@ -84,7 +85,6 @@ const VLine = ({ h = 'h-6' }: { h?: string }) => <div className={cn('mx-auto w-0
 export default function OrgChart({ onClose }: { onClose: () => void }) {
   const [names, setNames] = useState<OrgNames>(DEFAULT_NAMES);
   const [leaders, setLeaders] = useState<Leader[]>(LEADERS);
-  // Ca hôm nay theo Bảng cơm ca (N/C; trống = khuya hoặc nghỉ → phân biệt bằng lịch kíp).
   const [meal, setMeal] = useState<Record<string, string | null>>({});
   useEffect(() => {
     const names = [...leaders.map((l) => l.name), ...TRUONG_KIP].join('|');
@@ -93,15 +93,14 @@ export default function OrgChart({ onClose }: { onClose: () => void }) {
       .then((d) => { if (d?.shifts) setMeal(d.shifts); })
       .catch(() => { /* lỗi thì dùng lịch kíp */ });
   }, [leaders]);
-  // changed = ca thực tế (theo bảng cơm ca) khác lịch kíp: đổi ca, đi thay, nghỉ phép…
-  const shiftFor = (name: string, kipIdx: number): { code: ReturnType<typeof shiftOf>; changed: boolean } => {
+  // Ca thực tế theo lịch từng người trong Bảng cơm ca (N/C/K/O, F = nghỉ phép).
+  // changed = khác lịch kíp: đổi ca, đi thay, nghỉ phép…
+  const shiftFor = (name: string, kipIdx: number): { code: string; changed: boolean } => {
     const byKip = shiftOf(kipIdx, today);
     const v = meal[name];
-    if (v === 'N' || v === 'C') return { code: v, changed: v !== byKip };
-    if (v === '') {
-      const code = byKip === 'K' ? 'K' : 'O';
-      return { code, changed: byKip === 'N' || byKip === 'C' };
-    }
+    if (v === 'N' || v === 'C' || v === 'K' || v === 'O') return { code: v, changed: v !== byKip };
+    if (v === 'F') return { code: 'F', changed: byKip !== 'O' }; // nghỉ phép
+    if (v) return { code: 'O', changed: byKip !== 'O' }; // mã khác → nghỉ
     return { code: byKip, changed: false };
   };
   const [canEdit, setCanEdit] = useState(false);
