@@ -196,7 +196,7 @@ function ViolationCard({ month, violations }: { month: number; violations: Viola
   return (
     <CardShell title={`Thống kê vi phạm PCT & LCT — tháng ${month}`}>
       {violations.length === 0 ? (
-        <div className="h-36 flex items-center justify-center text-sm text-slate-500">Không có người vi phạm trong tháng.</div>
+        <div className="h-36 flex items-center justify-center text-sm text-slate-500">Nội bộ đơn vị không có cá nhân vi phạm.</div>
       ) : (
         <>
           <div className="flex items-center gap-4 text-[12px] text-slate-600 mb-2">
