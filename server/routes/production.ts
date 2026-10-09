@@ -151,32 +151,25 @@ export function registerProductionRoutes(app: Express) {
         });
       }
 
-      // 2.5 Fetch Monthly MR specific data from workbookMR (Column AE, index 30)
+      // 2.5 Sản lượng tháng Ialy MR = cộng cột AN "Tính sản lượng — Ngày" (index 39) theo tháng
+      // của sheet 'Số liệu sản xuất 2026'. Cột AO (lũy kế tháng) không reset đều đặn nên không dùng;
+      // tổng AN cả năm khớp cột AP (sản lượng năm). (Trước đây đọc nhầm cột AE "P Nhận".)
       const monthlyMR: { month: number; value: number }[] = [];
-      const colIdxAE = 30; // AE is index 30
-      // We need the last value of column AE for each month found in Column A
-      const monthlyLastValuesMR: { [key: number]: number } = {};
-      
+      const COL_MR_DAY = 39; // AN
+      const monthlySumMR: { [key: number]: number } = {};
       for (let r = rangeMR.s.r; r <= rangeMR.e.r; r++) {
-        const dateCell = wsMR[XLSX.utils.encode_cell({ r, c: 0 })]; // Column A
-        const valueCell = wsMR[XLSX.utils.encode_cell({ r, c: colIdxAE })]; // Column AE
-        
-        if (dateCell && dateCell.v && valueCell && valueCell.v !== undefined) {
-          const d = (dateCell.v instanceof Date) ? dateCell.v : new Date(dateCell.v);
-          if (d instanceof Date && !isNaN(d.getTime())) {
-            const m = d.getMonth() + 1; // 1-12
-            const val = typeof valueCell.v === 'number' ? valueCell.v : parseFloat(valueCell.v) || 0;
-            // Since it's "tăng dần" (increasing) within the month, the latest row for that month has the total
-            monthlyLastValuesMR[m] = val;
-          }
-        }
+        const dateCell = wsMR[XLSX.utils.encode_cell({ r, c: 0 })];
+        const valueCell = wsMR[XLSX.utils.encode_cell({ r, c: COL_MR_DAY })];
+        if (!dateCell?.v || valueCell?.v === undefined) continue;
+        const d = (dateCell.v instanceof Date) ? dateCell.v : new Date(dateCell.v);
+        if (isNaN(d.getTime())) continue;
+        const val = typeof valueCell.v === 'number' ? valueCell.v : parseFloat(valueCell.v);
+        if (!Number.isFinite(val)) continue;
+        const m = d.getMonth() + 1;
+        monthlySumMR[m] = (monthlySumMR[m] || 0) + val;
       }
-
       for (let m = 1; m <= 12; m++) {
-        monthlyMR.push({
-          month: m,
-          value: monthlyLastValuesMR[m] || 0
-        });
+        monthlyMR.push({ month: m, value: Math.round((monthlySumMR[m] || 0) * 10) / 10 });
       }
 
       const PLAN_TOTAL_IALY = 2244667;
@@ -226,6 +219,7 @@ export function registerProductionRoutes(app: Express) {
       }
 
       // Fetch Machine 5 (J, idx 9) and 6 (V, idx 21) from wsMR
+      let dailyMRTotal: number | undefined;
       if (wsMR) {
         let mrTargetRow = -1;
         const rangeMR_Daily = XLSX.utils.decode_range(wsMR['!ref'] || 'A1:AZ500');
@@ -254,8 +248,18 @@ export function registerProductionRoutes(app: Express) {
             dailyMachines[5].value = typeof colV.v === 'number' ? colV.v : parseFloat(colV.v) || 0;
           }
           console.log(`Production API: Machines 5 & 6 found for ${targetDate.toLocaleDateString()} at row ${mrTargetRow + 1}`);
+          // Sản lượng ngày cả nhà máy MR: cột AN (index 39); trống thì cộng H5 + H6.
+          const colAN = wsMR[XLSX.utils.encode_cell({ r: mrTargetRow, c: 39 })];
+          const an = typeof colAN?.v === 'number' ? colAN.v : parseFloat(colAN?.v);
+          if (Number.isFinite(an)) dailyMRTotal = an;
         }
       }
+
+      const round1 = (v: number) => Math.round(v * 10) / 10;
+      const dailyPlants = {
+        ialy: round1(dailyMachines.slice(0, 4).reduce((a, m) => a + m.value, 0)),
+        ialyMR: round1(dailyMRTotal ?? dailyMachines[4].value + dailyMachines[5].value),
+      };
 
       res.json({
         plan: PLAN_TOTAL_IALY,
@@ -274,6 +278,7 @@ export function registerProductionRoutes(app: Express) {
         monthlyMR: monthlyMR,
         plantMonthly: plantMonthlyData,
         dailyMachines: dailyMachines,
+        dailyPlants,
         dailyDate: `${targetDate.getDate()}/${targetDate.getMonth() + 1}/${targetDate.getFullYear()}`
       });
     } catch (error) {

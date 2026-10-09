@@ -19,6 +19,8 @@ export interface IalyProductionData {
     Sesan3: number;
   }[];
   dailyMachines: { name: string; value: number }[];
+  /** Sản lượng ngày (MWh) của từng nhà máy cho ngày dailyDate. */
+  dailyPlants?: { ialy: number; ialyMR: number };
   dailyDate?: string;
 }
 

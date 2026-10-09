@@ -273,231 +273,95 @@ export function DashboardCharts({ idPrefix = '' }: DashboardChartsProps) {
                     </div>
                   ))}
                 </div>
+                {liveData?.dailyPlants && (
+                  <div className="mt-3 rounded-lg border border-brand-100 bg-brand-50/50 px-4 py-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <p className="text-[12px] font-bold uppercase tracking-wider text-brand-700">
+                        Sản lượng ngày {liveData.dailyDate || ''}
+                      </p>
+                      <input
+                        type="date"
+                        aria-label="Chọn ngày xem sản lượng"
+                        value={selectedDate}
+                        max={getYesterdayStr()}
+                        onChange={(e) => { if (!e.target.value) return; setSelectedDate(e.target.value); loadData(e.target.value); }}
+                        className="bg-white border border-brand-200 rounded-md px-2 py-1 text-[13px] font-bold text-slate-700 focus:outline-none focus:ring-2 focus:ring-brand-500/20 cursor-pointer"
+                      />
+                    </div>
+                    <div className="mt-1.5 flex flex-wrap gap-x-6 gap-y-1 text-[14px] text-slate-600">
+                      <span><span className="inline-block w-2 h-2 rounded-full bg-[#1566b8] mr-1.5 align-middle" />Ialy <b className="text-ink-900 tabular-nums">{fmt(liveData.dailyPlants.ialy)}</b> MWh</span>
+                      <span><span className="inline-block w-2 h-2 rounded-full bg-[#e07d00] mr-1.5 align-middle" />Ialy mở rộng <b className="text-ink-900 tabular-nums">{fmt(liveData.dailyPlants.ialyMR)}</b> MWh</span>
+                      <span>Tổng <b className="text-ink-900 tabular-nums">{fmt(liveData.dailyPlants.ialy + liveData.dailyPlants.ialyMR)}</b> MWh</span>
+                    </div>
+                  </div>
+                )}
               </div>
             </div>
           </motion.div>
         );
       })()}
 
-      {/* Yearly Production Pie Chart */}
-      <motion.div 
-        id={`${idPrefix}chart-pie-yearly`}
-        initial={{ opacity: 0, y: 26, scale: 0.985 }}
-        whileInView={{ opacity: 1, y: 0, scale: 1 }}
-        viewport={{ once: true, margin: '0px 0px -60px 0px' }}
-        transition={{ duration: 0.52, ease: [0.16, 1, 0.3, 1] }}
-        className="p-8 bg-white rounded-lg border border-ink-200 shadow-sm flex flex-col items-center relative overflow-hidden hover-card"
-      >
-        {/* Connection Status Header (Technical Mood) */}
-        <div className="absolute top-0 left-0 right-0 h-1 bg-slate-100">
-           <motion.div 
-             className={`h-full ${error ? 'bg-rose-500' : 'bg-emerald-500'}`}
-             initial={{ width: 0 }}
-             animate={{ width: isLoading ? '60%' : '100%' }}
-             transition={{ duration: 0.5 }}
-           />
+      {error && (
+        <div className="col-span-1 lg:col-span-2 p-4 rounded-lg border border-rose-200 bg-rose-50 text-[13px] text-rose-700 flex items-center justify-between gap-3">
+          <span>Không tải được số liệu sản lượng: {error}</span>
+          <button onClick={refreshAll} className="shrink-0 px-3 py-1.5 rounded-md bg-white border border-rose-200 font-bold hover:bg-rose-100">Thử lại</button>
         </div>
-        
-        <div className="w-full flex flex-col sm:flex-row justify-between items-start gap-4 mb-6">
-          <div className="flex flex-col">
-            <span className="text-[13px] font-mono font-bold text-slate-400   flex items-center gap-1.5">
-              <div className={`w-1.5 h-1.5 rounded-full ${isLoading ? 'bg-amber-500 animate-pulse' : error ? 'bg-rose-400' : 'bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.6)]'}`} />
-              {isLoading ? (statusMessage || 'Connecting...') : error ? 'Extraction Limited' : dataSource === 'local' ? 'Data: Local File' : 'Sync Active: Google Sheets'}
-            </span>
-            <div className="mt-1 flex items-center gap-2">
-            </div>
-          </div>
-          <button 
-            onClick={refreshAll}
-            disabled={isLoading}
-            className="p-1.5 hover:bg-slate-100 rounded-lg transition-colors text-slate-400 hover:text-blue-600 disabled:opacity-30"
-            title="Làm mới dữ liệu từ Google Sheets"
+      )}
+
+      {/* Sản lượng tháng 2 nhà máy: cột đôi Ialy + Ialy mở rộng */}
+      {(() => {
+        const data = Array.from({ length: 12 }, (_, i) => ({
+          month: i + 1,
+          ialy: monthlyData.find((m) => m.month === i + 1)?.value || 0,
+          ialyMR: monthlyMRData.find((m) => m.month === i + 1)?.value || 0,
+        }));
+        const sumIaly = data.reduce((a, d) => a + d.ialy, 0);
+        const sumMR = data.reduce((a, d) => a + d.ialyMR, 0);
+        const fmt = (v: number) => v.toLocaleString('vi-VN', { maximumFractionDigits: 1 });
+        return (
+          <motion.div
+            id={`${idPrefix}chart-bar-monthly`}
+            initial={{ opacity: 0, y: 26, scale: 0.985 }}
+            whileInView={{ opacity: 1, y: 0, scale: 1 }}
+            viewport={{ once: true, margin: '0px 0px -60px 0px' }}
+            transition={{ duration: 0.52, ease: [0.16, 1, 0.3, 1], delay: 0.1 }}
+            className="p-6 sm:p-8 bg-white rounded-lg border border-ink-200 shadow-sm flex flex-col col-span-1 lg:col-span-2 overflow-hidden hover-card"
           >
-            <RefreshCw className={`w-4 h-4 ${isLoading ? 'animate-spin' : ''}`} />
-          </button>
-        </div>
-        {isLoading && !liveData && (
-          <div className="absolute inset-0 bg-white/80 backdrop-blur-sm z-40 flex items-center justify-center rounded-3xl">
-            <div className="flex flex-col items-center gap-2">
-              <div className="w-8 h-8 border-4 border-blue-600 border-t-transparent rounded-full animate-spin" />
-              <p className="text-[13px] font-bold text-blue-600  ">Đang cập nhật...</p>
-            </div>
-          </div>
-        )}
-
-        {error && (
-          <div className="absolute inset-0 bg-white/95 backdrop-blur-md z-40 flex items-center justify-center rounded-lg border border-ink-200 p-6 sm:p-8 text-center shadow-2xl overflow-y-auto">
-            <div className="flex flex-col items-center max-w-sm w-full">
-              <div className="relative mb-6">
-                <div className="absolute -inset-4 bg-rose-500/10 rounded-full blur-xl animate-pulse" />
-                <div className="w-16 h-16 bg-rose-50 text-rose-500 rounded-2xl border border-rose-100 flex items-center justify-center relative">
-                  <Lock className="w-8 h-8" />
-                </div>
+            <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 mb-6">
+              <div>
+                <h3 className="text-xl font-black text-slate-900 tracking-tighter leading-none">Sản lượng tháng 2 nhà máy</h3>
+                <p className="text-sm text-slate-500 font-medium mt-1">Đơn vị: MWh</p>
               </div>
-
-              <div className="text-center space-y-2 mb-6">
-                <h4 className="text-sm font-black text-slate-800  tracking-tight">Không thể kết nối Google Sheets</h4>
-                <p className="text-[13px] text-slate-500 font-medium leading-relaxed px-4">
-                  Robot không thể truy cập vào file Google Sheets của bạn. Hãy đảm bảo quyền truy cập đã được thiết lập đúng.
-                </p>
-              </div>
-
-              <div className="flex flex-col w-full gap-4">
-                <div className="bg-emerald-50 p-4 rounded-2xl border border-emerald-100">
-                  <h5 className="text-[13px] font-black text-emerald-800  mb-3 flex items-center gap-2">
-                    <Activity className="w-3 h-3 text-emerald-600" />
-                    Cách sửa lỗi kết nối (Chỉ tốn 10 giây):
-                  </h5>
-                  <div className="space-y-3 text-left">
-                    <div className="bg-white/60 p-2.5 rounded-xl border border-emerald-200/50">
-                      <p className="text-[13px] text-emerald-900 font-bold mb-1 italic">Bước 1: Mở Google Sheets của bạn</p>
-                      <p className="text-[8px] text-emerald-700 leading-normal">
-                        Nhấn nút <b>Chia sẻ (Share)</b> ở góc trên bên phải.
-                      </p>
-                    </div>
-                    <div className="bg-white/60 p-2.5 rounded-xl border border-emerald-200/50">
-                      <p className="text-[13px] text-blue-900 font-bold mb-1 italic">Bước 2: Thay đổi quyền truy cập</p>
-                      <p className="text-[8px] text-blue-700 leading-normal">
-                        Chuyển sang chế độ <b>"Bất kỳ ai có đường liên kết đều có thể xem"</b> (Anyone with the link can view). 
-                      </p>
-                    </div>
-                  </div>
-                </div>
-
-                <div className="flex flex-col gap-2">
-                  <label className="w-full py-3 bg-slate-900 hover:bg-black text-white text-[13px] font-black  rounded-xl transition-all shadow-lg shadow-slate-500/20 active:scale-95 cursor-pointer flex items-center justify-center gap-2 group">
-                    <FileUp className="w-3 h-3 group-hover:scale-110 transition-transform" />
-                    Hoặc cập nhật số thực từ file Excel
-                    <input type="file" className="hidden" accept=".xlsx,.xls" onChange={handleFileUpload} />
-                  </label>
-                  
-                  <div className="flex items-center gap-1">
-                    <button 
-                      onClick={loadData}
-                      className="flex-1 py-2.5 bg-white hover:bg-slate-50 text-slate-600 text-[13px] font-black  rounded-xl transition-all border border-slate-200 shadow-sm"
-                    >
-                      Thử lại quy trình Auto-Sync
-                    </button>
-                    <button 
-                      onClick={() => setShowTechnicalDetails(!showTechnicalDetails)}
-                      className="p-2.5 bg-slate-100 hover:bg-slate-200 text-slate-400 rounded-xl transition-all"
-                      title="Gỡ lỗi (Debug)"
-                    >
-                      <Settings className="w-3 h-3" />
-                    </button>
-                  </div>
-                </div>
-
-                {showTechnicalDetails && (
-                  <div className="mt-2 p-3 bg-slate-900 rounded-xl text-left font-mono text-[8px] text-slate-400 border border-slate-800 animate-in slide-in-from-top-2">
-                    <div className="text-emerald-400 border-b border-slate-800 pb-1 mb-1 font-bold flex justify-between ">
-                      <span>Log: Google_Sync_V2</span>
-                      <span className="text-[7px] text-slate-600 tracking-tighter">API: GSheets_Backend_Bridge</span>
-                    </div>
-                    <div className="opacity-80">SHEET_ID: 1jL8AgVPQ...</div>
-                    <div className="opacity-80 break-all">ERROR: {error}</div>
-                    <div className="mt-1 opacity-50 break-all leading-relaxed ">
-                      {error?.split('|').map((part, i) => (
-                        <div key={i}>{part}</div>
-                      ))}
-                    </div>
-                  </div>
-                )}
+              <div className="flex items-center gap-4 text-[13px] font-bold text-slate-600">
+                <span className="flex items-center gap-1.5"><span className="w-3 h-3 rounded-sm bg-[#1566b8]" />Ialy</span>
+                <span className="flex items-center gap-1.5"><span className="w-3 h-3 rounded-sm bg-[#e07d00]" />Ialy mở rộng</span>
               </div>
             </div>
-          </div>
-        )}
-        <div className="text-center mb-8">
-          <h3 className="text-xl font-black text-slate-900 tracking-tighter  leading-none">Sản lượng năm Ialy</h3>
-          {liveData && (
-            <p className="text-[13px] font-bold text-slate-400   mt-2">
-              Thực hiện: {liveData.actual.toLocaleString()} / {liveData.plan.toLocaleString()} MWh
-            </p>
-          )}
-          <div className="flex justify-center gap-4 mt-2">
-            <div className="flex items-center gap-1.5">
-              <div className="w-3 h-3 rounded-full bg-brand-500" />
-              <span className="text-[13px] font-bold text-slate-500  ">Đã thực hiện</span>
+            <div className="h-[350px] w-full">
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={data} id={`${idPrefix}bar-chart-monthly-2plants`} barGap={4} barCategoryGap="22%">
+                  <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e3e9f1" />
+                  <XAxis dataKey="month" axisLine={false} tickLine={false} tick={{ fontSize: 11, fontWeight: 700, fill: '#586476' }} tickFormatter={(v) => `T${v}`} />
+                  <YAxis axisLine={false} tickLine={false} tick={{ fontSize: 11, fontWeight: 500, fill: '#586476' }} tickFormatter={(v) => Number(v).toLocaleString('vi-VN')} width={70} />
+                  <Tooltip
+                    cursor={{ fill: '#f3f6fa' }}
+                    labelFormatter={(v) => `Tháng ${v}`}
+                    formatter={(v: number, name: string) => [`${fmt(Number(v))} MWh`, name]}
+                    contentStyle={{ borderRadius: '12px', border: '1px solid #e3e9f1', boxShadow: '0 8px 24px rgb(4 33 31 / 0.12)' }}
+                  />
+                  <Bar dataKey="ialy" name="Ialy" fill="url(#gTeal)" radius={[6, 6, 0, 0]} maxBarSize={28} />
+                  <Bar dataKey="ialyMR" name="Ialy mở rộng" fill="url(#gAmber)" radius={[6, 6, 0, 0]} maxBarSize={28} />
+                </BarChart>
+              </ResponsiveContainer>
             </div>
-            <div className="flex items-center gap-1.5">
-              <div className="w-3 h-3 rounded-full bg-ink-300" />
-              <span className="text-[13px] font-bold text-slate-500  ">Chưa thực hiện</span>
+            <div className="mt-6 pt-5 border-t border-slate-100 grid grid-cols-1 sm:grid-cols-3 gap-2 text-center text-[13px] font-bold text-slate-600">
+              <p>Ialy: <span className="text-ink-900 font-black">{fmt(sumIaly)}</span> MWh</p>
+              <p>Ialy mở rộng: <span className="text-ink-900 font-black">{fmt(sumMR)}</span> MWh</p>
+              <p>Tổng: <span className="text-ink-900 font-black">{fmt(sumIaly + sumMR)}</span> MWh</p>
             </div>
-          </div>
-        </div>
-        <div className="h-[350px] w-full relative">
-          <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
-            <span className="font-display font-extrabold text-[30px] leading-none text-ink-800 tabular-nums">{yearlyData[0].value.toLocaleString('vi-VN', { maximumFractionDigits: 2 })}%</span>
-            <span className="text-[12px] font-semibold uppercase tracking-wider text-ink-400 mt-1">Hoàn thành</span>
-          </div>
-          <ResponsiveContainer width="100%" height="100%">
-            <PieChart id={`${idPrefix}pie-chart`}>
-              <Pie
-                data={yearlyData}
-                cx="50%"
-                cy="50%"
-                labelLine={false}
-                innerRadius={80}
-                outerRadius={120}
-                paddingAngle={3}
-                cornerRadius={8}
-                dataKey="value"
-                stroke="none"
-              >
-                {yearlyData.map((entry, index) => (
-                  <Cell key={`cell-${index}`} fill={index === 0 ? 'url(#gTeal)' : 'url(#gMuted)'} />
-                ))}
-              </Pie>
-              <Tooltip formatter={(value) => `${value}%`} contentStyle={{ borderRadius: '12px', border: '1px solid #e3e9f1', boxShadow: '0 8px 24px rgb(4 33 31 / 0.12)' }} />
-            </PieChart>
-          </ResponsiveContainer>
-        </div>
-      </motion.div>
-
-      {/* Monthly Production Bar Chart (Target from CHITIEU_THANG) */}
-      <motion.div 
-        id={`${idPrefix}chart-bar-monthly-target`}
-        initial={{ opacity: 0, y: 26, scale: 0.985 }}
-        whileInView={{ opacity: 1, y: 0, scale: 1 }}
-        viewport={{ once: true, margin: '0px 0px -60px 0px' }}
-        transition={{ duration: 0.52, ease: [0.16, 1, 0.3, 1], delay: 0.1 }}
-        className="p-8 bg-white rounded-lg border border-ink-200 shadow-sm flex flex-col items-center relative overflow-hidden hover-card"
-      >
-        <div className="absolute top-0 right-0 p-3">
-          <div className="text-[8px] font-mono text-slate-300  ">Target_Matrix_V1</div>
-        </div>
-        <div className="text-center mb-8">
-          <h3 className="text-xl font-black text-slate-900 tracking-tighter ">Kế hoạch tháng Ialy</h3>
-          <p className="text-sm text-slate-500 font-medium">Đơn vị: MWh </p>
-        </div>
-        <div className="h-[350px] w-full">
-          <ResponsiveContainer width="100%" height="100%">
-            <BarChart data={monthlyData} id={`${idPrefix}bar-chart-monthly`}>
-              <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e3e9f1" />
-              <XAxis 
-                dataKey="month" 
-                axisLine={false} 
-                tickLine={false} 
-                tick={{ fontSize: 11, fontWeight: 700, fill: '#586476' }} 
-                formatter={(val) => `T${val}`}
-              />
-              <YAxis axisLine={false} tickLine={false} tick={{ fontSize: 11, fontWeight: 500, fill: '#586476' }} />
-              <Tooltip 
-                cursor={{ fill: '#f3f6fa' }}
-                contentStyle={{ borderRadius: '16px', border: 'none', boxShadow: '0 10px 15px -3px rgb(0 0 0 / 0.1)' }}
-              />
-              <Bar dataKey="value" name="Kế hoạch" radius={[8, 8, 0, 0]}>
-                {monthlyData.map((entry, index) => (
-                  <Cell key={`cell-${index}`} fill={index === (new Date().getMonth()) ? 'url(#gTeal)' : 'url(#gMuted)'} />
-                ))}
-              </Bar>
-            </BarChart>
-          </ResponsiveContainer>
-        </div>
-        <div className="mt-6 pt-6 border-t border-slate-100 w-full text-center">
-           <p className="text-sm font-black text-slate-900  tracking-tighter">Chỉ tiêu tháng: {monthlyData.reduce((acc, curr) => acc + curr.value, 0).toLocaleString()} MWh</p>
-        </div>
-      </motion.div>
+          </motion.div>
+        );
+      })()}
 
       {/* Daily Machine Production Bar Chart */}
       <motion.div 
@@ -506,7 +370,7 @@ export function DashboardCharts({ idPrefix = '' }: DashboardChartsProps) {
         whileInView={{ opacity: 1, y: 0, scale: 1 }}
         viewport={{ once: true, margin: '0px 0px -60px 0px' }}
         transition={{ duration: 0.52, ease: [0.16, 1, 0.3, 1], delay: 0.2 }}
-        className="p-8 bg-white rounded-lg border border-ink-200 shadow-sm flex flex-col items-center col-span-1 lg:col-span-1 overflow-hidden hover-card"
+        className="p-8 bg-white rounded-lg border border-ink-200 shadow-sm flex flex-col items-center col-span-1 lg:col-span-2 overflow-hidden hover-card"
       >
         <div className="w-full flex justify-between items-start mb-8 flex-wrap gap-4">
           <div className="flex flex-col">
@@ -555,105 +419,6 @@ export function DashboardCharts({ idPrefix = '' }: DashboardChartsProps) {
         </div>
       </motion.div>
 
-      {/* Yearly Production Ialy MR Pie Chart */}
-      <motion.div 
-        id={`${idPrefix}chart-pie-yearly-mr`}
-        initial={{ opacity: 0, y: 26, scale: 0.985 }}
-        whileInView={{ opacity: 1, y: 0, scale: 1 }}
-        viewport={{ once: true, margin: '0px 0px -60px 0px' }}
-        transition={{ duration: 0.52, ease: [0.16, 1, 0.3, 1], delay: 0.25 }}
-        className="p-8 bg-white rounded-lg border border-ink-200 shadow-sm flex flex-col items-center col-span-1 lg:col-span-1 overflow-hidden hover-card"
-      >
-        <div className="text-center mb-8">
-          <h3 className="text-xl font-black text-slate-900 tracking-tighter  leading-none">Sản lượng năm Ialy mở rộng</h3>
-          {liveData?.ialyMR && (
-            <p className="text-[13px] font-bold text-slate-400   mt-2">
-              Thực hiện: {liveData.ialyMR.actual.toLocaleString()} / {liveData.ialyMR.plan.toLocaleString()} MWh
-            </p>
-          )}
-          <div className="flex justify-center gap-4 mt-2">
-            <div className="flex items-center gap-1.5">
-              <div className="w-3 h-3 rounded-full bg-brand-500" />
-              <span className="text-[13px] font-bold text-slate-500  ">Đã thực hiện</span>
-            </div>
-            <div className="flex items-center gap-1.5">
-              <div className="w-3 h-3 rounded-full bg-ink-300" />
-              <span className="text-[13px] font-bold text-slate-500  ">Chưa thực hiện</span>
-            </div>
-          </div>
-        </div>
-        <div className="h-[300px] w-full relative">
-          <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
-            <span className="font-display font-extrabold text-[26px] leading-none text-ink-800 tabular-nums">{yearlyDataMR[0].value.toLocaleString('vi-VN', { maximumFractionDigits: 2 })}%</span>
-            <span className="text-[12px] font-semibold uppercase tracking-wider text-ink-400 mt-1">Hoàn thành</span>
-          </div>
-          <ResponsiveContainer width="100%" height="100%">
-            <PieChart id={`${idPrefix}pie-chart-mr`}>
-              <Pie
-                data={yearlyDataMR}
-                cx="50%"
-                cy="50%"
-                labelLine={false}
-                innerRadius={68}
-                outerRadius={100}
-                paddingAngle={3}
-                cornerRadius={8}
-                dataKey="value"
-                stroke="none"
-              >
-                {yearlyDataMR.map((entry, index) => (
-                  <Cell key={`cell-mr-${index}`} fill={index === 0 ? 'url(#gTeal)' : 'url(#gMuted)'} />
-                ))}
-              </Pie>
-              <Tooltip formatter={(value) => `${value}%`} contentStyle={{ borderRadius: '12px', border: '1px solid #e3e9f1', boxShadow: '0 8px 24px rgb(4 33 31 / 0.12)' }} />
-            </PieChart>
-          </ResponsiveContainer>
-        </div>
-      
-      </motion.div>
-
-      {/* Monthly Production Ialy MR Bar Chart (Column AE from sheet) */}
-      <motion.div 
-        id={`${idPrefix}chart-bar-monthly-mr`}
-        initial={{ opacity: 0, y: 26, scale: 0.985 }}
-        whileInView={{ opacity: 1, y: 0, scale: 1 }}
-        viewport={{ once: true, margin: '0px 0px -60px 0px' }}
-        transition={{ duration: 0.52, ease: [0.16, 1, 0.3, 1], delay: 0.3 }}
-        className="p-8 bg-white rounded-lg border border-ink-200 shadow-sm flex flex-col items-center col-span-1 lg:col-span-2 overflow-hidden hover-card"
-      >
-        <div className="text-center mb-8">
-          <h3 className="text-xl font-black text-slate-900 tracking-tighter  leading-none">Sản lượng tháng Ialy mở rộng</h3>
-          <p className="text-sm text-slate-500 font-medium">Đơn vị: MWh </p>
-        </div>
-        <div className="h-[350px] w-full">
-          <ResponsiveContainer width="100%" height="100%">
-            <BarChart data={monthlyMRData} id={`${idPrefix}bar-chart-monthly-mr`}>
-              <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e3e9f1" />
-              <XAxis 
-                dataKey="month" 
-                axisLine={false} 
-                tickLine={false} 
-                tick={{ fontSize: 11, fontWeight: 700, fill: '#586476' }} 
-                formatter={(val) => `Tháng ${val}`}
-              />
-              <YAxis axisLine={false} tickLine={false} tick={{ fontSize: 11, fontWeight: 500, fill: '#586476' }} />
-              <Tooltip 
-                cursor={{ fill: '#f3f6fa' }}
-                contentStyle={{ borderRadius: '16px', border: 'none', boxShadow: '0 10px 15px -3px rgb(0 0 0 / 0.1)' }}
-              />
-              <Bar dataKey="value" name="Sản lượng thực tế" radius={[8, 8, 0, 0]}>
-                {monthlyMRData.map((entry, index) => (
-                  <Cell key={`cell-mr-bar-${index}`} fill={index === (new Date().getMonth()) ? 'url(#gAmber)' : '#ffd39e'} />
-                ))}
-              </Bar>
-            </BarChart>
-          </ResponsiveContainer>
-        </div>
-      </motion.div>
-
-      
-
-      
     </div>
   );
 }
