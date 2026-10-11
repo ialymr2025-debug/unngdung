@@ -15,6 +15,10 @@ const GRAPH = 'https://graph.microsoft.com/v1.0';
 // Chỉ xin quyền với OneDrive của CHÍNH tài khoản kết nối (EVN không cho tự cấp Files.ReadWrite.All).
 const SCOPES = 'offline_access User.Read Files.ReadWrite';
 const STATE_TTL_MS = 10 * 60_000;
+const SEARCH_ROOT = '41. Dung Chung VHIALY';
+const SEARCH_LIMIT = 20;
+type DriveHit = { name: string; webUrl: string; lastModifiedDateTime?: string; parentReference?: { path?: string }; folder?: unknown };
+
 export const MAX_UPLOAD_BYTES = 250 * 1024 * 1024;
 const ALLOWED_EXT = new Set([
   'pdf', 'doc', 'docx', 'xls', 'xlsx', 'xlsm', 'ppt', 'pptx', 'vsd', 'vsdx', 'txt', 'csv', 'rtf',
@@ -469,6 +473,29 @@ export function registerOneDriveRoutes(app: Express) {
       cachedAccess = null;
       myDrive = null;
       res.json({ ok: true });
+    } catch (e) { fail(res, e); }
+  });
+
+  // GET /api/onedrive/search?q= → tìm file/thư mục trong "41. Dung Chung VHIALY" (OneDrive tài khoản đã kết nối).
+  app.get('/api/onedrive/search', async (req, res) => {
+    try {
+      if (!isConfigured()) throw new HttpError(503, 'OneDrive chưa được cấu hình');
+      await requireUser(req);
+      const q = String(req.query.q || '').replace(/['"\\]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80);
+      if (q.length < 2) { res.json({ items: [] }); return; }
+      const root = encodeURI(SEARCH_ROOT);
+      const r = await graph<{ value: DriveHit[] }>(
+        `/me/drive/root:/${root}:/search(q='${encodeURIComponent(q)}')?$top=${SEARCH_LIMIT}&$select=id,name,webUrl,lastModifiedDateTime,parentReference,file,folder`,
+      );
+      const items = (r.value || []).slice(0, SEARCH_LIMIT).map((h) => ({
+        name: h.name,
+        url: h.webUrl,
+        folder: !!h.folder,
+        modified: h.lastModifiedDateTime || null,
+        parent: decodeURIComponent((h.parentReference?.path || '').replace(/^.*?root:\/?/, '')).split('/').filter(Boolean).slice(-2).join(' › '),
+      }));
+      res.set('Cache-Control', 'no-store');
+      res.json({ items });
     } catch (e) { fail(res, e); }
   });
 
