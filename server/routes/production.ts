@@ -3,6 +3,7 @@ import type { Express } from 'express';
 import * as XLSX from 'xlsx';
 import { fetchWithTimeout } from '../http.js';
 import { vnYesterday } from '../time.js';
+import { loadDays } from './selfUse.js';
 
 export function registerProductionRoutes(app: Express) {
   app.get("/api/production-data", async (req, res) => {
@@ -260,6 +261,30 @@ export function registerProductionRoutes(app: Express) {
         ialy: round1(dailyMachines.slice(0, 4).reduce((a, m) => a + m.value, 0)),
         ialyMR: round1(dailyMRTotal ?? dailyMachines[4].value + dailyMachines[5].value),
       };
+
+      // Ưu tiên file "Sản lượng.xlsx" (OneDrive EVN, xuất từ PMIS): sản lượng năm, tháng, ngày và từng tổ máy.
+      // Cột G = Ialy cả NM, K = IaMR cả NM, C–F = H1–H4, I–J = H5–H6. Lỗi đọc file → giữ số liệu Google Sheets.
+      try {
+        const days = (await loadDays()).filter((d) => d.date.startsWith(`${yearIndex}-`));
+        if (days.length) {
+          actualValueIaly = round1(days.reduce((a, d) => a + d.genIaly, 0));
+          actualValueIalyMR = round1(days.reduce((a, d) => a + d.genMR, 0));
+          for (let m = 1; m <= 12; m++) {
+            const ds = days.filter((d) => +d.date.slice(5, 7) === m);
+            monthlyIaly[m - 1].value = round1(ds.reduce((a, d) => a + d.genIaly, 0));
+            monthlyMR[m - 1].value = round1(ds.reduce((a, d) => a + d.genMR, 0));
+            plantMonthlyData[m - 1].Ialy = monthlyIaly[m - 1].value;
+            plantMonthlyData[m - 1].IalyMR = monthlyMR[m - 1].value;
+          }
+          const key = `${yearIndex}-${String(monthIndex + 1).padStart(2, '0')}-${String(dayOfMonth).padStart(2, '0')}`;
+          const day = days.find((d) => d.date === key);
+          dailyMachines.forEach((m, i) => { m.value = day ? round1(day.units[i]) : 0; });
+          dailyPlants.ialy = day ? round1(day.genIaly) : 0;
+          dailyPlants.ialyMR = day ? round1(day.genMR) : 0;
+        }
+      } catch (e) {
+        console.warn('Production API: không đọc được Sản lượng.xlsx, dùng Google Sheets.', e);
+      }
 
       res.json({
         plan: PLAN_TOTAL_IALY,

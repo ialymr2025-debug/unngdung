@@ -16,7 +16,9 @@ const COL_DATE = 1, COL_IALY = 7, COL_MR = 11; // B, H, L
 const COL_GEN_IALY = 6, COL_GEN_MR = 10; // G, K: sản lượng phát cả nhà máy
 const CACHE_MS = 2 * 60_000;
 
-type Day = { date: string; ialy: number; ialyMR: number; genIaly: number; genMR: number };
+// units: sản lượng phát từng tổ máy H1..H6 (cột C–F, I–J)
+export type Day = { date: string; ialy: number; ialyMR: number; genIaly: number; genMR: number; units: number[] };
+const COL_UNITS = [2, 3, 4, 5, 8, 9];
 let cache: { at: number; days: Day[] } | null = null;
 
 const num = (v: unknown) => {
@@ -34,7 +36,8 @@ function parseDate(v: unknown): { y: number; m: number; d: number } | null {
   return mt ? { y: +mt[3], m: +mt[2], d: +mt[1] } : null;
 }
 
-async function loadDays(): Promise<Day[]> {
+/** Số liệu từng ngày trong file Sản lượng.xlsx (dùng chung cho /api/production-data). */
+export async function loadDays(): Promise<Day[]> {
   if (cache && Date.now() - cache.at < CACHE_MS) return cache.days;
   let buf: ArrayBuffer | Buffer;
   try {
@@ -51,7 +54,7 @@ async function loadDays(): Promise<Day[]> {
     const p = parseDate(r[COL_DATE]);
     if (!p) continue;
     const date = `${p.y}-${String(p.m).padStart(2, '0')}-${String(p.d).padStart(2, '0')}`;
-    byDate.set(date, { date, ialy: num(r[COL_IALY]), ialyMR: num(r[COL_MR]), genIaly: num(r[COL_GEN_IALY]), genMR: num(r[COL_GEN_MR]) }); // dòng sau ghi đè (bản cập nhật mới hơn)
+    byDate.set(date, { date, ialy: num(r[COL_IALY]), ialyMR: num(r[COL_MR]), genIaly: num(r[COL_GEN_IALY]), genMR: num(r[COL_GEN_MR]), units: COL_UNITS.map((c) => num(r[c])) }); // dòng sau ghi đè (bản cập nhật mới hơn)
   }
   const days = [...byDate.values()].sort((a, b) => a.date.localeCompare(b.date));
   cache = { at: Date.now(), days };
