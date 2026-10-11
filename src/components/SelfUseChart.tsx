@@ -18,7 +18,7 @@ const sum = (list: Row[]) => list.reduce((a, r) => ({ ialy: a.ialy + r.ialy, ial
 const tooltipStyle = { borderRadius: '12px', border: '1px solid #e3e9f1', boxShadow: '0 8px 24px rgb(4 33 31 / 0.12)' };
 
 export function SelfUseChart({ idPrefix = '' }: { idPrefix?: string }) {
-  const [mode, setMode] = useState<'month' | 'day'>('month');
+  const [mode, setMode] = useState<'month' | 'day'>('day');
   const [month, setMonth] = useState<number | null>(null);
   const [day, setDay] = useState<number | null>(null);
   const [data, setData] = useState<Data | null>(null);
@@ -66,7 +66,7 @@ export function SelfUseChart({ idPrefix = '' }: { idPrefix?: string }) {
         </div>
         <div className="flex flex-wrap items-center gap-3">
           <div className="flex rounded-lg border border-ink-200 overflow-hidden text-[13px] font-bold" role="tablist">
-            {(['month', 'day'] as const).map((m) => (
+            {(['day', 'month'] as const).map((m) => (
               <button key={m} role="tab" aria-selected={mode === m} onClick={() => setMode(m)} className={mode === m ? 'px-3 py-1.5 bg-brand-600 text-white' : 'px-3 py-1.5 bg-white text-slate-600 hover:bg-ink-50'}>
                 {m === 'month' ? 'Theo tháng' : 'Theo ngày'}
               </button>
@@ -80,10 +80,10 @@ export function SelfUseChart({ idPrefix = '' }: { idPrefix?: string }) {
 
       {/* 3 ô tổng */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-3 mb-6">
-        <TotalBox title={`Cả năm ${data?.year ?? ''}`} t={data ? yearT : null} />
-        <TotalBox title={`Cả tháng ${month ?? ''}/${data?.year ?? ''}`} t={data?.daily.length ? monthT : null} />
+        <TotalBox title={`Năm ${data?.year ?? ''}`} t={data ? yearT : null} />
+        <TotalBox title={`Tháng ${month ?? ''}/${data?.year ?? ''}`} t={data?.daily.length ? monthT : null} />
         <TotalBox
-          title="Cả ngày"
+          title="Ngày"
           t={dayRow}
           picker={
             daily.length > 0 && (
