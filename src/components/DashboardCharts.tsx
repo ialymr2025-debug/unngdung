@@ -251,7 +251,7 @@ export function DashboardCharts({ idPrefix = '' }: DashboardChartsProps) {
                 </ResponsiveContainer>
               </div>
               <div className="flex-1 min-w-0">
-                <h3 className="text-xl font-black text-slate-900 tracking-tighter leading-none">Tổng sản lượng năm 2 nhà máy</h3>
+                <h3 className="text-xl font-black text-slate-900 tracking-tighter leading-none">Sản lượng năm</h3>
                 <p className="text-[13px] font-bold text-slate-400 mt-2">Ialy + Ialy mở rộng · Tổng chỉ tiêu {fmt(TOTAL_PLAN_2_PLANTS)} MWh</p>
                 <p className="mt-5 font-display font-extrabold text-[34px] sm:text-[40px] leading-none text-ink-900 tabular-nums">
                   {fmt(total)} <span className="text-[16px] font-semibold text-ink-400">/ {fmt(TOTAL_PLAN_2_PLANTS)} MWh</span>
@@ -330,7 +330,7 @@ export function DashboardCharts({ idPrefix = '' }: DashboardChartsProps) {
           >
             <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 mb-6">
               <div>
-                <h3 className="text-xl font-black text-slate-900 tracking-tighter leading-none">Sản lượng tháng 2 nhà máy</h3>
+                <h3 className="text-xl font-black text-slate-900 tracking-tighter leading-none">Sản lượng tháng</h3>
                 <p className="text-sm text-slate-500 font-medium mt-1">Đơn vị: MWh</p>
               </div>
               <div className="flex items-center gap-4 text-[13px] font-bold text-slate-600">

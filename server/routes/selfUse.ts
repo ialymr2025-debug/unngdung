@@ -13,9 +13,10 @@ const FILE = {
   sourceDocId: '00000000-0000-0000-0000-000000000000', // chỉ dùng khi phải dò tìm; đọc chính theo đường dẫn
 };
 const COL_DATE = 1, COL_IALY = 7, COL_MR = 11; // B, H, L
+const COL_GEN_IALY = 6, COL_GEN_MR = 10; // G, K: sản lượng phát cả nhà máy
 const CACHE_MS = 2 * 60_000;
 
-type Day = { date: string; ialy: number; ialyMR: number };
+type Day = { date: string; ialy: number; ialyMR: number; genIaly: number; genMR: number };
 let cache: { at: number; days: Day[] } | null = null;
 
 const num = (v: unknown) => {
@@ -50,7 +51,7 @@ async function loadDays(): Promise<Day[]> {
     const p = parseDate(r[COL_DATE]);
     if (!p) continue;
     const date = `${p.y}-${String(p.m).padStart(2, '0')}-${String(p.d).padStart(2, '0')}`;
-    byDate.set(date, { date, ialy: num(r[COL_IALY]), ialyMR: num(r[COL_MR]) }); // dòng sau ghi đè (bản cập nhật mới hơn)
+    byDate.set(date, { date, ialy: num(r[COL_IALY]), ialyMR: num(r[COL_MR]), genIaly: num(r[COL_GEN_IALY]), genMR: num(r[COL_GEN_MR]) }); // dòng sau ghi đè (bản cập nhật mới hơn)
   }
   const days = [...byDate.values()].sort((a, b) => a.date.localeCompare(b.date));
   cache = { at: Date.now(), days };
@@ -72,10 +73,11 @@ export function registerSelfUseRoutes(app: Express) {
       const month = parseInt(String(req.query.month)) || (latest ? +latest.slice(5, 7) : t.getMonth() + 1);
       const monthly = Array.from({ length: 12 }, (_, i) => {
         const ds = inYear.filter((d) => +d.date.slice(5, 7) === i + 1);
-        return { month: i + 1, ialy: r1(ds.reduce((a, d) => a + d.ialy, 0)), ialyMR: r1(ds.reduce((a, d) => a + d.ialyMR, 0)) };
+        return { month: i + 1, ialy: r1(ds.reduce((a, d) => a + d.ialy, 0)), ialyMR: r1(ds.reduce((a, d) => a + d.ialyMR, 0)),
+          genIaly: r1(ds.reduce((a, d) => a + d.genIaly, 0)), genMR: r1(ds.reduce((a, d) => a + d.genMR, 0)) };
       });
       const daily = inYear.filter((d) => +d.date.slice(5, 7) === month)
-        .map((d) => ({ day: +d.date.slice(8, 10), ialy: r1(d.ialy), ialyMR: r1(d.ialyMR) }));
+        .map((d) => ({ day: +d.date.slice(8, 10), ialy: r1(d.ialy), ialyMR: r1(d.ialyMR), genIaly: r1(d.genIaly), genMR: r1(d.genMR) }));
       res.json({ year, month, monthly, daily, latestDate: latest });
     } catch (e) {
       console.error('[self-use]', e);
