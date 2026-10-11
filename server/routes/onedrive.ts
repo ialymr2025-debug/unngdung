@@ -17,6 +17,9 @@ const SCOPES = 'offline_access User.Read Files.ReadWrite';
 const STATE_TTL_MS = 10 * 60_000;
 const SEARCH_ROOT = '41. Dung Chung VHIALY';
 const SEARCH_LIMIT = 20;
+/** Bỏ dấu, đ→d, _ - . → dấu cách, chữ thường. */
+const foldName = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[đĐ]/g, 'd')
+  .toLowerCase().replace(/[_\-.]+/g, ' ').replace(/\s+/g, ' ').trim();
 type DriveHit = { name: string; webUrl: string; lastModifiedDateTime?: string; parentReference?: { path?: string }; folder?: unknown };
 
 export const MAX_UPLOAD_BYTES = 250 * 1024 * 1024;
@@ -483,11 +486,25 @@ export function registerOneDriveRoutes(app: Express) {
       await requireUser(req);
       const q = String(req.query.q || '').replace(/['"\\]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80);
       if (q.length < 2) { res.json({ items: [] }); return; }
+      // Microsoft tìm cả nội dung trong file → lấy rộng rồi chỉ giữ file có TÊN chứa đủ các từ khoá
+      // (so không dấu, coi _ - . như dấu cách: "van đĩa" khớp "VAN ĐĨA", "van_dia", "Van-Dia").
       const root = encodeURI(SEARCH_ROOT);
-      const r = await graph<{ value: DriveHit[] }>(
-        `/me/drive/root:/${root}:/search(q='${encodeURIComponent(q)}')?$top=${SEARCH_LIMIT}&$select=id,name,webUrl,lastModifiedDateTime,parentReference,file,folder`,
-      );
-      const items = (r.value || []).slice(0, SEARCH_LIMIT).map((h) => ({
+      const words = foldName(q).split(' ').filter(Boolean);
+      const queries = [...new Set([q, foldName(q)])];
+      const seen = new Set<string>();
+      const hits: DriveHit[] = [];
+      for (const qq of queries) {
+        const r = await graph<{ value: DriveHit[] }>(
+          `/me/drive/root:/${root}:/search(q='${encodeURIComponent(qq)}')?$top=200&$select=id,name,webUrl,lastModifiedDateTime,parentReference,file,folder`,
+        );
+        for (const h of r.value || []) {
+          if (seen.has(h.webUrl)) continue;
+          seen.add(h.webUrl);
+          const n = foldName(h.name);
+          if (words.every((w) => n.includes(w))) hits.push(h);
+        }
+      }
+      const items = hits.slice(0, SEARCH_LIMIT).map((h) => ({
         name: h.name,
         url: h.webUrl,
         folder: !!h.folder,
