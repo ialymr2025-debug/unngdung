@@ -1,0 +1,85 @@
+// Điện tự dùng Ialy / Ialy MR, đọc file "Sản lượng.xlsx" trên OneDrive EVN (thư mục 46. Sản lượng Pmis).
+// Cột B: ngày (dd/mm/yyyy), cột H: Ialy – tổng tự dùng, cột L: IaMR – tổng tự dùng (MWh/ngày).
+import type { Express } from 'express';
+import * as XLSX from 'xlsx';
+import { readFile } from 'fs/promises';
+import path from 'path';
+import { downloadOneDriveFile } from './onedrive.js';
+import { vnToday } from '../time.js';
+
+const FILE = {
+  name: 'Sản lượng.xlsx',
+  folderPath: '46. Sản lượng Pmis',
+  sourceDocId: '00000000-0000-0000-0000-000000000000', // chỉ dùng khi phải dò tìm; đọc chính theo đường dẫn
+};
+const COL_DATE = 1, COL_IALY = 7, COL_MR = 11; // B, H, L
+const CACHE_MS = 2 * 60_000;
+
+type Day = { date: string; ialy: number; ialyMR: number };
+let cache: { at: number; days: Day[] } | null = null;
+
+const num = (v: unknown) => {
+  const n = typeof v === 'number' ? v : parseFloat(String(v ?? '').replace(',', '.'));
+  return Number.isFinite(n) ? n : 0;
+};
+
+function parseDate(v: unknown): { y: number; m: number; d: number } | null {
+  if (v instanceof Date) return { y: v.getUTCFullYear(), m: v.getUTCMonth() + 1, d: v.getUTCDate() };
+  if (typeof v === 'number') {
+    const t = new Date(Math.round((v - 25569) * 86400000));
+    return { y: t.getUTCFullYear(), m: t.getUTCMonth() + 1, d: t.getUTCDate() };
+  }
+  const mt = String(v ?? '').trim().match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+  return mt ? { y: +mt[3], m: +mt[2], d: +mt[1] } : null;
+}
+
+async function loadDays(): Promise<Day[]> {
+  if (cache && Date.now() - cache.at < CACHE_MS) return cache.days;
+  let buf: ArrayBuffer | Buffer;
+  try {
+    buf = await downloadOneDriveFile(FILE.name, FILE.sourceDocId, FILE.folderPath);
+  } catch (e) {
+    // Chạy thử trên máy (không có kết nối OneDrive): đọc bản đồng bộ trong thư mục "OneDrive - EVN".
+    if (process.env.VERCEL || !process.env.USERPROFILE) throw e;
+    buf = await readFile(path.join(process.env.USERPROFILE, 'OneDrive - EVN', FILE.folderPath, FILE.name));
+  }
+  const wb = XLSX.read(new Uint8Array(buf), { type: 'array' });
+  const rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1, defval: '' }) as unknown[][];
+  const byDate = new Map<string, Day>();
+  for (const r of rows.slice(1, 5000)) {
+    const p = parseDate(r[COL_DATE]);
+    if (!p) continue;
+    const date = `${p.y}-${String(p.m).padStart(2, '0')}-${String(p.d).padStart(2, '0')}`;
+    byDate.set(date, { date, ialy: num(r[COL_IALY]), ialyMR: num(r[COL_MR]) }); // dòng sau ghi đè (bản cập nhật mới hơn)
+  }
+  const days = [...byDate.values()].sort((a, b) => a.date.localeCompare(b.date));
+  cache = { at: Date.now(), days };
+  return days;
+}
+
+const r1 = (v: number) => Math.round(v * 100) / 100;
+
+export function registerSelfUseRoutes(app: Express) {
+  // GET /api/self-use?year=2026&month=10 → { year, month, monthly[12], daily[], latestDate }
+  app.get('/api/self-use', async (req, res) => {
+    res.set('Cache-Control', 'no-store');
+    try {
+      const t = vnToday();
+      const year = parseInt(String(req.query.year)) || t.getFullYear();
+      const days = await loadDays();
+      const inYear = days.filter((d) => d.date.startsWith(`${year}-`));
+      const latest = inYear[inYear.length - 1]?.date || null;
+      const month = parseInt(String(req.query.month)) || (latest ? +latest.slice(5, 7) : t.getMonth() + 1);
+      const monthly = Array.from({ length: 12 }, (_, i) => {
+        const ds = inYear.filter((d) => +d.date.slice(5, 7) === i + 1);
+        return { month: i + 1, ialy: r1(ds.reduce((a, d) => a + d.ialy, 0)), ialyMR: r1(ds.reduce((a, d) => a + d.ialyMR, 0)) };
+      });
+      const daily = inYear.filter((d) => +d.date.slice(5, 7) === month)
+        .map((d) => ({ day: +d.date.slice(8, 10), ialy: r1(d.ialy), ialyMR: r1(d.ialyMR) }));
+      res.json({ year, month, monthly, daily, latestDate: latest });
+    } catch (e) {
+      console.error('[self-use]', e);
+      res.status(502).json({ error: 'Không đọc được file điện tự dùng: ' + (e instanceof Error ? e.message : '') });
+    }
+  });
+}

@@ -10,6 +10,7 @@ import {
   Activity, Database, FileUp, RefreshCw, 
   Settings, Lock
 } from 'lucide-react';
+import { SelfUseChart } from './SelfUseChart';
 import { fetchProductionData, IalyProductionData } from '../services/productionService';
 
 const getYesterdayStr = () => {
@@ -362,6 +363,9 @@ export function DashboardCharts({ idPrefix = '' }: DashboardChartsProps) {
           </motion.div>
         );
       })()}
+
+      {/* Điện tự dùng (OneDrive EVN: Sản lượng.xlsx, cột H/L) — ngay dưới biểu đồ sản lượng tháng */}
+      <SelfUseChart idPrefix={idPrefix} />
 
       {/* Daily Machine Production Bar Chart */}
       <motion.div 

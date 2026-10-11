@@ -12,6 +12,7 @@ import { registerSsoRoutes } from "./server/routes/sso.js";
 import { registerSheetWebhookRoutes } from "./server/routes/sheetWebhook.js";
 import { registerOneDriveRoutes } from "./server/routes/onedrive.js";
 import { registerLeaderShiftRoutes } from "./server/routes/leaderShifts.js";
+import { registerSelfUseRoutes } from "./server/routes/selfUse.js";
 
 const app = express();
 const PORT = Number(process.env.PORT) || 3000;
@@ -28,6 +29,7 @@ registerSsoRoutes(app);
 registerSheetWebhookRoutes(app);
 registerOneDriveRoutes(app);
 registerLeaderShiftRoutes(app);
+registerSelfUseRoutes(app);
 
 // API không tồn tại → 404 JSON (không rơi xuống trả trang giao diện).
 app.use("/api", (_req, res) => res.status(404).json({ error: "Not found" }));
