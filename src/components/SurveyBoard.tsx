@@ -30,6 +30,7 @@ import {
   Loader2,
   Users,
   Pencil,
+  ChevronLeft,
 } from 'lucide-react';
 import { cn } from '../lib/utils';
 
@@ -106,11 +107,16 @@ export function SurveyBoard({
   }, []);
 
   const selected = surveys.find((s) => s.id === selectedId) || null;
+  // Trên điện thoại chỉ hiện MỘT khung: danh sách, hoặc chi tiết (kèm nút quay lại).
+  const showDetail = (creating && isAdmin) || !!selected;
 
   return (
     <div className="h-full flex flex-col lg:flex-row min-h-0">
       {/* Danh sách khảo sát */}
-      <aside className="w-full lg:w-[360px] h-[38%] lg:h-full border-b lg:border-b-0 lg:border-r border-hairline bg-white flex flex-col shrink-0">
+      <aside className={cn(
+        'w-full lg:w-[360px] h-full lg:border-r border-hairline bg-white flex-col lg:shrink-0',
+        showDetail ? 'hidden lg:flex' : 'flex'
+      )}>
         <div className="px-5 py-4 border-b border-hairline flex items-center justify-between gap-3">
           <div>
             <h2 className="ui-heading text-[20px] text-ink-800 leading-none">Khảo sát</h2>
@@ -166,7 +172,17 @@ export function SurveyBoard({
       </aside>
 
       {/* Chi tiết / Tạo mới */}
-      <main className="flex-1 min-h-0 bg-fog-white">
+      <main className={cn('flex-1 min-h-0 bg-fog-white flex-col', showDetail ? 'flex' : 'hidden lg:flex')}>
+        {/* Nút quay lại danh sách — chỉ trên điện thoại */}
+        {showDetail && (
+          <button
+            onClick={() => { setCreating(false); setSelectedId(null); }}
+            className="lg:hidden shrink-0 flex items-center gap-1.5 px-4 py-3 border-b border-hairline bg-white text-body-sm font-medium text-ink-600"
+          >
+            <ChevronLeft size={18} /> Danh sách khảo sát
+          </button>
+        )}
+        <div className="flex-1 min-h-0">
         {creating && isAdmin ? (
           <SurveyCreate
             user={user}
@@ -183,6 +199,7 @@ export function SurveyBoard({
             {isAdmin && <p className="text-body-sm text-ink-400 mt-1">hoặc bấm “Tạo” để lập khảo sát mới.</p>}
           </div>
         )}
+        </div>
       </main>
     </div>
   );
@@ -421,9 +438,9 @@ function SurveyHeader({
   const exportCsv = () => { exportSurveyXlsx(survey, responses).catch((e) => console.error('Export xlsx failed:', e)); };
 
   return (
-    <div className="shrink-0 px-6 lg:px-8 pt-6 pb-4 border-b border-hairline bg-white">
-      <div className="flex items-start justify-between gap-4">
-        <div className="min-w-0">
+    <div className="shrink-0 px-4 sm:px-6 lg:px-8 pt-4 lg:pt-6 pb-4 border-b border-hairline bg-white">
+      <div className="flex flex-col sm:flex-row items-start sm:justify-between gap-3 sm:gap-4">
+        <div className="min-w-0 w-full sm:w-auto">
           <span className={cn(
             'inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold mb-2',
             closed ? 'bg-ink-100 text-ink-500' : 'bg-brand-50 text-brand-700'
@@ -432,14 +449,14 @@ function SurveyHeader({
           </span>
           <h2 className="ui-heading text-h3 text-ink-800 leading-tight break-words">{survey.title}</h2>
           {survey.description && <p className="text-body-sm text-ink-500 mt-1.5 whitespace-pre-wrap break-words">{survey.description}</p>}
-          <p className="text-caption text-ink-400 mt-1.5 flex items-center gap-3">
+          <p className="text-caption text-ink-400 mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1">
             <span>{survey.questions?.length || 0} câu hỏi</span>
             {isAdmin && <span className="inline-flex items-center gap-1"><Users size={13} /> {responseCount} người tham gia</span>}
             <span>· {survey.createdByName || 'Admin'} · {fmtDateTime(survey.createdAt)}</span>
           </p>
         </div>
         {isAdmin && (
-          <div className="shrink-0 flex items-center gap-1.5 flex-wrap justify-end">
+          <div className="w-full sm:w-auto sm:shrink-0 flex items-center gap-1.5 flex-wrap justify-start sm:justify-end">
             <button onClick={exportCsv} className="ui-btn ui-btn-quiet h-9 px-3 text-caption" title="Xuất file tổng hợp (Excel/CSV)">
               <Download size={15} /> Xuất Excel
             </button>

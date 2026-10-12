@@ -1026,7 +1026,8 @@ function FeedbackDetail({
   return (
     <div className="h-full flex flex-col min-h-0">
       {/* Header góp ý */}
-      <div className="shrink-0 px-4 sm:px-6 lg:px-8 pt-6 pb-4 border-b border-hairline bg-white">
+      {/* Điện thoại: phần đầu tối đa nửa khung (cuộn riêng) để luồng phản hồi không bị ép còn vài dòng */}
+      <div className="shrink-0 max-h-[45%] lg:max-h-none overflow-y-auto custom-scrollbar px-4 sm:px-6 lg:px-8 pt-4 lg:pt-6 pb-4 border-b border-hairline bg-white">
         {editing ? (
           /* ---- Chế độ sửa góp ý ---- */
           <div className="space-y-3">
