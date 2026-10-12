@@ -1,15 +1,14 @@
 // Giao diện "cổng EVN" (kiểu trang nội bộ Công ty): banner, thanh menu xanh, hai cột danh mục
 // Cổng thông tin hai bên, nội dung (mặc định Dashboard) ở giữa. Chuyển về giao diện cũ bằng nút trên menu.
-import React, { useEffect, useMemo, useState, type ReactNode } from 'react';
-import { ChevronDown, ChevronRight, Home, LogOut, Menu, Search, Settings, ShieldCheck, Undo2, X } from 'lucide-react';
+import React, { useState, type ReactNode } from 'react';
+import { ChevronDown, ChevronRight, Home, LogOut, Menu, Settings, ShieldCheck, Undo2, X } from 'lucide-react';
 import { cn } from '../../lib/utils';
-import { normalizeVi } from '../../lib/text';
-import { PORTAL_TABS, flattenPortalLinks, type PortalCat, type PortalItem, type PortalNode } from '../portal/config';
+import { PORTAL_TABS, type PortalCat, type PortalItem, type PortalNode } from '../portal/config';
 import { pushRecent } from '../portal/recentStore';
-import { searchOneDrive, type OneDriveHit } from '../../services/onedriveUpload';
 import type { MainView } from './AppHeader';
 import { HeroVideo } from '../HeroVideo';
 import { PortalItemCard } from '../portal/PortalTree';
+import { PortalSearch } from '../portal/PortalView';
 import { BuiltinTool, builtinToolFor } from '../portal/builtinTools';
 import CompetitionBoard from '../CompetitionBoard';
 
@@ -141,8 +140,9 @@ export function ClassicLayout(props: Props) {
         ) : (
         <div className="grid grid-cols-1 lg:grid-cols-[260px_minmax(0,1fr)_280px] gap-3 p-2 sm:p-3">
           {/* Nội dung giữa (trên điện thoại hiện trước) */}
-          <div className="lg:hidden"><SideSearch items={items} /></div>
           <main className="min-w-0 lg:order-2 lg:border border-[#d7e3f1] bg-[#f7f9fc] p-1 sm:p-5">
+            {/* Ô tìm nhanh giống giao diện cũ: đầu mục + quy trình/tài liệu trên OneDrive */}
+            {view !== 'admin' && <div className="mb-4"><PortalSearch items={items} /></div>}
             {view === 'portal' && cat ? <CatContent cat={cat} items={items} /> : children}
           </main>
           {/* Hai cột danh mục: chỉ máy tính (điện thoại đã có các nhóm trong menu ☰) */}
@@ -150,7 +150,6 @@ export function ClassicLayout(props: Props) {
             {LEFT_CATS.map((c) => <CatBox key={c} cat={c} items={items} />)}
           </aside>
           <aside className="hidden lg:block lg:order-3 space-y-3">
-            <SideSearch items={items} />
             {RIGHT_CATS.map((c) => <CatBox key={c} cat={c} items={items} />)}
           </aside>
         </div>
@@ -307,57 +306,5 @@ function ToolOrText({ label, className, style, icon }: { label: string; classNam
       <button type="button" onClick={() => setOpen(true)} className={className} style={style}>{icon}<span>{label}</span></button>
       {open && <BuiltinTool tool={tool} onClose={() => setOpen(false)} />}
     </>
-  );
-}
-
-/* ---------------- Ô tìm kiếm cột phải: mục Cổng thông tin + file OneDrive ---------------- */
-function SideSearch({ items }: { items: PortalItem[] }) {
-  const [q, setQ] = useState('');
-  const index = useMemo(() => flattenPortalLinks(items), [items]);
-  const results = useMemo(() => {
-    const n = normalizeVi(q);
-    return n ? index.filter((r) => normalizeVi(r.label).includes(n)).slice(0, 10) : [];
-  }, [q, index]);
-  const [hits, setHits] = useState<OneDriveHit[]>([]);
-  const [loading, setLoading] = useState(false);
-  useEffect(() => {
-    const s = q.trim();
-    setHits([]);
-    if (s.length < 2) { setLoading(false); return; }
-    setLoading(true);
-    const ctl = new AbortController();
-    const t = setTimeout(() => {
-      searchOneDrive(s, ctl.signal).then(setHits).catch(() => {}).finally(() => { if (!ctl.signal.aborted) setLoading(false); });
-    }, 400);
-    return () => { clearTimeout(t); ctl.abort(); };
-  }, [q]);
-
-  return (
-    <section className="border border-[#d7e3f1] bg-white">
-      <div className="flex">
-        <input
-          value={q}
-          onChange={(e) => setQ(e.target.value)}
-          placeholder="Tìm kiếm…"
-          className="flex-1 min-w-0 px-3 py-2 text-[14px] outline-none"
-        />
-        <span className="w-10 flex items-center justify-center bg-[#c8102e] text-white"><Search size={16} /></span>
-      </div>
-      {q.trim() && (
-        <div className="border-t border-[#d7e3f1] max-h-[360px] overflow-y-auto custom-scrollbar text-[13px]">
-          {results.map((r) => (
-            <a key={`${r.href}|${r.path.join('/')}`} href={r.href} target="_blank" rel="noopener noreferrer" onClick={() => pushRecent(r.cardId, r.label, r.href)}
-              className="block px-3 py-2 border-b border-[#edf1f6] text-[#1d5fb0] hover:bg-[#eef5fd]">{r.label}</a>
-          ))}
-          {hits.map((h) => (
-            <a key={h.url} href={h.url} target="_blank" rel="noopener noreferrer" className="block px-3 py-2 border-b border-[#edf1f6] text-ink-700 hover:bg-[#eef5fd]">
-              <span className="text-ink-400 mr-1">☁</span>{h.name}
-            </a>
-          ))}
-          {loading && <p className="px-3 py-2 text-ink-400">Đang tìm trên OneDrive…</p>}
-          {!loading && !results.length && !hits.length && <p className="px-3 py-2 text-ink-400">Không tìm thấy.</p>}
-        </div>
-      )}
-    </section>
   );
 }

@@ -46,34 +46,6 @@ type Props = {
 };
 
 export function PortalView({ items, tab: activeTab, onTabChange, oneDriveVerified, onOpenOneDrive, onOpenNotifications }: Props) {
-  const [search, setSearch] = useState('');
-
-  // Chỉ mục & kết quả tìm kiếm nhanh
-  const searchIndex = useMemo(() => flattenPortalLinks(items), [items]);
-  const results = useMemo(() => {
-    const q = normalizeVi(search);
-    if (!q) return [];
-    return searchIndex
-      .filter((r) => normalizeVi(r.label).includes(q) || r.path.some((p) => normalizeVi(p).includes(q)))
-      .slice(0, MAX_SEARCH_RESULTS);
-  }, [search, searchIndex]);
-
-  // File trên OneDrive (thư mục 41. Dung Chung VHIALY): gọi máy chủ sau khi ngừng gõ 400 ms
-  const [driveHits, setDriveHits] = useState<OneDriveHit[]>([]);
-  const [driveState, setDriveState] = useState<'idle' | 'loading' | 'error'>('idle');
-  useEffect(() => {
-    const q = search.trim();
-    setDriveHits([]);
-    if (q.length < 2) { setDriveState('idle'); return; }
-    setDriveState('loading');
-    const ctl = new AbortController();
-    const t = setTimeout(() => {
-      searchOneDrive(q, ctl.signal)
-        .then((items) => { setDriveHits(items); setDriveState('idle'); })
-        .catch((e) => { if (!ctl.signal.aborted) { console.warn('[onedrive search]', e); setDriveState('error'); } });
-    }, 400);
-    return () => { clearTimeout(t); ctl.abort(); };
-  }, [search]);
 
   const current = PORTAL_TABS.find((t) => t.id === activeTab) || PORTAL_TABS[0];
   const tabItems = items.filter((i) => i.category === current.id);
@@ -123,110 +95,8 @@ export function PortalView({ items, tab: activeTab, onTabChange, oneDriveVerifie
       </div>
 
       <div className="p-6 max-w-7xl mx-auto w-full space-y-6">
-        {/* Tìm kiếm nhanh đầu mục */}
-        <div data-reveal className="relative z-30">
-          <div className="relative">
-            <Search size={19} className="absolute left-4 top-1/2 -translate-y-1/2 text-ink-400 pointer-events-none" />
-            <input
-              type="text"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === 'Escape') setSearch('');
-                if (e.key === 'Enter' && results[0]) {
-                  pushRecent(results[0].cardId, results[0].label, results[0].href);
-                  window.open(results[0].href, '_blank', 'noopener,noreferrer');
-                }
-              }}
-              placeholder="Tìm nhanh tài liệu, quy trình…"
-              title="Tìm nhanh đầu mục, tài liệu, quy trình (vd: kpi, nhật ký)"
-              className="w-full h-14 pl-12 pr-11 rounded-lg bg-white border border-ink-200 text-body text-ink-800 shadow-sm outline-none transition-colors focus:border-brand-500 focus:ring-2 focus:ring-brand-500/15 placeholder:text-ink-400"
-            />
-            {search && (
-              <button
-                onClick={() => setSearch('')}
-                className="absolute right-3 top-1/2 -translate-y-1/2 w-8 h-8 flex items-center justify-center rounded-md text-ink-400 hover:text-ink-800 hover:bg-ink-50 transition-colors"
-                aria-label="Xoá tìm kiếm"
-              >
-                <X size={17} />
-              </button>
-            )}
-          </div>
-
-          {search.trim() && (
-            <div className="absolute left-0 right-0 mt-2 bg-white border border-ink-200 rounded-lg shadow-lg overflow-hidden max-h-[420px] overflow-y-auto custom-scrollbar">
-              {results.length > 0 && (
-                <>
-                  <div className="px-4 py-2.5 text-caption text-ink-400 border-b border-ink-100 bg-ink-50/60">
-                    {results.length} kết quả — bấm để mở trong tab mới
-                  </div>
-                  {results.map((r) => (
-                    <a
-                      key={`${r.href}|${r.path.join('/')}`}
-                      href={r.href}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      onClick={() => pushRecent(r.cardId, r.label, r.href)}
-                      onAuxClick={(e) => { if (e.button === 1) pushRecent(r.cardId, r.label, r.href); }}
-                      className="group flex items-center gap-3 px-4 py-3 border-b border-ink-100 last:border-none hover:bg-brand-50 transition-colors"
-                    >
-                      <span className="w-8 h-8 shrink-0 rounded-md bg-brand-50 group-hover:bg-white flex items-center justify-center text-[15px] transition-colors">
-                        {r.icon || '📄'}
-                      </span>
-                      <div className="min-w-0 flex-1">
-                        <div className="text-body-sm font-medium text-ink-800 truncate group-hover:text-brand-700 transition-colors">{r.label}</div>
-                        <div className="flex items-center gap-1 text-caption text-ink-400 truncate">
-                          <CornerDownRight size={12} className="shrink-0" />
-                          <span className="truncate">{r.path.join(' › ')}</span>
-                        </div>
-                      </div>
-                      <span className={cn('shrink-0 px-2 py-0.5 rounded-full text-[11px] font-semibold', PORTAL_CAT_BADGE[r.category] || 'bg-ink-100 text-ink-600')}>
-                        {PORTAL_CAT_LABELS[r.category]}
-                      </span>
-                      <ExternalLink size={14} className="shrink-0 text-ink-300 opacity-0 group-hover:opacity-100 transition-opacity" />
-                    </a>
-                  ))}
-                </>
-              )}
-              {(driveHits.length > 0 || driveState === 'loading') && (
-                <>
-                  <div className="px-4 py-2.5 text-caption text-ink-400 border-y border-ink-100 bg-ink-50/60 flex items-center gap-2">
-                    <Cloud size={13} className="shrink-0" />
-                    {driveState === 'loading' ? 'Đang tìm file trên OneDrive…' : `${driveHits.length} file trên OneDrive`}
-                  </div>
-                  {driveHits.map((h) => (
-                    <a
-                      key={h.url}
-                      href={h.url}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="group flex items-center gap-3 px-4 py-3 border-b border-ink-100 last:border-none hover:bg-brand-50 transition-colors"
-                    >
-                      <span className="w-8 h-8 shrink-0 rounded-md bg-brand-50 group-hover:bg-white flex items-center justify-center text-[15px] transition-colors">
-                        {h.folder ? '📁' : fileIcon(h.name)}
-                      </span>
-                      <div className="min-w-0 flex-1">
-                        <div className="text-body-sm font-medium text-ink-800 truncate group-hover:text-brand-700 transition-colors">{h.name}</div>
-                        <div className="flex items-center gap-1 text-caption text-ink-400 truncate">
-                          <CornerDownRight size={12} className="shrink-0" />
-                          <span className="truncate">{h.parent || 'OneDrive'}{h.modified ? ` · sửa ${new Date(h.modified).toLocaleDateString('vi-VN')}` : ''}</span>
-                        </div>
-                      </div>
-                      <ExternalLink size={14} className="shrink-0 text-ink-300 opacity-0 group-hover:opacity-100 transition-opacity" />
-                    </a>
-                  ))}
-                </>
-              )}
-              {results.length === 0 && driveHits.length === 0 && driveState !== 'loading' && (
-                <div className="px-4 py-8 text-center">
-                  <Search size={26} className="mx-auto text-ink-300 mb-2" strokeWidth={1.5} />
-                  <p className="text-body-sm text-ink-500">Không tìm thấy đầu mục nào khớp “{search.trim()}”.</p>
-                  <p className="text-caption text-ink-400 mt-1">Thử từ khoá ngắn hơn hoặc không dấu.</p>
-                </div>
-              )}
-            </div>
-          )}
-        </div>
+        {/* Tìm kiếm nhanh đầu mục + file OneDrive (dùng chung với giao diện mới) */}
+        <PortalSearch items={items} />
 
         {/* Nhắc xác thực OneDrive */}
         {!oneDriveVerified && (
@@ -300,5 +170,143 @@ export function PortalView({ items, tab: activeTab, onTabChange, oneDriveVerifie
         <span className="steep-tag leading-none">Phân xưởng Vận hành Ialy</span>
       </footer>
     </>
+  );
+}
+
+/** Ô tìm nhanh: đầu mục Cổng thông tin (theo tên và đường dẫn) + file OneDrive. Dùng ở cả hai giao diện. */
+export function PortalSearch({ items }: { items: PortalItem[] }) {
+  const [search, setSearch] = useState('');
+
+  // Chỉ mục & kết quả tìm kiếm nhanh
+  const searchIndex = useMemo(() => flattenPortalLinks(items), [items]);
+  const results = useMemo(() => {
+    const q = normalizeVi(search);
+    if (!q) return [];
+    return searchIndex
+      .filter((r) => normalizeVi(r.label).includes(q) || r.path.some((p) => normalizeVi(p).includes(q)))
+      .slice(0, MAX_SEARCH_RESULTS);
+  }, [search, searchIndex]);
+
+  // File trên OneDrive (thư mục 41. Dung Chung VHIALY): gọi máy chủ sau khi ngừng gõ 400 ms
+  const [driveHits, setDriveHits] = useState<OneDriveHit[]>([]);
+  const [driveState, setDriveState] = useState<'idle' | 'loading' | 'error'>('idle');
+  useEffect(() => {
+    const q = search.trim();
+    setDriveHits([]);
+    if (q.length < 2) { setDriveState('idle'); return; }
+    setDriveState('loading');
+    const ctl = new AbortController();
+    const t = setTimeout(() => {
+      searchOneDrive(q, ctl.signal)
+        .then((items) => { setDriveHits(items); setDriveState('idle'); })
+        .catch((e) => { if (!ctl.signal.aborted) { console.warn('[onedrive search]', e); setDriveState('error'); } });
+    }, 400);
+    return () => { clearTimeout(t); ctl.abort(); };
+  }, [search]);
+
+  return (
+    <div data-reveal className="relative z-30">
+      <div className="relative">
+        <Search size={19} className="absolute left-4 top-1/2 -translate-y-1/2 text-ink-400 pointer-events-none" />
+        <input
+          type="text"
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === 'Escape') setSearch('');
+            if (e.key === 'Enter' && results[0]) {
+              pushRecent(results[0].cardId, results[0].label, results[0].href);
+              window.open(results[0].href, '_blank', 'noopener,noreferrer');
+            }
+          }}
+          placeholder="Tìm nhanh tài liệu, quy trình…"
+          title="Tìm nhanh đầu mục, tài liệu, quy trình (vd: kpi, nhật ký)"
+          className="w-full h-14 pl-12 pr-11 rounded-lg bg-white border border-ink-200 text-body text-ink-800 shadow-sm outline-none transition-colors focus:border-brand-500 focus:ring-2 focus:ring-brand-500/15 placeholder:text-ink-400"
+        />
+        {search && (
+          <button
+            onClick={() => setSearch('')}
+            className="absolute right-3 top-1/2 -translate-y-1/2 w-8 h-8 flex items-center justify-center rounded-md text-ink-400 hover:text-ink-800 hover:bg-ink-50 transition-colors"
+            aria-label="Xoá tìm kiếm"
+          >
+            <X size={17} />
+          </button>
+        )}
+      </div>
+
+      {search.trim() && (
+        <div className="absolute left-0 right-0 mt-2 bg-white border border-ink-200 rounded-lg shadow-lg overflow-hidden max-h-[420px] overflow-y-auto custom-scrollbar">
+          {results.length > 0 && (
+            <>
+              <div className="px-4 py-2.5 text-caption text-ink-400 border-b border-ink-100 bg-ink-50/60">
+                {results.length} kết quả — bấm để mở trong tab mới
+              </div>
+              {results.map((r) => (
+                <a
+                  key={`${r.href}|${r.path.join('/')}`}
+                  href={r.href}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={() => pushRecent(r.cardId, r.label, r.href)}
+                  onAuxClick={(e) => { if (e.button === 1) pushRecent(r.cardId, r.label, r.href); }}
+                  className="group flex items-center gap-3 px-4 py-3 border-b border-ink-100 last:border-none hover:bg-brand-50 transition-colors"
+                >
+                  <span className="w-8 h-8 shrink-0 rounded-md bg-brand-50 group-hover:bg-white flex items-center justify-center text-[15px] transition-colors">
+                    {r.icon || '📄'}
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <div className="text-body-sm font-medium text-ink-800 truncate group-hover:text-brand-700 transition-colors">{r.label}</div>
+                    <div className="flex items-center gap-1 text-caption text-ink-400 truncate">
+                      <CornerDownRight size={12} className="shrink-0" />
+                      <span className="truncate">{r.path.join(' › ')}</span>
+                    </div>
+                  </div>
+                  <span className={cn('shrink-0 px-2 py-0.5 rounded-full text-[11px] font-semibold', PORTAL_CAT_BADGE[r.category] || 'bg-ink-100 text-ink-600')}>
+                    {PORTAL_CAT_LABELS[r.category]}
+                  </span>
+                  <ExternalLink size={14} className="shrink-0 text-ink-300 opacity-0 group-hover:opacity-100 transition-opacity" />
+                </a>
+              ))}
+            </>
+          )}
+          {(driveHits.length > 0 || driveState === 'loading') && (
+            <>
+              <div className="px-4 py-2.5 text-caption text-ink-400 border-y border-ink-100 bg-ink-50/60 flex items-center gap-2">
+                <Cloud size={13} className="shrink-0" />
+                {driveState === 'loading' ? 'Đang tìm file trên OneDrive…' : `${driveHits.length} file trên OneDrive`}
+              </div>
+              {driveHits.map((h) => (
+                <a
+                  key={h.url}
+                  href={h.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="group flex items-center gap-3 px-4 py-3 border-b border-ink-100 last:border-none hover:bg-brand-50 transition-colors"
+                >
+                  <span className="w-8 h-8 shrink-0 rounded-md bg-brand-50 group-hover:bg-white flex items-center justify-center text-[15px] transition-colors">
+                    {h.folder ? '📁' : fileIcon(h.name)}
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <div className="text-body-sm font-medium text-ink-800 truncate group-hover:text-brand-700 transition-colors">{h.name}</div>
+                    <div className="flex items-center gap-1 text-caption text-ink-400 truncate">
+                      <CornerDownRight size={12} className="shrink-0" />
+                      <span className="truncate">{h.parent || 'OneDrive'}{h.modified ? ` · sửa ${new Date(h.modified).toLocaleDateString('vi-VN')}` : ''}</span>
+                    </div>
+                  </div>
+                  <ExternalLink size={14} className="shrink-0 text-ink-300 opacity-0 group-hover:opacity-100 transition-opacity" />
+                </a>
+              ))}
+            </>
+          )}
+          {results.length === 0 && driveHits.length === 0 && driveState !== 'loading' && (
+            <div className="px-4 py-8 text-center">
+              <Search size={26} className="mx-auto text-ink-300 mb-2" strokeWidth={1.5} />
+              <p className="text-body-sm text-ink-500">Không tìm thấy đầu mục nào khớp “{search.trim()}”.</p>
+              <p className="text-caption text-ink-400 mt-1">Thử từ khoá ngắn hơn hoặc không dấu.</p>
+            </div>
+          )}
+        </div>
+      )}
+    </div>
   );
 }
