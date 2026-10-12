@@ -70,7 +70,7 @@ export function ClassicLayout(props: Props) {
 
   return (
     <div className="flex-1 overflow-y-auto custom-scrollbar bg-[#eef2f7]">
-      <div className="max-w-[1480px] mx-auto bg-white shadow-sm">
+      <div className="w-full bg-white">
         {/* Banner (ẩn ở trang Thông báo để khung trao đổi đủ cao) */}
         {!fullPage && <div className="relative h-[96px] sm:h-[260px] overflow-hidden">
           <HeroVideo src="/videos/ialy-0041.mp4" poster="/videos/ialy-0041.jpg" />
@@ -140,7 +140,7 @@ export function ClassicLayout(props: Props) {
           // Thông báo / Góp ý / Khảo sát: chiếm trọn bề ngang như giao diện cũ, không có hai cột danh mục.
           <main className="min-w-0">{children}</main>
         ) : (
-        <div className="grid grid-cols-1 lg:grid-cols-[260px_minmax(0,1fr)_280px] gap-3 p-2 sm:p-3">
+        <div className="grid grid-cols-1 lg:grid-cols-[260px_minmax(0,1fr)_280px] 2xl:grid-cols-[300px_minmax(0,1fr)_320px] gap-3 p-2 sm:p-3">
           {/* Nội dung giữa (trên điện thoại hiện trước) */}
           <main className="min-w-0 lg:order-2 lg:border border-[#d7e3f1] bg-[#f7f9fc] p-1 sm:p-5">
             {/* Ô tìm nhanh giống giao diện cũ: đầu mục + quy trình/tài liệu trên OneDrive */}
