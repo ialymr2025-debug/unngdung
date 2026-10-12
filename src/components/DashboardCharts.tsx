@@ -223,7 +223,7 @@ export function DashboardCharts({ idPrefix = '' }: DashboardChartsProps) {
         const fmt = (v: number) => v.toLocaleString('vi-VN', { maximumFractionDigits: 1 });
         const pieData = [
           { name: 'Ialy', value: a1, fill: 'url(#gTeal)' },
-          { name: 'Ialy mở rộng', value: a2, fill: 'url(#gAmber)' },
+          { name: 'Ialy MR', value: a2, fill: 'url(#gAmber)' },
           { name: 'Chưa thực hiện', value: remain, fill: 'url(#gMuted)' },
         ];
         return (
@@ -252,7 +252,7 @@ export function DashboardCharts({ idPrefix = '' }: DashboardChartsProps) {
               </div>
               <div className="flex-1 min-w-0">
                 <h3 className="text-xl font-black text-slate-900 tracking-tighter leading-none">Sản lượng năm</h3>
-                <p className="text-[13px] font-bold text-slate-400 mt-2">Ialy + Ialy mở rộng · Tổng chỉ tiêu {fmt(TOTAL_PLAN_2_PLANTS)} MWh</p>
+                <p className="text-[13px] font-bold text-slate-400 mt-2">Ialy + Ialy MR · Tổng chỉ tiêu {fmt(TOTAL_PLAN_2_PLANTS)} MWh</p>
                 <p className="mt-5 font-display font-extrabold text-[34px] sm:text-[40px] leading-none text-ink-900 tabular-nums">
                   {fmt(total)} <span className="text-[16px] font-semibold text-ink-400">/ {fmt(TOTAL_PLAN_2_PLANTS)} MWh</span>
                 </p>
@@ -263,7 +263,7 @@ export function DashboardCharts({ idPrefix = '' }: DashboardChartsProps) {
                 <div className="mt-5 grid grid-cols-1 sm:grid-cols-3 gap-3">
                   {[
                     { label: 'Ialy', value: a1, dot: 'bg-[#1566b8]' },
-                    { label: 'Ialy mở rộng', value: a2, dot: 'bg-[#e07d00]' },
+                    { label: 'Ialy MR', value: a2, dot: 'bg-[#e07d00]' },
                     { label: 'Còn lại', value: remain, dot: 'bg-ink-300' },
                   ].map((s) => (
                     <div key={s.label} className="rounded-lg border border-ink-100 bg-ink-50/60 px-4 py-3">
@@ -291,7 +291,7 @@ export function DashboardCharts({ idPrefix = '' }: DashboardChartsProps) {
                     </div>
                     <div className="mt-1.5 flex flex-wrap gap-x-6 gap-y-1 text-[14px] text-slate-600">
                       <span><span className="inline-block w-2 h-2 rounded-full bg-[#1566b8] mr-1.5 align-middle" />Ialy <b className="text-ink-900 tabular-nums">{fmt(liveData.dailyPlants.ialy)}</b> MWh</span>
-                      <span><span className="inline-block w-2 h-2 rounded-full bg-[#e07d00] mr-1.5 align-middle" />Ialy mở rộng <b className="text-ink-900 tabular-nums">{fmt(liveData.dailyPlants.ialyMR)}</b> MWh</span>
+                      <span><span className="inline-block w-2 h-2 rounded-full bg-[#e07d00] mr-1.5 align-middle" />Ialy MR <b className="text-ink-900 tabular-nums">{fmt(liveData.dailyPlants.ialyMR)}</b> MWh</span>
                       <span>Tổng <b className="text-ink-900 tabular-nums">{fmt(liveData.dailyPlants.ialy + liveData.dailyPlants.ialyMR)}</b> MWh</span>
                     </div>
                   </div>
@@ -335,7 +335,7 @@ export function DashboardCharts({ idPrefix = '' }: DashboardChartsProps) {
               </div>
               <div className="flex items-center gap-4 text-[13px] font-bold text-slate-600">
                 <span className="flex items-center gap-1.5"><span className="w-3 h-3 rounded-sm bg-[#1566b8]" />Ialy</span>
-                <span className="flex items-center gap-1.5"><span className="w-3 h-3 rounded-sm bg-[#e07d00]" />Ialy mở rộng</span>
+                <span className="flex items-center gap-1.5"><span className="w-3 h-3 rounded-sm bg-[#e07d00]" />Ialy MR</span>
               </div>
             </div>
             <div className="h-[350px] w-full">
@@ -351,13 +351,13 @@ export function DashboardCharts({ idPrefix = '' }: DashboardChartsProps) {
                     contentStyle={{ borderRadius: '12px', border: '1px solid #e3e9f1', boxShadow: '0 8px 24px rgb(4 33 31 / 0.12)' }}
                   />
                   <Bar dataKey="ialy" name="Ialy" fill="url(#gTeal)" radius={[6, 6, 0, 0]} maxBarSize={28} />
-                  <Bar dataKey="ialyMR" name="Ialy mở rộng" fill="url(#gAmber)" radius={[6, 6, 0, 0]} maxBarSize={28} />
+                  <Bar dataKey="ialyMR" name="Ialy MR" fill="url(#gAmber)" radius={[6, 6, 0, 0]} maxBarSize={28} />
                 </BarChart>
               </ResponsiveContainer>
             </div>
             <div className="mt-6 pt-5 border-t border-slate-100 grid grid-cols-1 sm:grid-cols-3 gap-2 text-center text-[13px] font-bold text-slate-600">
               <p>Ialy: <span className="text-ink-900 font-black">{fmt(sumIaly)}</span> MWh</p>
-              <p>Ialy mở rộng: <span className="text-ink-900 font-black">{fmt(sumMR)}</span> MWh</p>
+              <p>Ialy MR: <span className="text-ink-900 font-black">{fmt(sumMR)}</span> MWh</p>
               <p>Tổng: <span className="text-ink-900 font-black">{fmt(sumIaly + sumMR)}</span> MWh</p>
             </div>
           </motion.div>

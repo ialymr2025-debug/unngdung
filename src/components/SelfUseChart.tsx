@@ -100,7 +100,7 @@ export function SelfUseChart({ idPrefix = '' }: { idPrefix?: string }) {
 
       <div className="flex items-center gap-4 mb-2 text-[13px] font-bold text-slate-600">
         <span className="flex items-center gap-1.5"><span className="w-3 h-3 rounded-sm" style={{ background: C_IALY }} />Ialy</span>
-        <span className="flex items-center gap-1.5"><span className="w-3 h-3 rounded-sm" style={{ background: C_MR }} />Ialy mở rộng</span>
+        <span className="flex items-center gap-1.5"><span className="w-3 h-3 rounded-sm" style={{ background: C_MR }} />Ialy MR</span>
       </div>
 
       {error ? (
@@ -116,7 +116,7 @@ export function SelfUseChart({ idPrefix = '' }: { idPrefix?: string }) {
                 <Tooltip cursor={{ fill: '#f3f6fa' }} contentStyle={tooltipStyle} formatter={tooltipFmt}
                   labelFormatter={(l, p) => `Tháng ${String(l).slice(1)} · tổng ${fmt(Number(p?.[0]?.payload?.total || 0))} MWh`} />
                 <Bar dataKey="ialy" name="Ialy" stackId="a" fill={C_IALY} maxBarSize={36} />
-                <Bar dataKey="ialyMR" name="Ialy mở rộng" stackId="a" fill={C_MR} radius={[5, 5, 0, 0]} maxBarSize={36} />
+                <Bar dataKey="ialyMR" name="Ialy MR" stackId="a" fill={C_MR} radius={[5, 5, 0, 0]} maxBarSize={36} />
               </BarChart>
             ) : (
               <ComposedChart data={daily} id={`${idPrefix}line-self-use`} barGap={2} barCategoryGap="25%">
