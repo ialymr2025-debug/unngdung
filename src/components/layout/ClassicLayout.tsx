@@ -156,7 +156,7 @@ export function ClassicLayout(props: Props) {
         )}
 
         <footer className="bg-[#2f86e0] text-white/90 text-center text-[12px] py-3">
-          © {new Date().getFullYear()} Công ty Thủy điện Ialy — Phân xưởng Vận hành
+          © {new Date().getFullYear()} Công ty Thủy điện Ialy — Phân xưởng Vận hành Ialy
         </footer>
       </div>
     </div>
