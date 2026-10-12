@@ -556,6 +556,18 @@ function AnswerForm({
 
       {closed && !answered ? (
         <p className="text-body-sm text-ink-400 py-2">Khảo sát đã kết thúc, bạn không tham gia phiếu này.</p>
+      ) : !showForm ? (
+        /* Đã trả lời: chỉ báo đã tham gia; câu trả lời chỉ hiện khi bấm "Sửa câu trả lời" */
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 rounded-md bg-success-50 border border-success-500/30">
+          <p className="text-body-sm text-success-700 font-medium flex items-center gap-2">
+            <CheckCircle2 size={17} className="shrink-0" /> Bạn đã tham gia khảo sát này. Cảm ơn bạn!
+          </p>
+          {!closed && (
+            <button onClick={() => setEditing(true)} className="ui-btn ui-btn-ghost self-start sm:self-auto bg-white">
+              <Pencil size={15} /> Sửa câu trả lời
+            </button>
+          )}
+        </div>
       ) : (
         <div className="space-y-5">
           {survey.questions.map((q, i) => (
@@ -600,8 +612,7 @@ function AnswerForm({
             </div>
           ))}
 
-          {showForm ? (
-            <div className="flex items-center gap-3 pt-1">
+          <div className="flex flex-wrap items-center gap-3 pt-1">
               <button onClick={submit} disabled={!canSubmit} className="ui-btn ui-btn-primary disabled:opacity-40 disabled:cursor-not-allowed">
                 <Send size={16} /> {saving ? 'Đang gửi…' : answered ? 'Cập nhật câu trả lời' : 'Gửi câu trả lời'}
               </button>
@@ -609,14 +620,7 @@ function AnswerForm({
                 <button onClick={() => { setAnswers(myResponse?.answers || {}); setEditing(false); }} className="ui-btn ui-btn-ghost">Huỷ</button>
               )}
               {missingYesNo && <span className="text-caption text-ink-400">Vui lòng trả lời hết câu Có/Không (*)</span>}
-            </div>
-          ) : (
-            !closed && (
-              <button onClick={() => setEditing(true)} className="ui-btn ui-btn-ghost">
-                <Pencil size={15} /> Sửa câu trả lời
-              </button>
-            )
-          )}
+          </div>
         </div>
       )}
     </div>
