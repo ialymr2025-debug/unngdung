@@ -119,7 +119,7 @@ export async function uploadToOneDrive(
 export type OneDriveHit = { name: string; url: string; folder: boolean; modified: string | null; parent: string };
 
 export async function searchOneDrive(q: string, signal?: AbortSignal): Promise<OneDriveHit[]> {
-  const res = await fetch(`/api/onedrive/search?q=${encodeURIComponent(q)}`, { headers: await authHeaders(), signal });
+  const res = await fetch(`/api/onedrive/search?q=${encodeURIComponent(q.normalize('NFC'))}`, { headers: await authHeaders(), signal });
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(data.error || `Lỗi máy chủ (${res.status})`);
   return (data.items || []) as OneDriveHit[];

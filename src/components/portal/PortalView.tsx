@@ -190,6 +190,7 @@ export function PortalSearch({ items }: { items: PortalItem[] }) {
   // File trên OneDrive (thư mục 41. Dung Chung VHIALY): gọi máy chủ sau khi ngừng gõ 400 ms
   const [driveHits, setDriveHits] = useState<OneDriveHit[]>([]);
   const [driveState, setDriveState] = useState<'idle' | 'loading' | 'error'>('idle');
+  const [driveErr, setDriveErr] = useState('');
   useEffect(() => {
     const q = search.trim();
     setDriveHits([]);
@@ -199,7 +200,7 @@ export function PortalSearch({ items }: { items: PortalItem[] }) {
     const t = setTimeout(() => {
       searchOneDrive(q, ctl.signal)
         .then((items) => { setDriveHits(items); setDriveState('idle'); })
-        .catch((e) => { if (!ctl.signal.aborted) { console.warn('[onedrive search]', e); setDriveState('error'); } });
+        .catch((e) => { if (!ctl.signal.aborted) { console.warn('[onedrive search]', e); setDriveErr(e instanceof Error ? e.message : String(e)); setDriveState('error'); } });
     }, 400);
     return () => { clearTimeout(t); ctl.abort(); };
   }, [search]);
@@ -303,6 +304,7 @@ export function PortalSearch({ items }: { items: PortalItem[] }) {
               <Search size={26} className="mx-auto text-ink-300 mb-2" strokeWidth={1.5} />
               <p className="text-body-sm text-ink-500">Không tìm thấy đầu mục nào khớp “{search.trim()}”.</p>
               <p className="text-caption text-ink-400 mt-1">Thử từ khoá ngắn hơn hoặc không dấu.</p>
+              {driveState === 'error' && <p className="text-caption text-danger mt-2">Không tìm được file trên OneDrive: {driveErr}</p>}
             </div>
           )}
         </div>

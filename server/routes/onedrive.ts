@@ -484,7 +484,8 @@ export function registerOneDriveRoutes(app: Express) {
     try {
       if (!isConfigured()) throw new HttpError(503, 'OneDrive chưa được cấu hình');
       await requireUser(req);
-      const q = String(req.query.q || '').replace(/['"\\]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80);
+      // NFC: bàn phím điện thoại có thể gửi chữ có dấu dạng tách (NFD).
+      const q = String(req.query.q || '').normalize('NFC').replace(/['"\\]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80);
       if (q.length < 2) { res.json({ items: [] }); return; }
       // Microsoft tìm cả nội dung trong file → lấy rộng rồi chỉ giữ file có TÊN chứa đủ các từ khoá
       // (so không dấu, coi _ - . như dấu cách: "van đĩa" khớp "VAN ĐĨA", "van_dia", "Van-Dia").
@@ -493,10 +494,15 @@ export function registerOneDriveRoutes(app: Express) {
       const queries = [...new Set([q, foldName(q)])];
       const seen = new Set<string>();
       const hits: DriveHit[] = [];
+      let lastErr: unknown = null;
       for (const qq of queries) {
-        const r = await graph<{ value: DriveHit[] }>(
-          `/me/drive/root:/${root}:/search(q='${encodeURIComponent(qq)}')?$top=200&$select=id,name,webUrl,lastModifiedDateTime,parentReference,file,folder`,
-        );
+        // Một truy vấn lỗi không làm hỏng cả lượt tìm (vẫn còn truy vấn không dấu).
+        let r: { value: DriveHit[] };
+        try {
+          r = await graph<{ value: DriveHit[] }>(
+            `/me/drive/root:/${root}:/search(q='${encodeURIComponent(qq)}')?$top=200&$select=id,name,webUrl,lastModifiedDateTime,parentReference,file,folder`,
+          );
+        } catch (e) { lastErr = e; console.warn('[onedrive search]', qq, e); continue; }
         for (const h of r.value || []) {
           if (seen.has(h.webUrl)) continue;
           seen.add(h.webUrl);
@@ -504,6 +510,7 @@ export function registerOneDriveRoutes(app: Express) {
           if (words.every((w) => n.includes(w))) hits.push(h);
         }
       }
+      if (!hits.length && lastErr && queries.length === 1) throw lastErr;
       const items = hits.slice(0, SEARCH_LIMIT).map((h) => ({
         name: h.name,
         url: h.webUrl,
