@@ -404,12 +404,13 @@ export const AdminMonitor: React.FC<{
 
           <div className="flex-1 overflow-x-auto custom-scrollbar">
             {monitorSubTab === 'timeline' ? (
-              <table className="w-full text-left">
+              /* Điện thoại: bảng cố định độ rộng cột để phần mô tả xuống dòng, không phải vuốt ngang */
+              <table className="w-full text-left table-fixed lg:table-auto">
                 <thead>
                   <tr className="bg-slate-50/50 text-[13px] font-black   text-slate-400">
-                    <th className="px-3 sm:px-8 py-4">Thời gian</th>
-                    <th className="px-3 sm:px-8 py-4">Người dùng</th>
-                    <th className="px-3 sm:px-8 py-4">Hành động</th>
+                    <th className="w-[58px] sm:w-28 lg:w-auto px-2 sm:px-8 py-4">Thời gian</th>
+                    <th className="w-[92px] sm:w-48 lg:w-auto px-2 sm:px-8 py-4">Người dùng</th>
+                    <th className="px-2 sm:px-8 py-4">Hành động</th>
                     <th className="px-3 sm:px-8 py-4 hidden lg:table-cell">Nội dung chi tiết</th>
                   </tr>
                 </thead>
@@ -423,7 +424,7 @@ export const AdminMonitor: React.FC<{
                   ) : filteredLogs.length > 0 ? (
                     filteredLogs.map((log) => (
                       <tr key={log.id} className="hover:bg-slate-50/80 transition-colors">
-                        <td className="px-3 sm:px-8 py-5 whitespace-nowrap align-top">
+                        <td className="px-2 sm:px-8 py-5 whitespace-nowrap align-top">
                           {/* Điện thoại: giờ và ngày xuống hai dòng cho cột hẹp lại */}
                           <span className="text-[13px] font-bold text-slate-400 flex flex-col sm:flex-row sm:gap-1">
                             {log.timestamp ? (
@@ -434,19 +435,19 @@ export const AdminMonitor: React.FC<{
                             ) : 'Vừa xong'}
                           </span>
                         </td>
-                        <td className="px-3 sm:px-8 py-5">
-                          <div className="flex items-center gap-3">
-                            <div className="w-8 h-8 rounded-full bg-slate-100 flex items-center justify-center text-slate-400 font-bold text-[13px] ">
+                        <td className="px-2 sm:px-8 py-5 align-top">
+                          <div className="flex items-center gap-2 sm:gap-3 min-w-0">
+                            <div className="hidden sm:flex shrink-0 w-8 h-8 rounded-full bg-slate-100 flex items-center justify-center text-slate-400 font-bold text-[13px] ">
                               {log.userName?.[0] || 'U'}
                             </div>
-                            <div className="flex flex-col">
-                              <span className="text-xs font-black text-slate-800  tracking-tighter">{log.userName || 'Unknown'}</span>
+                            <div className="flex flex-col min-w-0">
+                              <span className="text-xs font-black text-slate-800  tracking-tighter break-words">{log.userName || 'Unknown'}</span>
                               {log.userEmail && <span className="text-[13px] text-slate-400 font-bold hidden sm:block">{log.userEmail}</span>}
                             </div>
                           </div>
                         </td>
-                        <td className="px-3 sm:px-8 py-5">
-                           <div className="flex items-center gap-2">
+                        <td className="px-2 sm:px-8 py-5 align-top">
+                           <div className="flex items-center gap-2 min-w-0">
                              <div className="p-1.5 rounded-lg bg-white shadow-sm border border-slate-100 shrink-0">
                                {getActionIcon(log.action)}
                              </div>
@@ -483,7 +484,7 @@ export const AdminMonitor: React.FC<{
                     <th className="px-3 sm:px-8 py-4">Thành viên</th>
                     <th className="px-3 sm:px-8 py-4">Hoạt động cuối</th>
                     <th className="px-3 sm:px-8 py-4 hidden lg:table-cell">Nội dung chi tiết</th>
-                    <th className="px-3 sm:px-8 py-4">Thời điểm cuối</th>
+                    <th className="px-3 sm:px-8 py-4 hidden sm:table-cell">Thời điểm cuối</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-50">
@@ -511,7 +512,11 @@ export const AdminMonitor: React.FC<{
                                   {user.userName}
                                   {isUserOnline && <span className="text-[13px] px-1.5 py-0.5 rounded-full bg-emerald-50 text-emerald-600 font-bold normal-case shrink-0">Hoạt động</span>}
                                 </span>
-                                {user.userEmail && <span className="text-[13px] text-slate-400 font-bold">{user.userEmail}</span>}
+                                {user.userEmail && <span className="text-[13px] text-slate-400 font-bold break-all">{user.userEmail}</span>}
+                                {/* Điện thoại: cột "Thời điểm cuối" ẩn, ghi gọn ở đây */}
+                                <span className={`sm:hidden text-[12px] font-bold ${isUserOnline ? 'text-emerald-600' : 'text-slate-400'}`}>
+                                  {isUserOnline ? '● Đang online' : `Hoạt động ${getRelativeTime(user.lastActive)}`} · {user.activityCount} lượt
+                                </span>
                               </div>
                             </div>
                           </td>
@@ -523,12 +528,12 @@ export const AdminMonitor: React.FC<{
                                <span className="text-xs font-black   text-slate-600">{user.lastAction}</span>
                              </div>
                           </td>
-                          <td className="px-3 sm:px-8 py-5">
+                          <td className="px-3 sm:px-8 py-5 hidden lg:table-cell">
                             <p className="text-[13px] font-medium text-slate-500 italic max-w-sm truncate">
                               {user.lastDetails}
                             </p>
                           </td>
-                          <td className="px-3 sm:px-8 py-5 whitespace-nowrap">
+                          <td className="px-3 sm:px-8 py-5 whitespace-nowrap hidden sm:table-cell">
                             <div className="flex flex-col gap-0.5">
                               <span className={`text-[11px] font-black  tracking-wider ${isUserOnline ? 'text-emerald-600 animate-pulse' : 'text-slate-500'}`}>
                                 {isUserOnline ? '● Đang online' : `Hoạt động ${getRelativeTime(user.lastActive)}`}
