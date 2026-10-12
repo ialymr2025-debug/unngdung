@@ -439,8 +439,8 @@ function SurveyHeader({
 
   return (
     <div className="shrink-0 px-4 sm:px-6 lg:px-8 pt-4 lg:pt-6 pb-4 border-b border-hairline bg-white">
-      <div className="flex flex-col sm:flex-row items-start sm:justify-between gap-3 sm:gap-4">
-        <div className="min-w-0 w-full sm:w-auto">
+      <div className="flex flex-col items-start gap-3">
+        <div className="min-w-0 w-full">
           <span className={cn(
             'inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold mb-2',
             closed ? 'bg-ink-100 text-ink-500' : 'bg-brand-50 text-brand-700'
@@ -456,7 +456,7 @@ function SurveyHeader({
           </p>
         </div>
         {isAdmin && (
-          <div className="w-full sm:w-auto sm:shrink-0 flex items-center gap-1.5 flex-wrap justify-start sm:justify-end">
+          <div className="w-full flex items-center gap-1.5 flex-wrap justify-start">
             <button onClick={exportCsv} className="ui-btn ui-btn-quiet h-9 px-3 text-caption" title="Xuất file tổng hợp (Excel/CSV)">
               <Download size={15} /> Xuất Excel
             </button>

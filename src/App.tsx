@@ -17,6 +17,8 @@ import { DASHBOARD_SUB_TABS, type DashboardSubTab } from './components/dashboard
 import { OneDriveDialog, useOneDrive } from './components/OneDriveDialog';
 import { ChangePasswordDialog, ProfileDialog } from './components/account/AccountDialogs';
 import { Toast, useToast } from './components/Toast';
+import { ClassicLayout, useUiLayout } from './components/layout/ClassicLayout';
+import { displayUsername } from './lib/auth';
 
 // Các màn ít dùng hơn Cổng thông tin chỉ tải khi mở lần đầu (bundle ban đầu nhẹ hơn).
 const DashboardView = lazy(() => import('./components/dashboard/DashboardView').then((m) => ({ default: m.DashboardView })));
@@ -64,6 +66,8 @@ export default function App() {
   const [portalTab, setPortalTab] = useState<PortalCat>(PORTAL_TABS[0].id);
   const [dashboardTab, setDashboardTab] = useState<DashboardSubTab>('dashboard');
   const [dialog, setDialog] = useState<'onedrive' | 'profile' | 'password' | null>(null);
+  const [layout, setLayout] = useUiLayout();
+  const [classicCat, setClassicCat] = useState<PortalCat | null>(null);
   const closeDialog = () => setDialog(null);
 
   // Quay về từ trang đăng nhập Microsoft sau khi admin kết nối OneDrive tải lên.
@@ -95,6 +99,70 @@ export default function App() {
       : null;
   const dashboardScrolls = dashboardTab !== 'equipment-defects';
 
+  const dialogsEl = (
+    <>
+        <Toast toast={toast} />
+        <ChangePasswordDialog open={dialog === 'password'} onClose={closeDialog} notify={notify} logActivity={logActivity} />
+        <ProfileDialog open={dialog === 'profile'} user={user} onClose={closeDialog} onSaved={setUser} notify={notify} logActivity={logActivity} />
+        <OneDriveDialog
+          open={dialog === 'onedrive'}
+          onClose={closeDialog}
+          isAdmin={isAdmin}
+          notify={notify}
+          loginUrl={oneDrive.loginUrl}
+          verified={oneDrive.verified}
+          setVerified={oneDrive.setVerified}
+        />
+    </>
+  );
+
+  // Giao diện mới (kiểu cổng EVN): ở giữa là Dashboard / Tồn tại thiết bị / Thông báo / Quản trị.
+  if (layout === 'classic') {
+    const go = (v: MainView) => { if (v !== 'portal') setClassicCat(null); setView(v); };
+    return (
+      <div className="flex flex-col h-screen overflow-hidden font-sans">
+        <ClassicLayout
+          isAdmin={isAdmin}
+          view={view}
+          onNavigate={go}
+          badgeCount={forumNotif.total}
+          items={portalItems}
+          userName={user.fullName || displayUsername(user.email)}
+          account={displayUsername(user.email)}
+          onOpenProfile={() => setDialog('profile')}
+          onOpenChangePassword={() => setDialog('password')}
+          onOpenOneDrive={() => setDialog('onedrive')}
+          onSignOut={() => supabase.auth.signOut()}
+          onSwitchLayout={() => setLayout('modern')}
+          cat={classicCat}
+          onCat={setClassicCat}
+        >
+          <Suspense fallback={<Spinner />}>
+            {view === 'repository' ? (
+              <div className="h-[calc(100vh-50px)] min-h-[560px] flex flex-col bg-fog-white">
+                <ForumChat user={user} isAdmin={isAdmin} logActivity={logActivity} notif={forumNotif} />
+              </div>
+            ) : view === 'admin' && isAdmin ? (
+              <>
+                <AdminManager currentEmail={user.email} />
+                <AdminMonitor currentEmail={user.email} logActivity={logActivity} />
+              </>
+            ) : dashboardTab === 'equipment-defects' ? (
+              <div className="h-[80vh] min-h-[560px] flex flex-col">
+                <DashboardView subTab={dashboardTab} onSubTabChange={setDashboardTab} />
+              </div>
+            ) : (
+              <div className="space-y-10">
+                <DashboardView subTab={dashboardTab} onSubTabChange={setDashboardTab} />
+              </div>
+            )}
+          </Suspense>
+        </ClassicLayout>
+        {dialogsEl}
+      </div>
+    );
+  }
+
   return (
     <div className="flex flex-col h-screen overflow-hidden bg-paper-white font-sans">
       <AppHeader
@@ -109,6 +177,7 @@ export default function App() {
         onOpenProfile={() => setDialog('profile')}
         onOpenChangePassword={() => setDialog('password')}
         onSignOut={() => supabase.auth.signOut()}
+        onSwitchLayout={() => setLayout('classic')}
       />
 
       <AnimatePresence mode="wait">
@@ -160,18 +229,7 @@ export default function App() {
         )}
       </AnimatePresence>
 
-      <Toast toast={toast} />
-      <ChangePasswordDialog open={dialog === 'password'} onClose={closeDialog} notify={notify} logActivity={logActivity} />
-      <ProfileDialog open={dialog === 'profile'} user={user} onClose={closeDialog} onSaved={setUser} notify={notify} logActivity={logActivity} />
-      <OneDriveDialog
-        open={dialog === 'onedrive'}
-        onClose={closeDialog}
-        isAdmin={isAdmin}
-        notify={notify}
-        loginUrl={oneDrive.loginUrl}
-        verified={oneDrive.verified}
-        setVerified={oneDrive.setVerified}
-      />
+      {dialogsEl}
     </div>
   );
 }

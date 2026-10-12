@@ -1026,8 +1026,8 @@ function FeedbackDetail({
   return (
     <div className="h-full flex flex-col min-h-0">
       {/* Header góp ý */}
-      {/* Điện thoại: phần đầu tối đa nửa khung (cuộn riêng) để luồng phản hồi không bị ép còn vài dòng */}
-      <div className="shrink-0 max-h-[45%] lg:max-h-none overflow-y-auto custom-scrollbar px-4 sm:px-6 lg:px-8 pt-4 lg:pt-6 pb-4 border-b border-hairline bg-white">
+      {/* Phần đầu tối đa ~nửa khung (cuộn riêng) để luồng phản hồi không bị ép còn vài dòng */}
+      <div className="shrink-0 max-h-[45%] overflow-y-auto custom-scrollbar px-4 sm:px-6 lg:px-8 pt-4 lg:pt-6 pb-4 border-b border-hairline bg-white">
         {editing ? (
           /* ---- Chế độ sửa góp ý ---- */
           <div className="space-y-3">
@@ -1067,8 +1067,9 @@ function FeedbackDetail({
           </div>
         ) : (
           <>
-            <div className="flex flex-col sm:flex-row items-start sm:justify-between gap-3 sm:gap-4">
-              <div className="min-w-0 w-full sm:w-auto">
+            {/* Nút thao tác luôn nằm dưới tiêu đề: khung chi tiết có thể hẹp (giao diện mới) */}
+            <div className="flex flex-col items-start gap-3">
+              <div className="min-w-0 w-full">
                 <span className={cn('inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold mb-2', meta.cls)}>
                   {meta.icon} {meta.label}
                 </span>
@@ -1078,7 +1079,7 @@ function FeedbackDetail({
                   {thread.updatedAt && <span className="italic"> · đã sửa</span>}
                 </p>
               </div>
-              <div className="w-full sm:w-auto sm:shrink-0 flex items-center gap-1.5 flex-wrap justify-start sm:justify-end">
+              <div className="w-full flex items-center gap-1.5 flex-wrap justify-start">
                 {canEdit && (
                   <>
                     <button onClick={startEdit} className="ui-btn ui-btn-quiet h-9 px-3 text-caption" title="Sửa góp ý">

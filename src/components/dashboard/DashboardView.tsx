@@ -132,22 +132,32 @@ export function DashboardView({ subTab, onSubTabChange }: { subTab: DashboardSub
 
 function OperationCharts() {
   const { loading, categories, recent, totals, refresh } = useDefectSummary();
+  // Chọn nhóm biểu đồ: sản lượng, hoặc an toàn & môi trường (tồn tại, hậu kiểm, nước thải).
+  const [group, setGroup] = useState<'prod' | 'env'>('prod');
   return (
     <>
-      <div className="flex flex-col md:flex-row md:items-end justify-between gap-6">
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
-          <p data-reveal className="overline mb-3">Trung tâm dữ liệu vận hành</p>
-          <h2 data-reveal className="ui-display text-h1">
-            Biểu đồ <span className="text-brand-700">dữ liệu vận hành</span>
-          </h2>
-          <span data-reveal className="section-rule mt-5" />
-          <p data-reveal className="text-body text-ink-500 mt-4 flex items-center gap-2">
+          <p data-reveal className="text-body text-ink-500 flex items-center gap-2">
             <RefreshCw size={15} className="text-brand-500" />
             Cập nhật thời thực: {new Date().toLocaleTimeString('vi-VN')} · {new Date().toLocaleDateString('vi-VN')}
           </p>
         </div>
+        <div className="flex bg-ink-100 p-1 rounded-lg w-fit border border-ink-200" role="tablist">
+          {([['prod', 'Sản lượng'], ['env', 'An toàn và Môi trường']] as const).map(([id, label]) => (
+            <button
+              key={id}
+              role="tab"
+              aria-selected={group === id}
+              onClick={() => setGroup(id)}
+              className={cn('px-4 py-2 rounded-md text-body-sm font-semibold transition-all', group === id ? 'bg-white text-brand-700 shadow-sm' : 'text-ink-500 hover:text-ink-800')}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
       </div>
-      <DashboardCharts />
+      {group === 'prod' ? <DashboardCharts /> : <>
 
       <div>
         <p data-reveal className="overline mb-3">Giám sát chất lượng</p>
@@ -195,7 +205,7 @@ function OperationCharts() {
           <h2 className="ui-heading text-h3">Hoạt động mới nhất</h2>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 gap-4">
           {loading ? (
             Array.from({ length: 4 }, (_, i) => <div key={i} className="h-20 bg-ink-100 rounded-lg animate-pulse" />)
           ) : recent.length > 0 ? (
@@ -205,8 +215,8 @@ function OperationCharts() {
                   {act.isDone ? <CheckCircle2 size={20} /> : <AlertCircle size={20} />}
                 </div>
                 <div className="flex-1 min-w-0">
-                  <h3 className="text-[16px] text-ink-black truncate leading-tight mb-1">{act.title}</h3>
-                  <p className="text-[15px] text-slate-gray truncate mb-1.5">📍 {act.location}</p>
+                  <h3 className="text-[16px] text-ink-black line-clamp-2 leading-tight mb-1">{act.title}</h3>
+                  <p className="text-[15px] text-slate-gray line-clamp-2 mb-1.5">📍 {act.location}</p>
                   <div className="flex items-center gap-2">
                     <span className="steep-tag">{act.category.split(',')[0]}</span>
                     <span className="text-[13px] text-ash-gray flex items-center gap-1.5">
@@ -226,10 +236,12 @@ function OperationCharts() {
         </div>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
-        <div data-reveal="left"><AuditCharts /></div>
-        <div data-reveal="right"><WastewaterChart /></div>
+      {/* Xếp dọc: mỗi khối đủ rộng (giao diện mới, cột giữa hẹp hơn cả màn hình) */}
+      <div className="grid grid-cols-1 gap-8">
+        <div data-reveal><AuditCharts /></div>
+        <div data-reveal><WastewaterChart /></div>
       </div>
+      </>}
     </>
   );
 }

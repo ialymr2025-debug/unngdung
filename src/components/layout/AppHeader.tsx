@@ -3,7 +3,7 @@
 import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import {
-  BarChart3, CheckCircle2, ChevronDown, ChevronRight, Cloud, Home, LayoutDashboard,
+  BarChart3, CheckCircle2, ChevronDown, ChevronRight, Cloud, Home, LayoutDashboard, LayoutTemplate,
   LogOut, Menu, MessagesSquare, Settings, ShieldCheck, X,
 } from 'lucide-react';
 import { cn } from '../../lib/utils';
@@ -46,6 +46,8 @@ type Props = {
   onOpenProfile: () => void;
   onOpenChangePassword: () => void;
   onSignOut: () => void;
+  /** Chuyển sang giao diện mới (kiểu cổng EVN); lựa chọn được nhớ trên máy. */
+  onSwitchLayout?: () => void;
 };
 
 function Brand({ dark }: { dark?: boolean }) {
@@ -125,6 +127,16 @@ export function AppHeader(props: Props) {
 
           {/* Phải: OneDrive + menu người dùng */}
           <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+            {props.onSwitchLayout && (
+              <button
+                onClick={props.onSwitchLayout}
+                className="inline-flex items-center gap-2 text-[12px] font-semibold uppercase tracking-[0.1em] py-2 px-3 border border-white/30 text-white/80 hover:text-white hover:border-white transition-colors"
+                title="Chuyển sang giao diện mới"
+              >
+                <LayoutTemplate size={15} />
+                <span className="hidden md:inline">Giao diện mới</span>
+              </button>
+            )}
             <button
               onClick={onOpenOneDrive}
               className={cn(
