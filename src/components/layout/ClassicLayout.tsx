@@ -1,7 +1,7 @@
 // Giao diện "cổng EVN" (kiểu trang nội bộ Công ty): banner, thanh menu xanh, hai cột danh mục
 // Cổng thông tin hai bên, nội dung (mặc định Dashboard) ở giữa. Chuyển về giao diện cũ bằng nút trên menu.
 import React, { useState, type ReactNode } from 'react';
-import { ChevronDown, ChevronRight, Home, LogOut, Menu, Settings, ShieldCheck, Undo2, X } from 'lucide-react';
+import { ChevronDown, ChevronRight, CloudUpload, Home, LogOut, Menu, Settings, ShieldCheck, Undo2, X } from 'lucide-react';
 import { cn } from '../../lib/utils';
 import { PORTAL_TABS, type PortalCat, type PortalItem, type PortalNode } from '../portal/config';
 import { pushRecent } from '../portal/recentStore';
@@ -9,6 +9,8 @@ import type { MainView } from './AppHeader';
 import { HeroVideo } from '../HeroVideo';
 import { PortalItemCard } from '../portal/PortalTree';
 import { PortalSearch } from '../portal/PortalView';
+import { UploadDialog } from '../portal/UploadDialog';
+import { isUploadableFolder, useOneDriveStatus } from '../../services/onedriveUpload';
 import { BuiltinTool, builtinToolFor } from '../portal/builtinTools';
 import CompetitionBoard from '../CompetitionBoard';
 
@@ -242,9 +244,12 @@ function CatItem({ item }: { item: PortalItem; key?: string }) {
     return (
       <li className="border-b border-[#edf1f6] last:border-none">
         {item.href ? (
-          <a href={item.href} target="_blank" rel="noopener noreferrer" className={row} onClick={() => pushRecent(item.id, item.title, item.href!)}>
-            <Bullet /> <span>{item.title}</span>
-          </a>
+          <div className="flex items-start">
+            <a href={item.href} target="_blank" rel="noopener noreferrer" className={cn(row, 'flex-1 min-w-0')} onClick={() => pushRecent(item.id, item.title, item.href!)}>
+              <Bullet /> <span>{item.title}</span>
+            </a>
+            <SideUpload href={item.href} label={item.title} cardId={item.id} />
+          </div>
         ) : (
           <ToolOrText label={item.title} className={row} icon={<Bullet />} />
         )}
@@ -286,13 +291,37 @@ function NodeRow({ node, cardId, depth }: { node: PortalNode; cardId: string; de
           {open && <NodeList nodes={kids} cardId={cardId} depth={depth + 1} />}
         </>
       ) : node.href ? (
-        <a href={node.href} target="_blank" rel="noopener noreferrer" className={cls} style={pad} onClick={() => pushRecent(cardId, node.label, node.href!)}>
-          <SubBullet /><span>{node.label}</span>
-        </a>
+        <div className="flex items-start">
+          <a href={node.href} target="_blank" rel="noopener noreferrer" className={cn(cls, 'flex-1 min-w-0')} style={pad} onClick={() => pushRecent(cardId, node.label, node.href!)}>
+            <SubBullet /><span>{node.label}</span>
+          </a>
+          <SideUpload href={node.href} label={node.label} cardId={cardId} />
+        </div>
       ) : (
         <ToolOrText label={node.label} className={cls} style={pad} icon={<SubBullet />} />
       )}
     </li>
+  );
+}
+
+/** Nút tải tệp lên thư mục OneDrive (như giao diện cũ) — chỉ với link thư mục và khi OneDrive đã kết nối. */
+function SideUpload({ href, label, cardId }: { href: string; label: string; cardId: string }) {
+  const status = useOneDriveStatus();
+  const [open, setOpen] = useState(false);
+  if (!isUploadableFolder(href) || !status?.connected) return null;
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() => setOpen(true)}
+        className="shrink-0 mr-2 mt-1 w-7 h-7 rounded border border-brand-200 bg-brand-50 text-brand-700 hover:bg-brand-100 flex items-center justify-center"
+        title={`Tải tệp lên thư mục “${label}”`}
+        aria-label={`Tải lên: ${label}`}
+      >
+        <CloudUpload size={14} />
+      </button>
+      {open && <UploadDialog itemId={cardId} folderHref={href} label={label} maxBytes={status.maxBytes} onClose={() => setOpen(false)} />}
+    </>
   );
 }
 
