@@ -72,16 +72,24 @@ export function useActivityLog(user: AppUser | null) {
       if (!a) return;
       const linkHost = hostOf(a.href);
 
-      // SSO sang app Soát lỗi phiếu công tác: gửi kèm access token sau dấu #
-      // (không bị gửi lên máy chủ nào); app đích tự xác thực lại với Supabase.
+      // SSO sang app Soát lỗi phiếu công tác: máy chủ xác nhận phiên rồi cấp
+      // "vé" ký sẵn, sống 60 giây (app đích không dùng Supabase).
       if (soatLoiHost && linkHost === soatLoiHost) {
         e.preventDefault(); // không stopPropagation: để onClick của mục vẫn ghi "Đề xuất"
-        const { data: sess } = await supabase.auth.getSession();
-        const token = sess?.session?.access_token;
-        const target = new URL(a.href);
-        if (token) target.hash = `sso=${encodeURIComponent(token)}`;
-        openNewTab(target.toString());
         logActivity('Xem file', 'Mở ứng dụng Soát lỗi phiếu công tác');
+        try {
+          const { data: sess } = await supabase.auth.getSession();
+          const r = await fetch('/api/sso/soatloi', {
+            method: 'POST',
+            headers: { Authorization: `Bearer ${sess?.session?.access_token || ''}` },
+          });
+          const data = await r.json();
+          if (data.ok && data.url) { openNewTab(data.url); return; }
+          console.error('SSO Soát lỗi thất bại:', data.error || `HTTP ${r.status}`);
+        } catch (err) {
+          console.error('SSO Soát lỗi không gọi được:', err);
+        }
+        openNewTab(a.href); // vẫn mở trang, app đích sẽ báo cần đăng nhập
         return;
       }
 
