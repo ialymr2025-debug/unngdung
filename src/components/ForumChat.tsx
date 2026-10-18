@@ -219,6 +219,24 @@ function getVideoDuration(file: File): Promise<number> {
   });
 }
 
+// Tải tài liệu về với đúng tên gốc (có dấu tiếng Việt). Lỗi tải blob thì mở link trực tiếp.
+async function downloadDoc(url: string, name: string) {
+  try {
+    const res = await fetch(url);
+    if (!res.ok) throw new Error(String(res.status));
+    const blobUrl = URL.createObjectURL(await res.blob());
+    const a = document.createElement('a');
+    a.href = blobUrl;
+    a.download = name;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(blobUrl), 30_000);
+  } catch {
+    window.open(url, '_blank', 'noopener');
+  }
+}
+
 // Hiển thị ảnh/video đính kèm. Bucket riêng tư nên phải tạo link có chữ ký
 // (hết hạn) mỗi lần xem — chỉ tài khoản đã đăng nhập mới tạo được.
 function ForumMedia({
@@ -236,9 +254,9 @@ function ForumMedia({
   const [err, setErr] = useState(false);
   useEffect(() => {
     let alive = true;
-    // Với tài liệu thì ép trình duyệt tải về đúng tên tệp gốc.
-    const opts = type === 'file' && name ? { download: name } : undefined;
-    supabase.storage.from(FORUM_BUCKET).createSignedUrl(path, 3600, opts as any).then(({ data, error }) => {
+    // Tài liệu: KHÔNG dùng tuỳ chọn download của Supabase — nó trả tên tệp dạng mã hoá %E1%BA…
+    // khi tên có dấu tiếng Việt. Tải qua blob rồi đặt đúng tên gốc (xem downloadDoc).
+    supabase.storage.from(FORUM_BUCKET).createSignedUrl(path, 3600).then(({ data, error }) => {
       if (!alive) return;
       if (error || !data?.signedUrl) { setErr(true); return; }
       setUrl(data.signedUrl);
@@ -258,6 +276,7 @@ function ForumMedia({
         href={url}
         target="_blank"
         rel="noopener noreferrer"
+        onClick={(e) => { e.preventDefault(); downloadDoc(url, name || 'tai-lieu'); }}
         className="flex items-center gap-3 px-3.5 py-3 rounded-lg bg-white border border-ink-200 hover:border-brand-400 hover:bg-brand-50/40 transition-colors min-w-0 sm:min-w-[240px] max-w-full sm:max-w-[320px] group/doc"
       >
         <span className={cn('w-10 h-10 rounded-lg shrink-0 flex items-center justify-center', cls)}>
