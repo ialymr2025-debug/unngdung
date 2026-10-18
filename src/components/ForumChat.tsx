@@ -907,9 +907,13 @@ function FeedbackDetail({
     );
   }, [thread.id]);
 
+  // Mở góp ý: đọc từ đầu. Chỉ tự cuộn xuống cuối khi có phản hồi mới đến sau đó.
+  const replyCount = useRef<number | null>(null);
+  useEffect(() => { replyCount.current = null; listRef.current?.scrollTo({ top: 0 }); }, [thread.id]);
   useEffect(() => {
     const el = listRef.current;
-    if (el) el.scrollTop = el.scrollHeight;
+    if (el && replyCount.current !== null && replies.length > replyCount.current) el.scrollTop = el.scrollHeight;
+    replyCount.current = replies.length;
   }, [replies]);
 
   // Ai đăng nhập cũng tham gia trả lời được (trừ khi góp ý đã đóng).
@@ -1026,8 +1030,9 @@ function FeedbackDetail({
   return (
     <div className="h-full flex flex-col min-h-0">
       {/* Header góp ý */}
-      {/* Phần đầu tối đa ~nửa khung (cuộn riêng) để luồng phản hồi không bị ép còn vài dòng */}
-      <div className="shrink-0 max-h-[45%] overflow-y-auto custom-scrollbar px-4 sm:px-6 lg:px-8 pt-4 lg:pt-6 pb-4 border-b border-hairline bg-white">
+      {/* Nội dung góp ý + luồng phản hồi cuộn chung một khung, kéo xuống đọc liền mạch (ô trả lời cố định dưới cùng) */}
+      <div ref={listRef} className="flex-1 min-h-0 overflow-y-auto custom-scrollbar">
+      <div className="px-4 sm:px-6 lg:px-8 pt-4 lg:pt-6 pb-4 border-b border-hairline bg-white">
         {editing ? (
           /* ---- Chế độ sửa góp ý ---- */
           <div className="space-y-3">
@@ -1113,7 +1118,7 @@ function FeedbackDetail({
       </div>
 
       {/* Luồng phản hồi */}
-      <div ref={listRef} className="flex-1 overflow-y-auto custom-scrollbar px-4 sm:px-6 lg:px-8 py-5 space-y-4">
+      <div className="px-4 sm:px-6 lg:px-8 py-5 space-y-4">
         <p className="overline">Phản hồi ({replies.length})</p>
         {replies.length === 0 ? (
           <p className="text-body-sm text-ink-400 py-4">Chưa có phản hồi nào. Hãy là người đầu tiên tham gia trao đổi.</p>
@@ -1210,6 +1215,7 @@ function FeedbackDetail({
             );
           })
         )}
+      </div>
       </div>
 
       {/* Ô phản hồi */}

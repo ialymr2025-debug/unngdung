@@ -849,133 +849,116 @@ export default function PortalManager() {
   const categories = PORTAL_CATEGORIES;
 
   return (
-    <div className="flex flex-col gap-8 pb-20">
-      <div className="flex justify-between items-center bg-white p-6 rounded-3xl border border-slate-100 shadow-sm">
+    <div className="flex flex-col gap-5 pb-20">
+      {/* Đầu trang: cùng kiểu với giao diện mới (thanh xanh, góc vuông nhẹ) */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white px-5 py-4 rounded-md border border-[#d7e3f1]">
         <div>
-          <h2 className="text-2xl font-black text-slate-900 tracking-tight">QUẢN LÝ CỔNG THÔNG TIN</h2>
-          <p className="text-xs text-slate-400 font-bold   mt-1">Hỗ trợ menu đa cấp (Cấp 1 - Cấp 2 - Cấp 3)</p>
+          <h2 className="text-[18px] font-extrabold text-[#0b4f9c] uppercase tracking-wide">Quản lý Cổng thông tin</h2>
+          <p className="text-[13px] text-slate-500 mt-0.5">Menu đa cấp: Cấp 1 (đầu mục) → Cấp 2 → Cấp 3 → Cấp 4</p>
         </div>
-        <button 
+        <button
           onClick={seedDefaultData}
           disabled={isSeeding}
-          className="flex items-center gap-2 px-6 py-2.5 rounded-xl bg-slate-100 text-slate-600 text-xs font-black transition-all hover:bg-slate-200 disabled:opacity-50"
+          className="self-start sm:self-auto flex items-center gap-2 px-4 py-2 rounded-md border border-slate-200 bg-white text-slate-600 text-[13px] font-semibold hover:bg-slate-50 disabled:opacity-50"
         >
           {isSeeding ? <RefreshCw size={14} className="animate-spin" /> : <RotateCcw size={14} />}
           Khởi tạo dữ liệu mẫu
         </button>
       </div>
 
-      <div className="grid grid-cols-1 gap-12">
-        {categories.map(cat => (
-          <div key={cat.id} className="space-y-6">
-            <div className="flex items-center justify-between border-b border-slate-100 pb-4 ml-2">
-              <h3 className="text-lg font-black   text-slate-700 flex items-center gap-3">
-                 <div className={`w-3 h-3 rounded-full bg-${cat.color}-500 shadow-lg shadow-${cat.color}-500/20`} />
-                 {cat.label}
+      {categories.map(cat => {
+        const list = items.filter(i => i.category === cat.id);
+        return (
+          <section key={cat.id} className="bg-white rounded-md border border-[#d7e3f1] overflow-hidden">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 bg-[#2f86e0] px-4 py-2.5">
+              <h3 className="text-[14px] font-bold uppercase text-white flex items-center gap-2">
+                <span className="text-[9px]">◆</span> {cat.label}
+                <span className="ml-1 px-2 py-0.5 rounded-full bg-white/20 text-[11px] font-semibold normal-case">{list.length} mục</span>
               </h3>
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 {copiedPortalItem && (
-                  <button 
+                  <button
                     onClick={() => pastePortalItem(cat.id as any)}
-                    className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-amber-500 text-white text-xs font-black shadow-lg shadow-amber-500/30 hover:scale-105 active:scale-95 transition-all"
+                    className="flex items-center gap-1.5 px-3 py-1.5 rounded bg-amber-400 text-amber-950 text-[12px] font-bold hover:bg-amber-300"
                     title={`Dán "${copiedPortalItem.title}" vào nhóm này`}
                   >
                     <ClipboardPaste size={14} /> Dán mục Cấp 1
                   </button>
                 )}
-                <button 
+                <button
                   onClick={() => startAdd(cat.id as any)}
-                  className={`flex items-center gap-2 px-6 py-2.5 rounded-xl text-white text-xs font-black transition-all ${
-                    cat.color === 'red' ? 'bg-red-600 shadow-red-600/30' : 
-                    cat.color === 'grn' ? 'bg-green-600 shadow-green-600/30' : 
-                    'bg-blue-600 shadow-blue-600/30'
-                  } shadow-xl hover:scale-105 active:scale-95`}
+                  className="flex items-center gap-1.5 px-3 py-1.5 rounded bg-white text-[#0b4f9c] text-[12px] font-bold hover:bg-blue-50"
                 >
-                  <Plus size={14} /> Thêm mục chính (Cấp 1)
+                  <Plus size={14} /> Thêm mục Cấp 1
                 </button>
               </div>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-              {items.filter(i => i.category === cat.id).map(item => (
-                <div key={item.id} className="bg-white p-6 rounded-[2.5rem] border border-slate-100 shadow-sm relative group hover:shadow-xl hover:-translate-y-1 transition-all overflow-hidden border-b-4 border-b-slate-50">
-                  <div className="flex items-start justify-between gap-3 mb-4">
-                    <div className="flex items-center gap-4 min-w-0 flex-1">
-                      <div className={`w-10 h-10 shrink-0 rounded-2xl flex items-center justify-center text-xs font-black shadow-inner ${
-                        item.color === 'red' ? 'bg-red-50 text-red-600' : 
-                        item.color === 'grn' ? 'bg-green-50 text-green-600' : 
-                        'bg-blue-50 text-blue-600'
-                      }`}>{item.num}</div>
+            {list.length === 0 ? (
+              <p className="px-4 py-6 text-center text-[13px] text-slate-400">Chưa có đầu mục nào trong nhóm này.</p>
+            ) : (
+              <ul className="divide-y divide-[#edf1f6]">
+                {list.map(item => (
+                  <li key={item.id} className="group flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-4 px-4 py-3 hover:bg-[#f5f9fe]">
+                    <div className="flex items-center gap-3 min-w-0 flex-1">
+                      <span className="shrink-0 min-w-9 h-9 px-1.5 rounded bg-[#eef5fd] text-[#0b4f9c] text-[12px] font-bold flex items-center justify-center">{item.num || '–'}</span>
                       <div className="min-w-0">
-                        <h4 className="font-black text-slate-800 text-[15px] leading-tight break-words">{item.title}</h4>
-                        {item.badge && (
-                          <span className="block truncate text-[13px] font-black text-slate-400 tracking-tighter" title={item.badge}>{item.badge}</span>
-                        )}
+                        <h4 className="text-[14.5px] font-semibold text-slate-800 leading-snug break-words">{item.title}</h4>
+                        <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[12.5px] text-slate-500 mt-0.5">
+                          {item.badge && <span className="truncate max-w-[240px]" title={item.badge}>{item.badge}</span>}
+                          {item.href ? (
+                            <span className="flex items-center gap-1 min-w-0 text-[#1d5fb0]">
+                              <ExternalLink size={12} className="shrink-0" />
+                              <span className="truncate max-w-[320px]" title={item.href}>{item.href}</span>
+                            </span>
+                          ) : (
+                            <span>{item.subItems?.length || 0} mục cấp 2</span>
+                          )}
+                        </div>
                       </div>
                     </div>
-                    <div className="flex gap-1 shrink-0">
-                      <button type="button" onClick={() => duplicatePortalItem(item)} className="p-2 bg-slate-50 text-slate-400 hover:text-green-600 rounded-xl transition-colors" title="Nhân bản mục này ngay">
+
+                    <div className="flex flex-wrap items-center gap-1.5 shrink-0 sm:opacity-70 group-hover:opacity-100">
+                      {copiedPortalItem && (
+                        <button
+                          type="button"
+                          onClick={() => pastePortalItemToPortalItemDirectly(item)}
+                          className="px-2.5 py-1.5 rounded border border-dashed border-blue-300 bg-blue-50 text-blue-700 text-[12px] font-semibold flex items-center gap-1 hover:bg-blue-100"
+                          title={`Dán mục Cấp 1 "${copiedPortalItem.title}" làm Cấp 2 vào "${item.title}"`}
+                        >
+                          <ClipboardPaste size={13} /> Dán Cấp 1 vào đây
+                        </button>
+                      )}
+                      {copiedSubItem && (
+                        <button
+                          type="button"
+                          onClick={() => pasteSubItemToPortalItemDirectly(item)}
+                          className="px-2.5 py-1.5 rounded border border-dashed border-amber-300 bg-amber-50 text-amber-700 text-[12px] font-semibold flex items-center gap-1 hover:bg-amber-100"
+                          title={`Dán mục Cấp 2 "${copiedSubItem.label || 'Mục'}" vào "${item.title}"`}
+                        >
+                          <ClipboardPaste size={13} /> Dán Cấp 2
+                        </button>
+                      )}
+                      <button type="button" onClick={() => startEdit(item)} className="px-2.5 py-1.5 rounded bg-[#2f86e0] text-white text-[12px] font-semibold flex items-center gap-1 hover:bg-[#1d6fc4]" title="Chỉnh sửa">
+                        <Edit2 size={13} /> Sửa
+                      </button>
+                      <button type="button" onClick={() => duplicatePortalItem(item)} className="p-2 rounded border border-slate-200 text-slate-500 hover:text-green-600 hover:border-green-300" title="Nhân bản mục này ngay">
                         <Copy size={14} />
                       </button>
-                      <button type="button" onClick={() => copyPortalItem(item)} className="p-2 bg-slate-50 text-slate-400 hover:text-amber-600 rounded-xl transition-colors" title="Copy vào bộ nhớ tạm">
+                      <button type="button" onClick={() => copyPortalItem(item)} className="p-2 rounded border border-slate-200 text-slate-500 hover:text-amber-600 hover:border-amber-300" title="Copy vào bộ nhớ tạm">
                         <ClipboardPaste size={14} />
                       </button>
-                      <button type="button" onClick={() => startEdit(item)} className="p-2 bg-slate-50 text-slate-400 hover:text-blue-600 rounded-xl transition-colors" title="Chỉnh sửa">
-                        <Edit2 size={14} />
-                      </button>
-                      <button type="button" onClick={() => handleDelete(item.id)} className="p-2 bg-slate-50 text-slate-400 hover:text-red-600 rounded-xl transition-colors" title="Xóa">
+                      <button type="button" onClick={() => handleDelete(item.id)} className="p-2 rounded border border-slate-200 text-slate-500 hover:text-red-600 hover:border-red-300" title="Xóa">
                         <Trash2 size={14} />
                       </button>
                     </div>
-                  </div>
-                  
-                  <div className="flex flex-col gap-1.5 mt-2">
-                    {item.href ? (
-                      <div className="text-[13px] text-slate-400 font-bold flex items-center gap-2 bg-slate-50/50 p-2 rounded-lg">
-                        <ExternalLink size={10} className="text-blue-500" /> 
-                        <span className="truncate">{item.href}</span>
-                      </div>
-                    ) : (
-                      <div className="flex items-center gap-2 px-2">
-                        <div className="flex -space-x-1.5 overflow-hidden">
-                          {item.subItems?.map((_, i) => (
-                            <div key={i} className="inline-block h-5 w-5 rounded-full ring-2 ring-white bg-slate-100 flex items-center justify-center text-[8px] font-black">{i+1}</div>
-                          ))}
-                        </div>
-                        <span className="text-[13px] text-slate-400 font-black  tracking-tighter">
-                          {item.subItems?.length || 0} mục cấp 2
-                        </span>
-                      </div>
-                    )}
-
-                    {copiedPortalItem && (
-                      <button
-                        type="button"
-                        onClick={() => pastePortalItemToPortalItemDirectly(item)}
-                        className="w-full mt-2 py-2 px-3 bg-blue-50 text-blue-700 hover:bg-blue-600 hover:text-white rounded-xl text-xs font-black flex items-center justify-center gap-1.5 transition-all border border-blue-300/60 border-dashed shadow-sm"
-                        title={`Dán mục Cấp 1 "${copiedPortalItem.title}" làm Cấp 2 vào "${item.title}"`}
-                      >
-                        <ClipboardPaste size={13} /> Dán Cấp 1 ("{copiedPortalItem.title}") vào đây
-                      </button>
-                    )}
-
-                    {copiedSubItem && (
-                      <button
-                        type="button"
-                        onClick={() => pasteSubItemToPortalItemDirectly(item)}
-                        className="w-full mt-2 py-2 px-3 bg-amber-50 text-amber-700 hover:bg-amber-500 hover:text-white rounded-xl text-xs font-black flex items-center justify-center gap-1.5 transition-all border border-amber-300/60 border-dashed shadow-sm"
-                        title={`Dán mục Cấp 2 "${copiedSubItem.label || 'Mục'}" vào "${item.title}"`}
-                      >
-                        <ClipboardPaste size={13} /> Dán Cấp 2 ("{copiedSubItem.label || 'Mục'}")
-                      </button>
-                    )}
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-        ))}
-      </div>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+        );
+      })}
 
       <AnimatePresence>
         {isEditing && (
@@ -983,83 +966,83 @@ export default function PortalManager() {
             <motion.div 
               initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
               onClick={() => setIsEditing(null)}
-              className="absolute inset-0 bg-slate-900/60 backdrop-blur-md"
+              className="absolute inset-0 bg-slate-900/50"
             />
             <motion.div 
               initial={{ scale: 0.95, opacity: 0, y: 30 }}
               animate={{ scale: 1, opacity: 1, y: 0 }}
               exit={{ scale: 0.95, opacity: 0, y: 20 }}
-              className="bg-white w-full max-w-3xl rounded-[3rem] shadow-2xl relative z-10 overflow-hidden flex flex-col max-h-[90vh]"
+              className="bg-white w-full max-w-3xl rounded-lg shadow-xl relative z-10 overflow-hidden flex flex-col max-h-[90vh]"
             >
-              <div className="p-8 border-b border-slate-50 flex items-center justify-between sticky top-0 bg-white z-20">
+              <div className="px-5 sm:px-6 py-4 border-b border-[#d7e3f1] flex items-center justify-between sticky top-0 bg-white z-20">
                 <div>
-                  <h3 className="text-xl font-black  tracking-tighter text-slate-900">
+                  <h3 className="text-[17px] font-bold text-[#0b4f9c] uppercase tracking-wide">
                     {isEditing === 'new' ? 'Cấu hình mục mới (Cấp 1)' : 'Chỉnh sửa mục chính'}
                   </h3>
-                  <p className="text-[13px] font-black text-slate-400  ">Cấp 1 là Accordion chính ngoài giao diện</p>
+                  <p className="text-[13px] font-semibold text-slate-400">Cấp 1 là Accordion chính ngoài giao diện</p>
                 </div>
                 <button onClick={() => setIsEditing(null)} className="p-3 hover:bg-slate-50 rounded-full transition-all hover:rotate-90">
                   <X size={20} />
                 </button>
               </div>
 
-              <div className="p-8 space-y-8 overflow-y-auto custom-scrollbar">
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
+              <div className="p-5 sm:p-6 space-y-5 overflow-y-auto custom-scrollbar">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
                   <div className="space-y-3">
-                    <label className="text-[13px] font-black   text-slate-400 ml-1">Số thứ tự hiển thị</label>
+                    <label className="text-[13px] font-semibold text-slate-600">Số thứ tự hiển thị</label>
                     <input 
                       type="text" 
                       value={editingItem.num || ''} 
                       placeholder="01, 02..."
                       onChange={e => setEditingItem({...editingItem, num: e.target.value})}
-                      className="w-full px-5 py-4 bg-slate-50 border border-slate-100 rounded-2xl text-sm font-black text-slate-900 focus:ring-4 focus:ring-blue-500/10 outline-none transition-all"
+                      className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-100 rounded-md text-sm font-medium text-slate-900 focus:ring-2 focus:ring-blue-500/10 outline-none transition-all"
                     />
                   </div>
                   <div className="space-y-3">
-                    <label className="text-[13px] font-black   text-slate-400 ml-1">Thứ tự sắp xếp (số)</label>
+                    <label className="text-[13px] font-semibold text-slate-600">Thứ tự sắp xếp (số)</label>
                     <input 
                       type="number" 
                       value={editingItem.order || 0} 
                       onChange={e => setEditingItem({...editingItem, order: parseInt(e.target.value)})}
-                      className="w-full px-5 py-4 bg-slate-50 border border-slate-100 rounded-2xl text-sm font-black text-slate-900 focus:ring-4 focus:ring-blue-500/10 outline-none transition-all"
+                      className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-100 rounded-md text-sm font-medium text-slate-900 focus:ring-2 focus:ring-blue-500/10 outline-none transition-all"
                     />
                   </div>
                 </div>
 
                 <div className="space-y-3">
-                  <label className="text-[13px] font-black   text-slate-400 ml-1">Tiêu đề mục (Cấp 1)</label>
+                  <label className="text-[13px] font-semibold text-slate-600">Tiêu đề mục (Cấp 1)</label>
                   <input 
                     type="text" 
                     placeholder="Nhập tiêu đề mục chính..."
                     value={editingItem.title || ''} 
                     onChange={e => setEditingItem({...editingItem, title: e.target.value})}
-                    className="w-full px-5 py-4 bg-slate-50 border border-slate-100 rounded-2xl text-base font-black text-slate-900 focus:ring-4 focus:ring-blue-500/10 outline-none transition-all"
+                    className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-100 rounded-md text-[15px] font-semibold text-slate-900 focus:ring-2 focus:ring-blue-500/10 outline-none transition-all"
                   />
                 </div>
 
-                <div className="grid grid-cols-2 gap-8">
+                <div className="grid grid-cols-2 gap-5">
                   <div className="space-y-3">
-                    <label className="text-[13px] font-black   text-slate-400 ml-1">Nhãn hiển thị (Badge)</label>
+                    <label className="text-[13px] font-semibold text-slate-600">Nhãn hiển thị (Badge)</label>
                     <input 
                       type="text" 
                       value={editingItem.badge || ''} 
                       placeholder="Link, 2 mục..."
                       onChange={e => setEditingItem({...editingItem, badge: e.target.value})}
-                      className="w-full px-5 py-4 bg-slate-50 border border-slate-100 rounded-2xl text-sm font-bold text-slate-900"
+                      className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-100 rounded-md text-sm font-bold text-slate-900"
                     />
                   </div>
                   <div className="space-y-3">
-                    <label className="text-[13px] font-black   text-slate-400 ml-1">Cấu trúc nội dung</label>
-                    <div className="flex p-1 bg-slate-100 rounded-2xl gap-1">
+                    <label className="text-[13px] font-semibold text-slate-600">Cấu trúc nội dung</label>
+                    <div className="flex p-1 bg-slate-100 rounded-md gap-1">
                       <button 
                         onClick={() => setEditingItem({...editingItem, href: '', subItems: []})}
-                        className={`flex-1 py-3 rounded-xl text-[13px] font-black  transition-all ${
+                        className={`flex-1 py-3 rounded-xl text-[13px] font-semibold  transition-all ${
                           !editingItem.subItems?.length ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-400'
                         }`}
                       >Link trực tiếp</button>
                       <button 
                          onClick={() => setEditingItem({...editingItem, href: undefined, subItems: editingItem.subItems?.length ? editingItem.subItems : [{icon:'📄', label:''}]})}
-                        className={`flex-1 py-3 rounded-xl text-[13px] font-black  transition-all ${
+                        className={`flex-1 py-3 rounded-xl text-[13px] font-semibold  transition-all ${
                           editingItem.subItems?.length ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-400'
                         }`}
                       >Đa cấp</button>
@@ -1068,15 +1051,15 @@ export default function PortalManager() {
                 </div>
 
                 {(!editingItem.subItems || editingItem.subItems.length === 0) ? (
-                  <div className="space-y-3 bg-blue-50/50 p-6 rounded-[2rem] border border-blue-100 shadow-inner">
-                    <label className="text-[13px] font-black   text-blue-400 ml-1">Đường dẫn trực tiếp (Cấp 1)</label>
+                  <div className="space-y-3 bg-blue-50/50 p-6 rounded-lg border border-blue-100 ">
+                    <label className="text-[13px] font-semibold text-blue-400 ml-1">Đường dẫn trực tiếp (Cấp 1)</label>
                     <div className="relative">
                       <input 
                         type="text" 
                         value={editingItem.href || ''} 
                         placeholder="https://..."
                         onChange={e => setEditingItem({...editingItem, href: e.target.value})}
-                        className="w-full px-5 py-4 bg-white border border-blue-100 rounded-2xl text-sm font-medium text-blue-900 focus:ring-4 focus:ring-blue-500/20 outline-none"
+                        className="w-full px-3.5 py-2.5 bg-white border border-blue-100 rounded-md text-sm font-medium text-blue-900 focus:ring-2 focus:ring-blue-500/20 outline-none"
                       />
                       <ExternalLink size={18} className="absolute right-5 top-1/2 -translate-y-1/2 text-blue-300" />
                     </div>
@@ -1086,14 +1069,14 @@ export default function PortalManager() {
                     <div className="flex items-center justify-between border-b border-slate-100 pb-3">
                       <div className="flex items-center gap-2">
                         <ChevronDown size={16} className="text-slate-400" />
-                        <label className="text-[13px] font-black   text-slate-600">Danh sách mục con cấp 2</label>
+                        <label className="text-[13px] font-semibold text-slate-600">Danh sách mục con cấp 2</label>
                       </div>
                       <div className="flex items-center gap-2">
                         {copiedPortalItem && (
                           <button 
                             type="button"
                             onClick={() => pastePortalItemAsSubItem()}
-                            className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-blue-600 text-white text-[13px] font-black  hover:scale-105 active:scale-95 transition-all shadow-md shadow-blue-600/20"
+                            className="flex items-center gap-1.5 px-3 py-1.5 rounded bg-[#2f86e0] text-white text-[13px] font-semibold hover:bg-[#1d6fc4] transition-colors"
                             title={`Dán mục Cấp 1 "${copiedPortalItem.title}" thành mục Cấp 2`}
                           >
                             <ClipboardPaste size={10} /> Dán Cấp 1 ({copiedPortalItem.title})
@@ -1103,7 +1086,7 @@ export default function PortalManager() {
                           <button 
                             type="button"
                             onClick={() => pasteSubItem()}
-                            className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-amber-500 text-white text-[13px] font-black  hover:scale-105 active:scale-95 transition-all shadow-md shadow-amber-500/20"
+                            className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-amber-500 text-white text-[13px] font-semibold hover:scale-105 active:scale-95 transition-all shadow-md shadow-amber-500/20"
                             title={`Dán mục cấp 2 "${copiedSubItem.label || 'Mục'}"`}
                           >
                             <ClipboardPaste size={10} /> Dán Cấp 2 ({copiedSubItem.label || 'Mục'})
@@ -1112,15 +1095,15 @@ export default function PortalManager() {
                         <button 
                           type="button"
                           onClick={addSubItem}
-                          className="flex items-center gap-1.5 px-4 py-1.5 rounded-full bg-slate-900 text-white text-[13px] font-black  hover:scale-105 active:scale-95 transition-all"
+                          className="flex items-center gap-1.5 px-4 py-1.5 rounded bg-[#0b4f9c] text-white text-[13px] font-semibold hover:bg-[#083d7a] transition-colors"
                         > <Plus size={10} /> Thêm cấp 2</button>
                       </div>
                     </div>
                     
-                    <div className="space-y-8">
+                    <div className="space-y-5">
                       {editingItem.subItems.map((sub, idx) => (
-                        <div key={idx} className="bg-slate-50/70 p-6 rounded-[2.5rem] border border-slate-200/60 relative group-sub shadow-sm">
-                          <div className="absolute -top-3 left-6 px-3 py-1 bg-white border border-slate-200 rounded-lg text-[13px] font-black text-slate-400   shadow-sm">
+                        <div key={idx} className="bg-slate-50/70 p-6 rounded-lg border border-slate-200/60 relative group-sub shadow-sm">
+                          <div className="absolute -top-3 left-6 px-3 py-1 bg-white border border-slate-200 rounded-lg text-[13px] font-semibold text-slate-400 shadow-sm">
                             Mục cấp 2 #{idx + 1}
                           </div>
                           
@@ -1130,16 +1113,16 @@ export default function PortalManager() {
                                 type="text" 
                                 value={sub.icon} 
                                 onChange={e => updateSubItem(idx, 'icon', e.target.value)}
-                                className="w-12 h-12 text-center bg-white border border-slate-200 rounded-2xl text-lg shadow-sm"
+                                className="w-12 h-12 text-center bg-white border border-slate-200 rounded-md text-lg shadow-sm"
                               />
                               <input 
                                 type="text" 
                                 placeholder="Tiêu đề mục cấp 2..."
                                 value={sub.label} 
                                 onChange={e => updateSubItem(idx, 'label', e.target.value)}
-                                className="flex-1 bg-white border border-slate-200 rounded-2xl px-5 h-12 text-sm font-black text-slate-900 focus:ring-4 focus:ring-blue-500/10 outline-none shadow-sm"
+                                className="flex-1 bg-white border border-slate-200 rounded-md px-5 h-12 text-sm font-medium text-slate-900 focus:ring-2 focus:ring-blue-500/10 outline-none shadow-sm"
                               />
-                              <div className="flex items-center gap-1 bg-white border border-slate-200 rounded-2xl px-2 h-12 shadow-sm">
+                              <div className="flex items-center gap-1 bg-white border border-slate-200 rounded-md px-2 h-12 shadow-sm">
                                 <button
                                   type="button"
                                   onClick={() => duplicateSubItem(idx)}
@@ -1192,7 +1175,7 @@ export default function PortalManager() {
                             </div>
 
                             <div className="flex items-center gap-4 px-2">
-                                <label className="text-[13px] font-black text-slate-400  ">Loại cấp 2:</label>
+                                <label className="text-[13px] font-semibold text-slate-400">Loại cấp 2:</label>
                                 <div className="flex gap-4">
                                     <label className="flex items-center gap-2 cursor-pointer">
                                         <input 
@@ -1224,14 +1207,14 @@ export default function PortalManager() {
                                   placeholder="Đường dẫn mục cấp 2 (Link)..."
                                   value={sub.href || ''} 
                                   onChange={e => updateSubItem(idx, 'href', e.target.value)}
-                                  className="w-full bg-white border border-slate-200 rounded-2xl px-5 h-11 text-xs text-blue-900 font-bold shadow-sm"
+                                  className="w-full bg-white border border-slate-200 rounded-md px-5 h-11 text-xs text-blue-900 font-bold shadow-sm"
                                 />
                                 <ExternalLink size={14} className="absolute right-4 top-1/2 -translate-y-1/2 text-slate-200" />
                               </div>
                             ) : (
                                 <div className="ml-8 space-y-4 pt-2 border-l-2 border-slate-200 pl-6">
                                     <div className="flex items-center justify-between">
-                                        <span className="text-[13px] font-black text-slate-400   flex items-center gap-2">
+                                        <span className="text-[13px] font-semibold text-slate-400 flex items-center gap-2">
                                             <Layers size={10} /> Danh sách cấp 3
                                         </span>
                                         <div className="flex items-center gap-2">
@@ -1239,7 +1222,7 @@ export default function PortalManager() {
                                                 <button
                                                     type="button"
                                                     onClick={() => pasteChildItem(idx)}
-                                                    className="text-[13px] font-black text-amber-600 bg-amber-50 px-2.5 py-1 rounded-full  hover:bg-amber-100 transition-colors flex items-center gap-1"
+                                                    className="text-[13px] font-semibold text-amber-600 bg-amber-50 px-2.5 py-1 rounded-full hover:bg-amber-100 transition-colors flex items-center gap-1"
                                                     title={`Dán mục cấp 3 "${copiedChildItem.label || 'Mục'}"`}
                                                 >
                                                     <ClipboardPaste size={9} /> Dán Cấp 3
@@ -1248,13 +1231,13 @@ export default function PortalManager() {
                                             <button 
                                                 type="button"
                                                 onClick={() => addChildItem(idx)}
-                                                className="text-[13px] font-black text-blue-600  hover:underline"
+                                                className="text-[13px] font-semibold text-blue-600 hover:underline"
                                             >+ Thêm cấp 3</button>
                                         </div>
                                     </div>
                                     <div className="space-y-4">
                                         {sub.childItems.map((child, cIdx) => (
-                                            <div key={cIdx} className="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs space-y-3 relative">
+                                            <div key={cIdx} className="bg-white p-4 rounded-md border border-slate-200 shadow-xs space-y-3 relative">
                                                 <div className="flex items-center gap-2">
                                                     <input 
                                                         type="text" 
@@ -1267,7 +1250,7 @@ export default function PortalManager() {
                                                         placeholder="Tiêu đề cấp 3..."
                                                         value={child.label} 
                                                         onChange={e => updateChildItem(idx, cIdx, 'label', e.target.value)}
-                                                        className="flex-1 bg-slate-50 border border-slate-200 rounded-lg px-3 py-1 text-[13px] font-black text-slate-900 outline-none"
+                                                        className="flex-1 bg-slate-50 border border-slate-200 rounded-lg px-3 py-1 text-[13px] font-semibold text-slate-900 outline-none"
                                                     />
                                                     <div className="flex items-center gap-0.5 bg-slate-50 border border-slate-200 rounded-lg px-1 py-0.5">
                                                         <button
@@ -1334,7 +1317,7 @@ export default function PortalManager() {
                                                 </div>
 
                                                 <div className="flex items-center gap-4 px-1.5">
-                                                    <label className="text-[8px] font-black text-slate-400  ">Loại cấp 3:</label>
+                                                    <label className="text-[11px] font-semibold text-slate-400">Loại cấp 3:</label>
                                                     <div className="flex gap-4">
                                                         <label className="flex items-center gap-1.5 cursor-pointer">
                                                             <input 
@@ -1374,7 +1357,7 @@ export default function PortalManager() {
                                                 ) : (
                                                   <div className="ml-4 space-y-3 pt-2 border-l-2 border-slate-200 pl-4 bg-slate-50/50 p-3 rounded-xl border border-slate-200/50">
                                                     <div className="flex items-center justify-between">
-                                                      <span className="text-[8px] font-black text-slate-400   flex items-center gap-1.5">
+                                                      <span className="text-[11px] font-semibold text-slate-400 flex items-center gap-1.5">
                                                         <Layers size={9} /> Danh sách cấp 4
                                                       </span>
                                                       <div className="flex items-center gap-2">
@@ -1382,7 +1365,7 @@ export default function PortalManager() {
                                                           <button
                                                             type="button"
                                                             onClick={() => pasteGrandChildItem(idx, cIdx)}
-                                                            className="text-[8px] font-black text-amber-600 bg-amber-50 px-2 py-0.5 rounded-full  hover:bg-amber-100 transition-colors flex items-center gap-1"
+                                                            className="text-[11px] font-semibold text-amber-600 bg-amber-50 px-2 py-0.5 rounded-full hover:bg-amber-100 transition-colors flex items-center gap-1"
                                                             title={`Dán mục cấp 4 "${copiedGrandChildItem.label || 'Mục'}"`}
                                                           >
                                                             <ClipboardPaste size={8} /> Dán cấp 4
@@ -1391,7 +1374,7 @@ export default function PortalManager() {
                                                         <button 
                                                           type="button"
                                                           onClick={() => addGrandChildItem(idx, cIdx)}
-                                                          className="text-[13px] font-black text-purple-600  hover:underline"
+                                                          className="text-[13px] font-semibold text-purple-600 hover:underline"
                                                         >+ Thêm cấp 4</button>
                                                       </div>
                                                     </div>
@@ -1409,7 +1392,7 @@ export default function PortalManager() {
                                                             placeholder="Tiêu đề cấp 4..."
                                                             value={grand.label} 
                                                             onChange={e => updateGrandChildItem(idx, cIdx, gIdx, 'label', e.target.value)}
-                                                            className="flex-1 bg-slate-50 border border-slate-100 rounded-md px-2 py-1 text-[13px] font-black text-slate-900 outline-none"
+                                                            className="flex-1 bg-slate-50 border border-slate-100 rounded-md px-2 py-1 text-[13px] font-semibold text-slate-900 outline-none"
                                                           />
                                                           <input 
                                                             type="text" 
@@ -1489,14 +1472,14 @@ export default function PortalManager() {
                 )}
               </div>
 
-              <div className="p-8 border-t border-slate-50 bg-slate-50/50 flex gap-4 sticky bottom-0 z-20">
+              <div className="px-5 sm:px-6 py-4 border-t border-[#d7e3f1] bg-[#f5f9fe] flex gap-3 sticky bottom-0 z-20">
                 <button 
                   onClick={() => setIsEditing(null)}
-                  className="flex-1 py-4 rounded-2xl text-sm font-black text-slate-500 bg-white border border-slate-200 hover:bg-slate-50 transition-all active:scale-95"
+                  className="flex-1 py-3 rounded-md text-sm font-semibold text-slate-600 bg-white border border-slate-200 hover:bg-slate-50 transition-colors"
                 >Hủy bỏ</button>
                 <button 
                   onClick={handleSave}
-                  className="flex-1 py-4 rounded-2xl text-sm font-black text-white bg-slate-900 shadow-2xl shadow-slate-900/20 hover:scale-[1.02] active:scale-95 transition-all"
+                  className="flex-1 py-3 rounded-md text-sm font-semibold text-white bg-[#2f86e0] hover:bg-[#1d6fc4] transition-colors"
                 >Cập nhật nội dung</button>
               </div>
             </motion.div>
@@ -1511,7 +1494,7 @@ export default function PortalManager() {
             initial={{ opacity: 0, y: 30 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: 30 }}
-            className="fixed bottom-6 left-6 z-50 bg-slate-900 text-white px-5 py-3.5 rounded-2xl shadow-2xl border border-amber-500/40 flex items-center gap-4 text-xs font-bold max-w-xl"
+            className="fixed bottom-6 left-6 z-50 bg-slate-900 text-white px-5 py-3.5 rounded-md shadow-xl border border-amber-500/40 flex items-center gap-4 text-xs font-bold max-w-xl"
           >
             <div className="flex items-center gap-2 text-amber-400 shrink-0">
               <ClipboardPaste size={16} className="animate-bounce" />
@@ -1536,7 +1519,7 @@ export default function PortalManager() {
                 setCopiedGrandChildItem(null);
                 showToast("Đã xóa bộ nhớ tạm");
               }}
-              className="px-2.5 py-1 bg-red-500/20 text-red-300 hover:bg-red-500 hover:text-white rounded-lg text-[13px]  font-black transition-colors shrink-0"
+              className="px-2.5 py-1 bg-red-500/20 text-red-300 hover:bg-red-500 hover:text-white rounded-lg text-[13px] font-semibold transition-colors shrink-0"
             >
               Hủy
             </button>
@@ -1551,7 +1534,7 @@ export default function PortalManager() {
             initial={{ opacity: 0, y: 20, scale: 0.95 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 20, scale: 0.95 }}
-            className="fixed bottom-6 right-6 z-50 bg-slate-900/95 text-white backdrop-blur-md px-5 py-3 rounded-2xl shadow-2xl border border-slate-700/50 flex items-center gap-3 text-xs font-bold"
+            className="fixed bottom-6 right-6 z-50 bg-slate-900/95 text-white backdrop-blur-md px-5 py-3 rounded-md shadow-xl border border-slate-700/50 flex items-center gap-3 text-xs font-bold"
           >
             <div className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
             <span>{toastMessage}</span>
