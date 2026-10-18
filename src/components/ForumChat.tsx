@@ -15,6 +15,7 @@ import {
   CornerDownRight,
   Circle,
   ImagePlus,
+  Paperclip,
   Loader2,
   Film,
   Pencil,
@@ -41,7 +42,7 @@ import {
 } from '../lib/fireshim';
 import { supabase } from '../lib/supabase';
 import { cn } from '../lib/utils';
-import { FORUM_MEDIA_TTL_DAYS } from '../constants';
+import { FEEDBACK_FILE_TTL_DAYS, FORUM_MEDIA_TTL_DAYS } from '../constants';
 import { SurveyBoard } from './SurveyBoard';
 
 interface ForumNotif {
@@ -187,10 +188,10 @@ function fileExt(name: string): string {
 }
 // Tệp quá hạn đã bị dọn khỏi Storage — không cần gọi mạng, cứ tính theo tuổi
 // tin nhắn rồi báo cho người dùng biết.
-function isMediaExpired(createdAt: any): boolean {
+function isMediaExpired(createdAt: any, days = FORUM_MEDIA_TTL_DAYS): boolean {
   const d = tsToDate(createdAt);
   if (!d) return false;
-  return Date.now() - d.getTime() > FORUM_MEDIA_TTL_DAYS * 24 * 60 * 60 * 1000;
+  return Date.now() - d.getTime() > days * 24 * 60 * 60 * 1000;
 }
 function fmtSize(bytes?: number | null): string {
   if (!bytes || bytes <= 0) return '';
@@ -895,6 +896,10 @@ function FeedbackDetail({
   const [replyDraft, setReplyDraft] = useState('');
   const [savingReply, setSavingReply] = useState(false);
   const [replyErr, setReplyErr] = useState('');
+  // Tệp đính kèm khi trả lời: chỉ Word, Excel, PDF.
+  const [replyFile, setReplyFile] = useState<File | null>(null);
+  const [fileErr, setFileErr] = useState('');
+  const replyFileRef = useRef<HTMLInputElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
   const meta = STATUS_META[(thread.status as FeedbackStatus) || 'open'];
 
@@ -976,7 +981,9 @@ function FeedbackDetail({
   const removeReply = async (id: string) => {
     if (!window.confirm('Xoá phản hồi này? Thao tác không khôi phục được.')) return;
     try {
+      const path = replies.find((r) => r.id === id)?.mediaPath;
       await deleteDoc(doc(db, 'feedback_threads', thread.id, 'replies', id));
+      if (path) supabase.storage.from(FORUM_BUCKET).remove([path]).catch(() => {});
     } catch (e) {
       console.error('Delete reply failed:', e);
     }
@@ -993,27 +1000,58 @@ function FeedbackDetail({
     }
   };
 
+  const pickReplyFile = (f: File | null) => {
+    setFileErr('');
+    if (!f) { setReplyFile(null); return; }
+    if (!DOC_EXTS.includes(fileExt(f.name))) { setFileErr('Chỉ đính kèm được tệp Word, Excel hoặc PDF.'); return; }
+    if (f.size > MAX_MEDIA_BYTES) { setFileErr('Tệp quá lớn (tối đa 50MB).'); return; }
+    setReplyFile(f);
+  };
+  const clearReplyFile = () => { setReplyFile(null); if (replyFileRef.current) replyFileRef.current.value = ''; };
+
   const sendReply = async () => {
     const body = text.trim();
-    if (!body || sending || !canReply) return;
+    if ((!body && !replyFile) || sending || !canReply) return;
     setSending(true);
+    setFileErr('');
+    let uploaded: string | null = null;
     try {
-      await addDoc(collection(db, 'feedback_threads', thread.id, 'replies'), {
-        text: body.slice(0, 4000),
+      const row: Record<string, unknown> = {
+        text: body ? body.slice(0, 4000) : null,
         authorId: user.uid,
         authorName: user.displayName || user.email?.split('@')[0] || 'Ẩn danh',
         authorEmail: user.email || '',
         isAdmin,
         createdAt: serverTimestamp(),
-      });
+      };
+      if (replyFile) {
+        // Thư mục đầu là uid người gửi (policy Storage của bucket forum-media).
+        const path = `${user.uid}/feedback/${Date.now()}_${Math.random().toString(36).slice(2, 8)}.${fileExt(replyFile.name).slice(0, 8)}`;
+        const { error: upErr } = await supabase.storage.from(FORUM_BUCKET).upload(path, replyFile, {
+          contentType: replyFile.type || 'application/octet-stream', upsert: false,
+        });
+        if (upErr) throw new Error('Tải tệp thất bại: ' + (upErr.message || 'không rõ'));
+        uploaded = path;
+        row.mediaPath = path;
+        row.mediaName = replyFile.name.slice(0, 200);
+        row.mediaSize = replyFile.size;
+      }
+      await addDoc(collection(db, 'feedback_threads', thread.id, 'replies'), row);
       // Admin phản hồi -> đánh dấu đã phản hồi (gửi lại thông tin cho người tạo)
       if (isAdmin && thread.status === 'open') {
         await updateDoc(doc(db, 'feedback_threads', thread.id), { status: 'answered', updatedAt: serverTimestamp() });
       }
       logActivity?.('Phản hồi góp ý', `"${(thread.title || '').slice(0, 80)}"`);
       setText('');
-    } catch (e) {
+      clearReplyFile();
+    } catch (e: any) {
       console.error('Reply failed:', e);
+      if (uploaded) supabase.storage.from(FORUM_BUCKET).remove([uploaded]).catch(() => {});
+      const m = e?.message || '';
+      // Chưa chạy supabase/sql/feedback-reply-files.sql thì thiếu cột media.
+      setFileErr(/media(Path|Name|Size)|null value in column "text"/i.test(m)
+        ? 'Chưa bật đính kèm tệp cho góp ý trên Supabase (chạy feedback-reply-files.sql). Phản hồi chưa được gửi.'
+        : m || 'Gửi phản hồi thất bại.');
     } finally {
       setSending(false);
     }
@@ -1192,11 +1230,23 @@ function FeedbackDetail({
                           </button>
                         </div>
                       )}
-                      <div className={cn(
-                        'px-4 py-2.5 rounded-lg text-body-sm whitespace-pre-wrap break-words',
-                        r.isAdmin ? 'bg-brand-50 border border-brand-100 text-ink-800' : 'bg-white border border-ink-200 text-ink-800'
-                      )}>
-                        {r.text}
+                      <div className={cn('flex flex-col gap-1.5 min-w-0', mine && 'items-end')}>
+                        {r.mediaPath && (isMediaExpired(r.createdAt, FEEDBACK_FILE_TTL_DAYS) ? (
+                          <div className="flex items-center gap-2 px-3.5 py-2.5 rounded-lg bg-ink-50 border border-dashed border-ink-300 text-caption text-ink-400">
+                            <Clock size={14} className="shrink-0" />
+                            <span>{r.mediaName ? `“${r.mediaName}” — ` : ''}tệp đã hết hạn sau {FEEDBACK_FILE_TTL_DAYS} ngày</span>
+                          </div>
+                        ) : (
+                          <ForumMedia path={r.mediaPath} type="file" name={r.mediaName} size={r.mediaSize} />
+                        ))}
+                        {r.text && (
+                          <div className={cn(
+                            'px-4 py-2.5 rounded-lg text-body-sm whitespace-pre-wrap break-words',
+                            r.isAdmin ? 'bg-brand-50 border border-brand-100 text-ink-800' : 'bg-white border border-ink-200 text-ink-800'
+                          )}>
+                            {r.text}
+                          </div>
+                        )}
                       </div>
                       {!mine && isAdmin && (
                         /* Admin chỉ được XOÁ phản hồi của người khác, không sửa lời họ */
@@ -1220,8 +1270,27 @@ function FeedbackDetail({
 
       {/* Ô phản hồi */}
       {canReply && thread.status !== 'closed' ? (
-        <div className="shrink-0 px-4 sm:px-6 lg:px-8 py-4 border-t border-hairline bg-white">
+        <div className="shrink-0 px-4 sm:px-6 lg:px-8 py-4 border-t border-hairline bg-white space-y-2">
+          {fileErr && <div className="text-[12px] text-danger bg-danger/5 border border-danger/20 rounded-md px-3 py-1.5">{fileErr}</div>}
+          {replyFile && (
+            <div className="flex items-center gap-2 bg-brand-50 border border-brand-200 rounded-md px-3 py-2 text-[13px] text-brand-800">
+              <FileText size={15} className="shrink-0" />
+              <span className="truncate flex-1">{replyFile.name}</span>
+              <span className="text-brand-500 shrink-0">{fmtSize(replyFile.size)}</span>
+              <button onClick={clearReplyFile} className="p-0.5 hover:text-danger shrink-0" title="Bỏ tệp"><X size={14} /></button>
+            </div>
+          )}
           <div className="flex items-end gap-2 bg-white border border-ink-200 rounded-lg p-2">
+            <input ref={replyFileRef} type="file" accept={DOC_ACCEPT} className="hidden" onChange={(e) => pickReplyFile(e.target.files?.[0] || null)} />
+            <button
+              onClick={() => replyFileRef.current?.click()}
+              disabled={sending}
+              className="h-10 w-10 shrink-0 flex items-center justify-center rounded-md text-ink-500 hover:text-brand-600 hover:bg-brand-50 transition-colors disabled:opacity-40"
+              title={`Đính kèm Word, Excel hoặc PDF (≤50MB, tự xoá sau ${FEEDBACK_FILE_TTL_DAYS} ngày)`}
+              aria-label="Đính kèm tệp"
+            >
+              <Paperclip size={18} />
+            </button>
             <textarea
               value={text}
               onChange={(e) => setText(e.target.value)}
@@ -1230,8 +1299,8 @@ function FeedbackDetail({
               placeholder={isAdmin ? 'Phản hồi cho người góp ý…' : 'Tham gia trao đổi…'}
               className="flex-1 resize-none max-h-28 px-3 py-2 text-body-sm text-ink-800 bg-transparent outline-none placeholder:text-ink-400"
             />
-            <button onClick={sendReply} disabled={!text.trim() || sending} className="ui-btn ui-btn-primary h-10 px-4 disabled:opacity-40 disabled:cursor-not-allowed">
-              <Send size={16} /> Gửi
+            <button onClick={sendReply} disabled={(!text.trim() && !replyFile) || sending} className="ui-btn ui-btn-primary h-10 px-4 disabled:opacity-40 disabled:cursor-not-allowed">
+              {sending && replyFile ? <><Loader2 size={16} className="animate-spin" /> Đang tải…</> : <><Send size={16} /> Gửi</>}
             </button>
           </div>
         </div>
