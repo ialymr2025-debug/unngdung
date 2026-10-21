@@ -72,13 +72,13 @@ export function ClassicLayout(props: Props) {
     <div className="flex-1 overflow-y-auto custom-scrollbar bg-[#eef2f7]">
       <div className="w-full bg-white">
         {/* Banner (ẩn ở trang Thông báo để khung trao đổi đủ cao) */}
-        {!fullPage && <div className="relative h-[96px] sm:h-[260px] overflow-hidden">
+        {!fullPage && <div className="relative h-[96px] sm:h-[150px] xl:h-[210px] 2xl:h-[260px] overflow-hidden">
           <HeroVideo src="/videos/ialy-0041.mp4" poster="/videos/ialy-0041.jpg" />
           <div className="absolute inset-0 bg-gradient-to-r from-white/85 via-white/30 to-transparent" />
           <div className="relative h-full flex items-center gap-3 sm:gap-5 px-4 sm:px-8">
             <div className="leading-tight">
-              <div className="font-display font-extrabold text-[#1b3f94] text-[15px] leading-snug sm:text-[30px] tracking-wide uppercase">Cổng thông tin &amp; tiện ích vận hành Ialy</div>
-              <div className="font-bold text-[#c8102e] text-[12px] sm:text-[18px] uppercase mt-0.5 sm:mt-1">Phân xưởng Vận hành Ialy</div>
+              <div className="font-display font-extrabold text-[#1b3f94] text-[15px] leading-snug sm:text-[24px] xl:text-[28px] 2xl:text-[30px] tracking-wide uppercase">Cổng thông tin &amp; tiện ích vận hành Ialy</div>
+              <div className="font-bold text-[#c8102e] text-[12px] sm:text-[16px] 2xl:text-[18px] uppercase mt-0.5 sm:mt-1">Phân xưởng Vận hành Ialy</div>
             </div>
           </div>
         </div>}
@@ -89,13 +89,13 @@ export function ClassicLayout(props: Props) {
             <Home size={18} />
           </button>
           {/* Máy tính: các mục trên một hàng */}
-          <div className="hidden lg:flex flex-1 min-w-0 items-center overflow-x-auto custom-scrollbar">
+          <div className="hidden xl:flex flex-1 min-w-0 items-center overflow-x-auto custom-scrollbar">
             {menu.map((m, i) => (
               <div key={m.key} className="flex items-center shrink-0">
                 {i > 0 && <span className="text-white/70 select-none">|</span>}
                 <button
                   onClick={m.go}
-                  className={cn('relative px-3 py-3 text-[12.5px] font-bold uppercase text-white whitespace-nowrap hover:bg-white/15', m.active && 'bg-white/20')}
+                  className={cn('relative px-2 2xl:px-3 py-3 text-[12px] 2xl:text-[12.5px] font-bold uppercase text-white whitespace-nowrap hover:bg-white/15', m.active && 'bg-white/20')}
                 >
                   {m.label}
                   {!!m.badge && <span className="ml-1.5 inline-flex min-w-5 h-5 px-1 rounded-full bg-[#ff6a13] text-[11px] items-center justify-center">{m.badge}</span>}
@@ -104,22 +104,22 @@ export function ClassicLayout(props: Props) {
             ))}
           </div>
           {/* Điện thoại: tên mục đang xem + nút ☰ mở danh sách */}
-          <button onClick={() => setNavOpen((o) => !o)} className="lg:hidden flex-1 min-w-0 flex items-center gap-2 px-1 py-2 text-left text-white" aria-expanded={navOpen}>
+          <button onClick={() => setNavOpen((o) => !o)} className="xl:hidden flex-1 min-w-0 flex items-center gap-2 px-1 py-2 text-left text-white" aria-expanded={navOpen}>
             <span className="truncate text-[13px] font-bold uppercase">{current?.label || 'Trang chủ'}</span>
             {!!badgeCount && <span className="shrink-0 inline-flex min-w-5 h-5 px-1 rounded-full bg-[#ff6a13] text-[11px] font-bold items-center justify-center">{badgeCount}</span>}
             <span className="ml-auto shrink-0 w-9 h-9 rounded flex items-center justify-center bg-white/15">{navOpen ? <X size={18} /> : <Menu size={18} />}</span>
           </button>
           <div className="flex items-center shrink-0 pr-2 gap-1">
-            <button onClick={props.onSwitchLayout} className="flex items-center gap-1.5 px-2.5 lg:px-3 py-2 rounded text-[12px] font-bold text-white bg-white/15 hover:bg-white/25 whitespace-nowrap" title="Quay lại giao diện cũ">
-              <Undo2 size={14} /> <span className="hidden lg:inline">Giao diện cũ</span>
+            <button onClick={props.onSwitchLayout} className="flex items-center gap-1.5 px-2.5 2xl:px-3 py-2 rounded text-[12px] font-bold text-white bg-white/15 hover:bg-white/25 whitespace-nowrap" title="Quay lại giao diện cũ">
+              <Undo2 size={14} /> <span className="hidden 2xl:inline">Giao diện cũ</span>
             </button>
             <AccountMenu name={userName} account={props.account} isAdmin={isAdmin}
               onProfile={props.onOpenProfile} onPassword={props.onOpenChangePassword} onSignOut={props.onSignOut} />
           </div>
           {navOpen && (
             <>
-              <div className="lg:hidden fixed inset-0 z-[230]" onClick={() => setNavOpen(false)} />
-              <ul className="lg:hidden absolute left-0 right-0 top-full z-[235] bg-white border-b border-[#d7e3f1] shadow-lg">
+              <div className="xl:hidden fixed inset-0 z-[230]" onClick={() => setNavOpen(false)} />
+              <ul className="xl:hidden absolute left-0 right-0 top-full z-[235] bg-white border-b border-[#d7e3f1] shadow-lg">
                 {menu.map((m) => (
                   <li key={m.key}>
                     <button
@@ -140,18 +140,18 @@ export function ClassicLayout(props: Props) {
           // Thông báo / Góp ý / Khảo sát: chiếm trọn bề ngang như giao diện cũ, không có hai cột danh mục.
           <main className="min-w-0">{children}</main>
         ) : (
-        <div className="grid grid-cols-1 lg:grid-cols-[260px_minmax(0,1fr)_280px] 2xl:grid-cols-[300px_minmax(0,1fr)_320px] gap-3 p-2 sm:p-3">
+        <div className="grid grid-cols-1 xl:grid-cols-[250px_minmax(0,1fr)_260px] 2xl:grid-cols-[300px_minmax(0,1fr)_320px] gap-3 p-2 sm:p-3">
           {/* Nội dung giữa (trên điện thoại hiện trước) */}
-          <main className="min-w-0 lg:order-2 lg:border border-[#d7e3f1] bg-[#f7f9fc] p-1 sm:p-5">
+          <main className="min-w-0 xl:order-2 sm:border border-[#d7e3f1] bg-[#f7f9fc] p-1 sm:p-4 2xl:p-5">
             {/* Ô tìm nhanh giống giao diện cũ: đầu mục + quy trình/tài liệu trên OneDrive */}
             {view !== 'admin' && <div className="mb-4"><PortalSearch items={items} /></div>}
             {view === 'portal' && cat ? <CatContent cat={cat} items={items} /> : children}
           </main>
-          {/* Hai cột danh mục: chỉ máy tính (điện thoại đã có các nhóm trong menu ☰) */}
-          <aside className="hidden lg:block lg:order-1 space-y-3">
+          {/* Hai cột danh mục: chỉ màn ≥1280px (màn hẹp hơn đã có các nhóm trong menu ☰) */}
+          <aside className="hidden xl:block xl:order-1 space-y-3">
             {LEFT_CATS.map((c) => <CatBox key={c} cat={c} items={items} />)}
           </aside>
-          <aside className="hidden lg:block lg:order-3 space-y-3">
+          <aside className="hidden xl:block xl:order-3 space-y-3">
             {RIGHT_CATS.map((c) => <CatBox key={c} cat={c} items={items} />)}
           </aside>
         </div>
@@ -175,7 +175,7 @@ function AccountMenu({ name, account, isAdmin, onProfile, onPassword, onSignOut 
     <div className="relative">
       <button onClick={() => setOpen((o) => !o)} className="flex items-center gap-2 pl-1 pr-2 py-1 rounded hover:bg-white/15 text-white" aria-label="Tài khoản">
         <span className="w-8 h-8 rounded-full bg-white text-[#1d6fc4] flex items-center justify-center text-[13px] font-bold">{(name || account || '?')[0].toUpperCase()}</span>
-        <span className="hidden md:flex flex-col items-start leading-tight text-left">
+        <span className="hidden md:flex xl:hidden 2xl:flex flex-col items-start leading-tight text-left">
           <span className="text-[12.5px] font-bold">{name}</span>
           <span className="text-[11px] text-white/75">@{account}</span>
         </span>
