@@ -99,7 +99,7 @@ function useDefectSummary() {
 export function DashboardView({ subTab, onSubTabChange }: { subTab: DashboardSubTab; onSubTabChange: (t: DashboardSubTab) => void }) {
   const isDefects = subTab === 'equipment-defects';
   return (
-    <div className={cn('flex-1 flex flex-col min-h-0', !isDefects ? 'space-y-12' : 'overflow-hidden')}>
+    <div className={cn('@container flex-1 flex flex-col min-h-0', !isDefects ? 'space-y-12' : 'overflow-hidden')}>
       <div className={cn('flex bg-ink-100 p-1 rounded-lg w-fit shrink-0 border border-ink-200', isDefects && 'mb-4 mx-6 mt-4 md:mx-10 md:mt-6')}>
         {DASHBOARD_SUB_TABS.map((tab) => (
           <button
@@ -136,7 +136,7 @@ function OperationCharts() {
   const [group, setGroup] = useState<'prod' | 'env'>('prod');
   return (
     <>
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+      <div className="flex flex-col @2xl:flex-row @2xl:items-center justify-between gap-4">
         <div>
           <p data-reveal className="text-body text-ink-500 flex items-center gap-2">
             <RefreshCw size={15} className="text-brand-500" />
@@ -165,7 +165,7 @@ function OperationCharts() {
         <span data-reveal className="section-rule mt-4" />
       </div>
 
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
+      <div className="grid grid-cols-2 @3xl:grid-cols-4 gap-4 @3xl:gap-6 mb-8">
         {[
           { label: 'Tổng phát hiện', value: totals.total, tone: 'text-ink-800' },
           { label: 'Đã hoàn thành', value: totals.completed, tone: 'text-success' },
@@ -192,7 +192,7 @@ function OperationCharts() {
           </button>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-8">
+        <div className="grid grid-cols-1 @xl:grid-cols-2 @4xl:grid-cols-4 gap-6">
           {loading
             ? Array.from({ length: 4 }, (_, i) => <div key={i} className="h-48 bg-ink-100 rounded-lg animate-pulse" />)
             : categories.map((entry, idx) => <CategoryDonut key={entry.name} entry={entry} idx={idx} />)}

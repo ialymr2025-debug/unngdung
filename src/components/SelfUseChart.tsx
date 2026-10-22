@@ -58,9 +58,9 @@ export function SelfUseChart({ idPrefix = '' }: { idPrefix?: string }) {
       whileInView={{ opacity: 1, y: 0, scale: 1 }}
       viewport={{ once: true, margin: '0px 0px -60px 0px' }}
       transition={{ duration: 0.52, ease: [0.16, 1, 0.3, 1] }}
-      className="p-6 sm:p-8 bg-white rounded-lg border border-ink-200 shadow-sm flex flex-col col-span-1 lg:col-span-2 overflow-hidden hover-card"
+      className="p-6 sm:p-8 bg-white rounded-lg border border-ink-200 shadow-sm flex flex-col col-span-1 @4xl:col-span-2 overflow-hidden hover-card"
     >
-      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 mb-5">
+      <div className="flex flex-col @xl:flex-row @xl:items-end justify-between gap-3 mb-5">
         <div>
           <h3 className="text-xl font-black text-slate-900 tracking-tighter leading-none">Điện tự dùng</h3>
           <p className="text-sm text-slate-500 font-medium mt-1">
@@ -82,7 +82,7 @@ export function SelfUseChart({ idPrefix = '' }: { idPrefix?: string }) {
       </div>
 
       {/* 3 ô tổng */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-3 mb-6">
+      <div className="grid grid-cols-1 @3xl:grid-cols-3 gap-3 mb-6">
         <TotalBox title={`Năm ${data?.year ?? ''}`} t={data ? yearT : null} />
         <TotalBox title={`Tháng ${month ?? ''}/${data?.year ?? ''}`} t={data?.daily.length ? monthT : null} />
         <TotalBox

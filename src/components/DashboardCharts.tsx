@@ -172,7 +172,7 @@ export function DashboardCharts({ idPrefix = '' }: DashboardChartsProps) {
   }, []);
 
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mt-6">
+    <div className="grid grid-cols-1 @4xl:grid-cols-2 gap-6 mt-6">
       {/* Bộ gradient dùng chung cho mọi biểu đồ (SVG defs toàn cục, tham chiếu qua url(#id)) */}
       <svg width="0" height="0" className="absolute" aria-hidden="true">
         <defs>
@@ -233,10 +233,10 @@ export function DashboardCharts({ idPrefix = '' }: DashboardChartsProps) {
             whileInView={{ opacity: 1, y: 0, scale: 1 }}
             viewport={{ once: true, margin: '0px 0px -60px 0px' }}
             transition={{ duration: 0.52, ease: [0.16, 1, 0.3, 1] }}
-            className="p-6 sm:p-8 bg-white rounded-lg border border-ink-200 shadow-sm col-span-1 lg:col-span-2 relative overflow-hidden hover-card"
+            className="p-6 sm:p-8 bg-white rounded-lg border border-ink-200 shadow-sm col-span-1 @4xl:col-span-2 relative overflow-hidden hover-card"
           >
-            <div className="flex flex-col md:flex-row md:items-center gap-6 md:gap-10">
-              <div className="h-[300px] w-full md:w-[340px] shrink-0 relative">
+            <div className="flex flex-col @3xl:flex-row @3xl:items-center gap-6 @3xl:gap-8">
+              <div className="h-[260px] @3xl:h-[300px] w-full @3xl:w-[300px] shrink-0 relative">
                 <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
                   <span className="font-display font-extrabold text-[30px] leading-none text-ink-800 tabular-nums">{pct.toLocaleString('vi-VN', { maximumFractionDigits: 2 })}%</span>
                   <span className="text-[12px] font-semibold uppercase tracking-wider text-ink-400 mt-1">Hoàn thành</span>
@@ -260,7 +260,7 @@ export function DashboardCharts({ idPrefix = '' }: DashboardChartsProps) {
                   <div className="h-full bg-gradient-to-r from-[#1ba3e0] to-[#0b4f9c]" style={{ width: `${Math.min(100, (a1 / TOTAL_PLAN_2_PLANTS) * 100)}%` }} />
                   <div className="h-full bg-gradient-to-r from-[#ffbe55] to-[#d97400]" style={{ width: `${Math.min(100, (a2 / TOTAL_PLAN_2_PLANTS) * 100)}%` }} />
                 </div>
-                <div className="mt-5 grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div className="mt-5 grid grid-cols-1 @lg:grid-cols-3 @3xl:grid-cols-1 @5xl:grid-cols-3 gap-3">
                   {[
                     { label: 'Ialy', value: a1, dot: 'bg-[#1566b8]' },
                     { label: 'Ialy MR', value: a2, dot: 'bg-[#e07d00]' },
@@ -303,7 +303,7 @@ export function DashboardCharts({ idPrefix = '' }: DashboardChartsProps) {
       })()}
 
       {error && (
-        <div className="col-span-1 lg:col-span-2 p-4 rounded-lg border border-rose-200 bg-rose-50 text-[13px] text-rose-700 flex items-center justify-between gap-3">
+        <div className="col-span-1 @4xl:col-span-2 p-4 rounded-lg border border-rose-200 bg-rose-50 text-[13px] text-rose-700 flex items-center justify-between gap-3">
           <span>Không tải được số liệu sản lượng: {error}</span>
           <button onClick={refreshAll} className="shrink-0 px-3 py-1.5 rounded-md bg-white border border-rose-200 font-bold hover:bg-rose-100">Thử lại</button>
         </div>
@@ -326,9 +326,9 @@ export function DashboardCharts({ idPrefix = '' }: DashboardChartsProps) {
             whileInView={{ opacity: 1, y: 0, scale: 1 }}
             viewport={{ once: true, margin: '0px 0px -60px 0px' }}
             transition={{ duration: 0.52, ease: [0.16, 1, 0.3, 1], delay: 0.1 }}
-            className="p-6 sm:p-8 bg-white rounded-lg border border-ink-200 shadow-sm flex flex-col col-span-1 lg:col-span-2 overflow-hidden hover-card"
+            className="p-6 sm:p-8 bg-white rounded-lg border border-ink-200 shadow-sm flex flex-col col-span-1 @4xl:col-span-2 overflow-hidden hover-card"
           >
-            <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 mb-6">
+            <div className="flex flex-col @xl:flex-row @xl:items-end justify-between gap-3 mb-6">
               <div>
                 <h3 className="text-xl font-black text-slate-900 tracking-tighter leading-none">Sản lượng tháng</h3>
                 <p className="text-sm text-slate-500 font-medium mt-1">Đơn vị: MWh</p>
@@ -355,7 +355,7 @@ export function DashboardCharts({ idPrefix = '' }: DashboardChartsProps) {
                 </BarChart>
               </ResponsiveContainer>
             </div>
-            <div className="mt-6 pt-5 border-t border-slate-100 grid grid-cols-1 sm:grid-cols-3 gap-2 text-center text-[13px] font-bold text-slate-600">
+            <div className="mt-6 pt-5 border-t border-slate-100 grid grid-cols-1 @xl:grid-cols-3 gap-2 text-center text-[13px] font-bold text-slate-600">
               <p>Ialy: <span className="text-ink-900 font-black">{fmt(sumIaly)}</span> MWh</p>
               <p>Ialy MR: <span className="text-ink-900 font-black">{fmt(sumMR)}</span> MWh</p>
               <p>Tổng: <span className="text-ink-900 font-black">{fmt(sumIaly + sumMR)}</span> MWh</p>
@@ -374,7 +374,7 @@ export function DashboardCharts({ idPrefix = '' }: DashboardChartsProps) {
         whileInView={{ opacity: 1, y: 0, scale: 1 }}
         viewport={{ once: true, margin: '0px 0px -60px 0px' }}
         transition={{ duration: 0.52, ease: [0.16, 1, 0.3, 1], delay: 0.2 }}
-        className="p-8 bg-white rounded-lg border border-ink-200 shadow-sm flex flex-col items-center col-span-1 lg:col-span-2 overflow-hidden hover-card"
+        className="p-8 bg-white rounded-lg border border-ink-200 shadow-sm flex flex-col items-center col-span-1 @4xl:col-span-2 overflow-hidden hover-card"
       >
         <div className="w-full flex justify-between items-start mb-8 flex-wrap gap-4">
           <div className="flex flex-col">

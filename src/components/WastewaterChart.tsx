@@ -75,8 +75,8 @@ export function WastewaterChart() {
     : [];
 
   return (
-    <div className="bg-white rounded-[40px] border border-slate-100 shadow-sm overflow-hidden p-8 col-span-1 lg:col-span-2">
-      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6 mb-10">
+    <div className="bg-white rounded-[40px] border border-slate-100 shadow-sm overflow-hidden p-5 @xl:p-8 col-span-1 @4xl:col-span-2">
+      <div className="flex flex-col @4xl:flex-row @4xl:items-center justify-between gap-6 mb-8">
         <div className="flex items-center gap-6">
           <div className="w-14 h-14 bg-blue-50 text-blue-600 rounded-[22px] flex items-center justify-center">
             <Droplets size={28} />
@@ -221,7 +221,7 @@ export function WastewaterChart() {
               <span className="w-1.5 h-1.5 rounded-full bg-brand-600" />
               Tổng hợp năm {selectedYear}
             </p>
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div className="grid grid-cols-1 @xl:grid-cols-3 gap-3">
               {[
                 { label: 'Sản xuất Ialy', value: data?.yearlyTotal.production, color: '#0b4f9c' },
                 { label: 'Sản xuất Ialy MR', value: data?.yearlyTotal.productionMR, color: '#2f86cf' },

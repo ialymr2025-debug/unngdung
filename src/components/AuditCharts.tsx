@@ -72,7 +72,7 @@ export function AuditCharts() {
 
   return (
     <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} className="space-y-6">
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+      <div className="flex flex-col @2xl:flex-row @2xl:items-center justify-between gap-4">
         <div className="flex items-center gap-2">
           <div className="p-2 bg-emerald-50 rounded-xl">
             <FileSpreadsheet className="w-5 h-5 text-emerald-600" />
@@ -112,7 +112,7 @@ export function AuditCharts() {
           Chưa có số liệu hậu kiểm tháng {meta.month}/{meta.year}.
         </div>
       ) : (
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <div className="grid grid-cols-1 @4xl:grid-cols-2 gap-6">
           <RatioCard title="Tỉ lệ P-LCT không phù hợp" stat={auditStats.plct} />
           <RatioCard title="Tỉ lệ PCT không phù hợp" stat={auditStats.pct} />
           <RatioCard title="Tỉ lệ LCT không phù hợp" stat={auditStats.lct} />
