@@ -9,6 +9,7 @@ import { DashboardCharts } from '../DashboardCharts';
 import { AuditCharts } from '../AuditCharts';
 import { WastewaterChart } from '../WastewaterChart';
 import EquipmentDefectsDashboard from '../EquipmentDefectsDashboard';
+import { PmisDefectsBoard } from '../PmisDefectsBoard';
 
 import { DASHBOARD_SUB_TABS, type DashboardSubTab } from './tabs';
 
@@ -100,13 +101,13 @@ export function DashboardView({ subTab, onSubTabChange }: { subTab: DashboardSub
   const isDefects = subTab === 'equipment-defects';
   return (
     <div className={cn('@container flex-1 flex flex-col min-h-0', !isDefects ? 'space-y-12' : 'overflow-hidden')}>
-      <div className={cn('flex bg-ink-100 p-1 rounded-lg w-fit shrink-0 border border-ink-200', isDefects && 'mb-4 mx-6 mt-4 md:mx-10 md:mt-6')}>
+      <div className={cn('flex flex-wrap bg-ink-100 p-1 rounded-lg w-fit max-w-full shrink-0 border border-ink-200', isDefects && 'mb-4 mx-6 mt-4 md:mx-10 md:mt-6')}>
         {DASHBOARD_SUB_TABS.map((tab) => (
           <button
             key={tab.id}
             onClick={() => onSubTabChange(tab.id)}
             className={cn(
-              'px-6 py-2.5 rounded-md text-body-sm font-semibold transition-all',
+              'px-4 @xl:px-6 py-2.5 rounded-md text-body-sm font-semibold transition-all',
               subTab === tab.id ? 'bg-white text-brand-700 shadow-sm' : 'text-ink-500 hover:text-ink-800'
             )}
           >
@@ -119,6 +120,10 @@ export function DashboardView({ subTab, onSubTabChange }: { subTab: DashboardSub
         {isDefects ? (
           <motion.div key="db-defects" initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="flex-1 flex flex-col overflow-hidden w-full h-full min-h-0">
             <EquipmentDefectsDashboard />
+          </motion.div>
+        ) : subTab === 'pmis-defects' ? (
+          <motion.div key="db-pmis" initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
+            <PmisDefectsBoard />
           </motion.div>
         ) : (
           <motion.div key="db-charts" initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="space-y-12">
