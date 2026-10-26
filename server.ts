@@ -14,12 +14,26 @@ import { registerOneDriveRoutes } from "./server/routes/onedrive.js";
 import { registerLeaderShiftRoutes } from "./server/routes/leaderShifts.js";
 import { registerSelfUseRoutes } from "./server/routes/selfUse.js";
 import { registerPmisDefectRoutes } from "./server/routes/pmisDefects.js";
+import { requireLogin } from "./server/auth.js";
 
 const app = express();
 const PORT = Number(process.env.PORT) || 3000;
 const IS_PROD = process.env.NODE_ENV === "production" || !!process.env.VERCEL;
 
+app.disable("x-powered-by");
+// Header bảo mật cơ bản cho mọi phản hồi
+app.use((_req, res, next) => {
+  res.set({
+    "X-Content-Type-Options": "nosniff",
+    "Referrer-Policy": "strict-origin-when-cross-origin",
+    "X-Frame-Options": "SAMEORIGIN",
+    "Permissions-Policy": "camera=(), microphone=(), geolocation=()",
+  });
+  next();
+});
 app.use(express.json({ limit: "1mb" }));
+// Mọi API dữ liệu đều phải đăng nhập (trừ callback OneDrive và webhook Google Sheets — xem server/auth.ts)
+app.use("/api", requireLogin);
 
 registerProductionRoutes(app);
 registerCompetitionRoutes(app);

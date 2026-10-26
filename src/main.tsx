@@ -2,6 +2,24 @@ import {StrictMode} from 'react';
 import {createRoot} from 'react-dom/client';
 import App from './App.tsx';
 import './index.css';
+import { supabase } from './lib/supabase';
+
+async function withApiAuth(input: RequestInfo | URL, init?: RequestInit): Promise<RequestInit | undefined> {
+  try {
+    const raw = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
+    const url = new URL(raw, window.location.href);
+    if (url.origin !== window.location.origin || !url.pathname.startsWith('/api/')) return init;
+    const headers = new Headers(init?.headers || (input instanceof Request ? input.headers : undefined));
+    if (headers.has('Authorization')) return init;
+    const { data } = await supabase.auth.getSession();
+    const token = data.session?.access_token;
+    if (!token) return init;
+    headers.set('Authorization', `Bearer ${token}`);
+    return { ...init, headers };
+  } catch {
+    return init;
+  }
+}
 
 // Automatically handle transient network failures or server boot delays 
 try {
@@ -9,6 +27,8 @@ try {
   if (originalFetch) {
     Object.defineProperty(window, 'fetch', {
       value: async function robustFetch(input: RequestInfo | URL, init?: RequestInit) {
+        // API của chính ứng dụng (/api/...) bắt buộc đăng nhập: tự gắn access token Supabase nếu chưa có.
+        init = await withApiAuth(input, init);
         const retries = 4;
         let delay = 500;
         for (let attempt = 1; attempt <= retries + 1; attempt++) {

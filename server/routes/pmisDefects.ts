@@ -1,4 +1,4 @@
-// Khiếm khuyết thiết bị xuất từ PMIS: file "Khiếm khuyết Pmis.xlsx" trên OneDrive EVN (thư mục 46. Sản lượng Pmis).
+// Khiếm khuyết thiết bị xuất từ PMIS: file "Khiếm khuyết Pmis.xlsx" trên OneDrive EVN (thư mục 41. Dung Chung VHIALY/…/thông số tự động).
 // Cột: A Mã | B Mô tả | C Thời điểm xảy ra | D Trạng thái | E Người tạo | F Ngày phát hiện | G Cập nhật lần cuối | H Ngày hoàn thành.
 import type { Express } from 'express';
 import * as XLSX from 'xlsx';
@@ -8,7 +8,7 @@ import { downloadOneDriveFile } from './onedrive.js';
 
 const FILE = {
   name: 'Khiếm khuyết Pmis.xlsx',
-  folderPath: '46. Sản lượng Pmis',
+  folderPath: '41. Dung Chung VHIALY/0. Thu muc App dung chung/1. Kỹ Thuật/1. Thông số, dữ liệu vận hành/thông số tự động',
   sourceDocId: '00000000-0000-0000-0000-000000000000', // chỉ dùng khi phải dò tìm; đọc chính theo đường dẫn
 };
 const CACHE_MS = 2 * 60_000;
@@ -42,7 +42,7 @@ async function load(): Promise<PmisDefect[]> {
   } catch (e) {
     // Chạy thử trên máy (không có kết nối OneDrive): đọc bản đồng bộ trong thư mục "OneDrive - EVN".
     if (process.env.VERCEL || !process.env.USERPROFILE) throw e;
-    buf = await readFile(path.join(process.env.USERPROFILE, 'OneDrive - EVN', FILE.folderPath, FILE.name));
+    buf = await readFile(path.join(process.env.USERPROFILE, 'OneDrive - EVN', ...FILE.folderPath.split('/'), FILE.name));
   }
   const wb = XLSX.read(new Uint8Array(buf), { type: 'array' });
   const rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1, defval: '', raw: false }) as unknown[][];

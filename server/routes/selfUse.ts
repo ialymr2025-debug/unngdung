@@ -1,4 +1,4 @@
-// Điện tự dùng Ialy / Ialy MR, đọc file "Sản lượng.xlsx" trên OneDrive EVN (thư mục 46. Sản lượng Pmis).
+// Điện tự dùng Ialy / Ialy MR, đọc file "Sản lượng.xlsx" trên OneDrive EVN (thư mục 41. Dung Chung VHIALY/…/thông số tự động).
 // Cột B: ngày (dd/mm/yyyy), cột H: Ialy – tổng tự dùng, cột L: IaMR – tổng tự dùng (MWh/ngày).
 import type { Express } from 'express';
 import * as XLSX from 'xlsx';
@@ -9,7 +9,7 @@ import { vnToday } from '../time.js';
 
 const FILE = {
   name: 'Sản lượng.xlsx',
-  folderPath: '46. Sản lượng Pmis',
+  folderPath: '41. Dung Chung VHIALY/0. Thu muc App dung chung/1. Kỹ Thuật/1. Thông số, dữ liệu vận hành/thông số tự động',
   sourceDocId: '00000000-0000-0000-0000-000000000000', // chỉ dùng khi phải dò tìm; đọc chính theo đường dẫn
 };
 const COL_DATE = 1, COL_IALY = 7, COL_MR = 11; // B, H, L
@@ -45,7 +45,7 @@ export async function loadDays(): Promise<Day[]> {
   } catch (e) {
     // Chạy thử trên máy (không có kết nối OneDrive): đọc bản đồng bộ trong thư mục "OneDrive - EVN".
     if (process.env.VERCEL || !process.env.USERPROFILE) throw e;
-    buf = await readFile(path.join(process.env.USERPROFILE, 'OneDrive - EVN', FILE.folderPath, FILE.name));
+    buf = await readFile(path.join(process.env.USERPROFILE, 'OneDrive - EVN', ...FILE.folderPath.split('/'), FILE.name));
   }
   const wb = XLSX.read(new Uint8Array(buf), { type: 'array' });
   const rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1, defval: '' }) as unknown[][];
