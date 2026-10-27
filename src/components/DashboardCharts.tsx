@@ -1,6 +1,6 @@
 import {
   XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
-  BarChart, Bar, Cell, PieChart, Pie
+  BarChart, Bar, Cell, PieChart, Pie, LabelList
 } from 'recharts';
 import { motion } from 'motion/react';
 import { useState, useEffect } from 'react';
@@ -42,6 +42,7 @@ export function DashboardCharts({ idPrefix = '' }: DashboardChartsProps) {
   const [monthlyData, setMonthlyData] = useState<{ month: number; value: number }[]>([]);
   const [monthlyMRData, setMonthlyMRData] = useState<{ month: number; value: number }[]>([]);
   const [dailyMachineData, setDailyMachineData] = useState<{ name: string; value: number }[]>([]);
+  const [machinePeriod, setMachinePeriod] = useState<'day' | 'month' | 'year'>('day');
   const [yearlyDataMR, setYearlyDataMR] = useState(DEFAULT_YEARLY_DATA);
   const [plantProductionLive, setPlantProductionLive] = useState<any[]>([]);
   const [selectedDate, setSelectedDate] = useState<string>(getYesterdayStr);
@@ -381,9 +382,21 @@ export function DashboardCharts({ idPrefix = '' }: DashboardChartsProps) {
             <h3 className="text-xl font-black text-slate-900 tracking-tighter  leading-none">Sản lượng từng tổ máy</h3>
             <p className="text-sm text-slate-500 font-medium">Đơn vị: MWh </p>
             <p className="text-sm text-slate-500 font-medium mt-1">
-              {liveData?.dailyDate ? `Dữ liệu ngày ${liveData.dailyDate}` : 'Dữ liệu ngày hôm qua'}
+              {!liveData?.dailyDate ? 'Dữ liệu ngày hôm qua'
+                : machinePeriod === 'day' ? `Dữ liệu ngày ${liveData.dailyDate}`
+                : machinePeriod === 'month' ? `Lũy kế tháng ${liveData.dailyDate.split('/').slice(1).join('/')} (đến ngày ${liveData.dailyDate})`
+                : `Lũy kế năm ${liveData.dailyDate.split('/')[2]} (đến ngày ${liveData.dailyDate})`}
             </p>
           </div>
+          <div className="flex items-center gap-3 flex-wrap">
+            <div className="flex rounded-lg border border-slate-200 bg-slate-50 p-0.5" role="group" aria-label="Kỳ số liệu">
+              {([['day', 'Ngày'], ['month', 'Tháng'], ['year', 'Năm']] as const).map(([k, label]) => (
+                <button key={k} type="button" onClick={() => setMachinePeriod(k)} aria-pressed={machinePeriod === k}
+                  className={`px-3 py-1 text-sm font-bold rounded-md transition-colors ${machinePeriod === k ? 'bg-white text-blue-700 shadow-sm' : 'text-slate-500 hover:text-slate-800'}`}>
+                  {label}
+                </button>
+              ))}
+            </div>
           <div className="flex items-center gap-2">
             <label htmlFor="machine-date-picker" className="text-xs font-bold text-slate-400  ">Chọn ngày:</label>
             <input 
@@ -398,10 +411,11 @@ export function DashboardCharts({ idPrefix = '' }: DashboardChartsProps) {
               className="bg-slate-50 border border-slate-200 rounded-lg px-3 py-1.5 text-sm font-bold text-slate-700 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 transition-all cursor-pointer"
             />
           </div>
+          </div>
         </div>
         <div className="h-[400px] w-full">
           <ResponsiveContainer width="100%" height="100%">
-            <BarChart data={dailyMachineData} layout="vertical" id={`${idPrefix}bar-chart-daily`}>
+            <BarChart data={(machinePeriod === 'month' ? liveData?.monthMachines : machinePeriod === 'year' ? liveData?.yearMachines : null) || dailyMachineData} layout="vertical" id={`${idPrefix}bar-chart-daily`}>
               <CartesianGrid strokeDasharray="3 3" horizontal={false} stroke="#e3e9f1" />
               <XAxis type="number" axisLine={false} tickLine={false} tick={{ fontSize: 11, fontWeight: 500, fill: '#586476' }} />
               <YAxis 
@@ -412,9 +426,10 @@ export function DashboardCharts({ idPrefix = '' }: DashboardChartsProps) {
                 tick={{ fontSize: 12, fontWeight: 800, fill: '#131a26' }} 
                 width={120}
               />
-              <Tooltip cursor={{ fill: '#f3f6fa' }} />
+              <Tooltip cursor={{ fill: '#f3f6fa' }} content={<MachineTooltip />} />
               <Bar dataKey="value" name="Sản lượng" radius={[0, 8, 8, 0]} barSize={30}>
-                {dailyMachineData.map((entry, index) => (
+                <LabelList dataKey="genHours" position="insideRight" formatter={(v: unknown) => (v == null ? '' : `${fmtH(Number(v))} h phát`)} style={{ fill: '#fff', fontSize: 11, fontWeight: 700 }} />
+                {dailyMachineData.map((_, index) => (
                   <Cell key={`cell-${index}`} fill={`url(#gM${index % 6})`} />
                 ))}
               </Bar>
@@ -423,6 +438,22 @@ export function DashboardCharts({ idPrefix = '' }: DashboardChartsProps) {
         </div>
       </motion.div>
 
+    </div>
+  );
+}
+
+const fmtH = (v: number) => v.toLocaleString('vi-VN', { maximumFractionDigits: 2 });
+
+type MachineRow = { name: string; value: number; genHours?: number; syncHours?: number };
+function MachineTooltip({ active, payload }: { active?: boolean; payload?: { payload: MachineRow }[] }) {
+  const d = active && payload?.[0]?.payload;
+  if (!d) return null;
+  return (
+    <div className="rounded-xl border border-ink-200 bg-white px-3 py-2 text-sm shadow-lg">
+      <p className="font-bold text-slate-900">{d.name}</p>
+      <p className="text-slate-600">Sản lượng: <b className="text-slate-900">{fmtH(d.value)} MWh</b></p>
+      {d.genHours != null && <p className="text-slate-600">Giờ phát: <b className="text-slate-900">{fmtH(d.genHours)} h</b></p>}
+      {d.syncHours != null && <p className="text-slate-600">Giờ chạy bù: <b className="text-slate-900">{fmtH(d.syncHours)} h</b></p>}
     </div>
   );
 }

@@ -1,3 +1,4 @@
+export type MachineRow = { name: string; value: number; genHours?: number; syncHours?: number };
 export interface IalyProductionData {
   plan: number;
   actual: number;
@@ -18,7 +19,10 @@ export interface IalyProductionData {
     IalyMR: number;
     Sesan3: number;
   }[];
-  dailyMachines: { name: string; value: number }[];
+  dailyMachines: MachineRow[];
+  /** Lũy kế từ đầu tháng / đầu năm đến ngày dailyDate. */
+  monthMachines?: MachineRow[];
+  yearMachines?: MachineRow[];
   /** Sản lượng ngày (MWh) của từng nhà máy cho ngày dailyDate. */
   dailyPlants?: { ialy: number; ialyMR: number };
   dailyDate?: string;

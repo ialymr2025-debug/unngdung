@@ -4,6 +4,7 @@ import * as XLSX from 'xlsx';
 import { fetchWithTimeout } from '../http.js';
 import { vnYesterday } from '../time.js';
 import { loadDays } from './selfUse.js';
+import { loadRunHours } from './runHours.js';
 
 export function registerProductionRoutes(app: Express) {
   app.get("/api/production-data", async (req, res) => {
@@ -181,7 +182,7 @@ export function registerProductionRoutes(app: Express) {
       const yearIndex = targetDate.getFullYear();
 
       // 3. Fetch Daily Machine Data (W, Y, AA, AC from SLSANXUAT)
-      const dailyMachines: { name: string; value: number }[] = [
+      const dailyMachines: { name: string; value: number; genHours?: number; syncHours?: number }[] = [
         { name: 'Tổ máy 1', value: 0 },
         { name: 'Tổ máy 2', value: 0 },
         { name: 'Tổ máy 3', value: 0 },
@@ -286,6 +287,28 @@ export function registerProductionRoutes(app: Express) {
         console.warn('Production API: không đọc được Sản lượng.xlsx, dùng Google Sheets.', e);
       }
 
+      // Số giờ phát / chạy bù từng tổ máy trong ngày (file "số giờ vận hành.xlsx"); lỗi đọc file thì bỏ qua.
+      try {
+        const key = `${yearIndex}-${String(monthIndex + 1).padStart(2, '0')}-${String(dayOfMonth).padStart(2, '0')}`;
+        const hours = (await loadRunHours()).get(key);
+        if (hours) dailyMachines.forEach((m, i) => { m.genHours = hours[i].gen; m.syncHours = hours[i].sync; });
+      } catch (e) {
+        console.warn('Production API: không đọc được số giờ vận hành.xlsx.', e);
+      }
+
+      // Lũy kế từng tổ máy từ đầu tháng / đầu năm đến ngày đang chọn (sản lượng + số giờ).
+      const key = `${yearIndex}-${String(monthIndex + 1).padStart(2, '0')}-${String(dayOfMonth).padStart(2, '0')}`;
+      const sumMachines = async (from: string) => {
+        const rows = dailyMachines.map((m) => ({ name: m.name, value: 0, genHours: 0, syncHours: 0 }));
+        const days = await loadDays().catch(() => []);
+        for (const d of days) if (d.date >= from && d.date <= key) d.units.forEach((u, i) => { rows[i].value += u; });
+        const hours = await loadRunHours().catch(() => new Map());
+        for (const [date, hs] of hours) if (date >= from && date <= key) hs.forEach((h: { gen: number; sync: number }, i: number) => { rows[i].genHours += h.gen; rows[i].syncHours += h.sync; });
+        return rows.map((r) => ({ ...r, value: round1(r.value), genHours: round1(r.genHours), syncHours: round1(r.syncHours) }));
+      };
+      const monthMachines = await sumMachines(key.slice(0, 8) + '01');
+      const yearMachines = await sumMachines(key.slice(0, 5) + '01-01');
+
       res.json({
         plan: PLAN_TOTAL_IALY,
         actual: actualValueIaly,
@@ -303,6 +326,8 @@ export function registerProductionRoutes(app: Express) {
         monthlyMR: monthlyMR,
         plantMonthly: plantMonthlyData,
         dailyMachines: dailyMachines,
+        monthMachines,
+        yearMachines,
         dailyPlants,
         dailyDate: `${targetDate.getDate()}/${targetDate.getMonth() + 1}/${targetDate.getFullYear()}`
       });
