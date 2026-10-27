@@ -13,6 +13,16 @@ import {
 import { SelfUseChart } from './SelfUseChart';
 import { fetchProductionData, IalyProductionData } from '../services/productionService';
 
+/** Ngày cuối của kỳ (yyyy-mm hoặc yyyy), không vượt quá hôm qua — dùng làm mốc lũy kế khi chọn tháng/năm. */
+const endOfPeriod = (period: string) => {
+  const y = +period.slice(0, 4);
+  const m = period.length > 4 ? +period.slice(5, 7) : 12;
+  const last = new Date(y, m, 0);
+  const end = `${y}-${String(m).padStart(2, '0')}-${String(last.getDate()).padStart(2, '0')}`;
+  const yest = getYesterdayStr();
+  return end < yest ? end : yest;
+};
+
 const getYesterdayStr = () => {
   const d = new Date();
   d.setDate(d.getDate() - 1);
@@ -384,8 +394,8 @@ export function DashboardCharts({ idPrefix = '' }: DashboardChartsProps) {
             <p className="text-sm text-slate-500 font-medium mt-1">
               {!liveData?.dailyDate ? 'Dữ liệu ngày hôm qua'
                 : machinePeriod === 'day' ? `Dữ liệu ngày ${liveData.dailyDate}`
-                : machinePeriod === 'month' ? `Lũy kế tháng ${liveData.dailyDate.split('/').slice(1).join('/')} (đến ngày ${liveData.dailyDate})`
-                : `Lũy kế năm ${liveData.dailyDate.split('/')[2]} (đến ngày ${liveData.dailyDate})`}
+                : machinePeriod === 'month' ? `Tháng ${liveData.dailyDate.split('/').slice(1).join('/')} (lũy kế đến ngày ${liveData.dailyDate})`
+                : `Năm ${liveData.dailyDate.split('/')[2]} (lũy kế đến ngày ${liveData.dailyDate})`}
             </p>
           </div>
           <div className="flex items-center gap-3 flex-wrap">
@@ -398,8 +408,22 @@ export function DashboardCharts({ idPrefix = '' }: DashboardChartsProps) {
               ))}
             </div>
           <div className="flex items-center gap-2">
-            <label htmlFor="machine-date-picker" className="text-xs font-bold text-slate-400  ">Chọn ngày:</label>
-            <input 
+            <label htmlFor="machine-date-picker" className="text-xs font-bold text-slate-400  ">
+              {machinePeriod === 'day' ? 'Chọn ngày:' : machinePeriod === 'month' ? 'Chọn tháng:' : 'Chọn năm:'}
+            </label>
+            {machinePeriod === 'month' && (
+              <input type="month" id="machine-date-picker" value={selectedDate.slice(0, 7)} max={getYesterdayStr().slice(0, 7)}
+                onChange={(e) => { if (!e.target.value) return; const d = endOfPeriod(e.target.value); setSelectedDate(d); loadData(d); }}
+                className="bg-slate-50 border border-slate-200 rounded-lg px-3 py-1.5 text-sm font-bold text-slate-700 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 cursor-pointer" />
+            )}
+            {machinePeriod === 'year' && (
+              <select id="machine-date-picker" value={selectedDate.slice(0, 4)}
+                onChange={(e) => { const d = endOfPeriod(e.target.value); setSelectedDate(d); loadData(d); }}
+                className="bg-slate-50 border border-slate-200 rounded-lg px-3 py-1.5 text-sm font-bold text-slate-700 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 cursor-pointer">
+                {Array.from({ length: 4 }, (_, i) => +getYesterdayStr().slice(0, 4) - i).map((y) => <option key={y} value={y}>{y}</option>)}
+              </select>
+            )}
+            {machinePeriod === 'day' && <input 
               type="date" 
               id="machine-date-picker"
               value={selectedDate}
@@ -409,7 +433,7 @@ export function DashboardCharts({ idPrefix = '' }: DashboardChartsProps) {
                 loadData(newDate);
               }}
               className="bg-slate-50 border border-slate-200 rounded-lg px-3 py-1.5 text-sm font-bold text-slate-700 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 transition-all cursor-pointer"
-            />
+            />}
           </div>
           </div>
         </div>
