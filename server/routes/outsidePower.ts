@@ -1,0 +1,77 @@
+// Tự dùng 35kV mua ngoài (trạm tự dùng Ialy MR, F4): file "Tự dùng mua ngoài.xlsx" trên OneDrive EVN (thư mục "thông số tự động").
+// Sheet Theo_ngay: B ngày | E trong ngày | F lũy kế tháng (về 0 đầu mỗi tháng) | G/H/I lũy kế biểu BT/CĐ/TĐ (kWh).
+// Sheet Theo_thang: B tháng (mm/yyyy) | C điện tiêu thụ theo hoá đơn (kWh) | D tiền điện (đồng).
+import type { Express } from 'express';
+import * as XLSX from 'xlsx';
+import { readFile } from 'fs/promises';
+import path from 'path';
+import { downloadOneDriveFile } from './onedrive.js';
+
+const FILE = {
+  name: 'Tự dùng mua ngoài.xlsx',
+  folderPath: '41. Dung Chung VHIALY/0. Thu muc App dung chung/1. Kỹ Thuật/1. Thông số, dữ liệu vận hành/thông số tự động',
+  sourceDocId: '754E57C2-79C7-47C5-A556-69C0F7A9E1C1',
+};
+const CACHE_MS = 2 * 60_000;
+
+export type OutsideDay = { date: string; day: number; kwh: number; cum: number; bt: number; cd: number; td: number };
+export type OutsideMonth = { month: string; kwh: number; cost: number };
+type Data = { daily: OutsideDay[]; monthly: OutsideMonth[] };
+let cache: { at: number; data: Data } | null = null;
+
+const num = (v: unknown) => {
+  const n = typeof v === 'number' ? v : parseFloat(String(v ?? '').replace(/,/g, ''));
+  return Number.isFinite(n) ? n : 0;
+};
+const sheetRows = (wb: XLSX.WorkBook, name: string, i: number) =>
+  XLSX.utils.sheet_to_json(wb.Sheets[name] || wb.Sheets[wb.SheetNames[i]], { header: 1, defval: '', raw: false }) as unknown[][];
+
+async function load(): Promise<Data> {
+  if (cache && Date.now() - cache.at < CACHE_MS) return cache.data;
+  let buf: ArrayBuffer | Buffer;
+  try {
+    buf = await downloadOneDriveFile(FILE.name, FILE.sourceDocId, FILE.folderPath);
+  } catch (e) {
+    // Chạy thử trên máy (không có kết nối OneDrive): đọc bản đồng bộ trong thư mục "OneDrive - EVN".
+    if (process.env.VERCEL || !process.env.USERPROFILE) throw e;
+    buf = await readFile(path.join(process.env.USERPROFILE, 'OneDrive - EVN', ...FILE.folderPath.split('/'), FILE.name));
+  }
+  const wb = XLSX.read(new Uint8Array(buf), { type: 'array' });
+  const byDate = new Map<string, OutsideDay>();
+  for (const r of sheetRows(wb, 'Theo_ngay', 0).slice(1, 2000)) {
+    const m = String(r[1] ?? '').trim().match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+    if (!m) continue;
+    const date = `${m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}`;
+    byDate.set(date, { date, day: +m[1], kwh: num(r[4]), cum: num(r[5]), bt: num(r[6]), cd: num(r[7]), td: num(r[8]) });
+  }
+  const byMonth = new Map<string, OutsideMonth>();
+  for (const r of sheetRows(wb, 'Theo_thang', 1).slice(1, 500)) {
+    const m = String(r[1] ?? '').trim().match(/^(\d{1,2})\/(\d{4})$/);
+    if (!m) continue;
+    const month = `${m[2]}-${m[1].padStart(2, '0')}`;
+    byMonth.set(month, { month, kwh: num(r[2]), cost: num(r[3]) });
+  }
+  const data = {
+    daily: [...byDate.values()].sort((a, b) => a.date.localeCompare(b.date)),
+    monthly: [...byMonth.values()].sort((a, b) => a.month.localeCompare(b.month)),
+  };
+  cache = { at: Date.now(), data };
+  return data;
+}
+
+export function registerOutsidePowerRoutes(app: Express) {
+  // GET /api/outside-power?month=2026-10 → { month, months[], daily[] (tháng đó), monthly[] (13 tháng gần nhất) }
+  app.get('/api/outside-power', async (req, res) => {
+    res.set('Cache-Control', 'no-store');
+    try {
+      const { daily, monthly } = await load();
+      const months = [...new Set(daily.map((d) => d.date.slice(0, 7)))];
+      const want = String(req.query.month || '');
+      const month = months.includes(want) ? want : months[months.length - 1] || null;
+      res.json({ month, months, daily: month ? daily.filter((d) => d.date.startsWith(month)) : [], monthly: monthly.slice(-13) });
+    } catch (e) {
+      console.error('[outside-power]', e);
+      res.status(502).json({ error: 'Không đọc được file Tự dùng mua ngoài' });
+    }
+  });
+}

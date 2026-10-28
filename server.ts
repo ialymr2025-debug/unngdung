@@ -13,6 +13,7 @@ import { registerSheetWebhookRoutes } from "./server/routes/sheetWebhook.js";
 import { registerOneDriveRoutes } from "./server/routes/onedrive.js";
 import { registerLeaderShiftRoutes } from "./server/routes/leaderShifts.js";
 import { registerSelfUseRoutes } from "./server/routes/selfUse.js";
+import { registerOutsidePowerRoutes } from "./server/routes/outsidePower.js";
 import { registerPmisDefectRoutes } from "./server/routes/pmisDefects.js";
 import { requireLogin } from "./server/auth.js";
 
@@ -45,6 +46,7 @@ registerSheetWebhookRoutes(app);
 registerOneDriveRoutes(app);
 registerLeaderShiftRoutes(app);
 registerSelfUseRoutes(app);
+registerOutsidePowerRoutes(app);
 registerPmisDefectRoutes(app);
 
 // API không tồn tại → 404 JSON (không rơi xuống trả trang giao diện).

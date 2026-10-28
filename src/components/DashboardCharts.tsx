@@ -11,6 +11,7 @@ import {
   Settings, Lock
 } from 'lucide-react';
 import { SelfUseChart } from './SelfUseChart';
+import { OutsidePowerChart } from './OutsidePowerChart';
 import { fetchProductionData, IalyProductionData } from '../services/productionService';
 
 /** Ngày cuối của kỳ (yyyy-mm hoặc yyyy), không vượt quá hôm qua — dùng làm mốc lũy kế khi chọn tháng/năm. */
@@ -351,9 +352,9 @@ export function DashboardCharts({ idPrefix = '' }: DashboardChartsProps) {
             </div>
             <div className="h-[350px] w-full">
               <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={data} id={`${idPrefix}bar-chart-monthly-2plants`} barGap={4} barCategoryGap="22%">
+                <BarChart data={data} id={`${idPrefix}bar-chart-monthly-2plants`} barGap={1} barCategoryGap="14%">
                   <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e3e9f1" />
-                  <XAxis dataKey="month" axisLine={false} tickLine={false} tick={{ fontSize: 11, fontWeight: 700, fill: '#586476' }} tickFormatter={(v) => `T${v}`} />
+                  <XAxis dataKey="month" axisLine={false} tickLine={false} interval={0} tick={{ fontSize: 10, fontWeight: 700, fill: '#586476' }} tickFormatter={(v) => `T${v}`} />
                   <YAxis axisLine={false} tickLine={false} tick={{ fontSize: 11, fontWeight: 500, fill: '#586476' }} tickFormatter={(v) => Number(v).toLocaleString('vi-VN')} width={70} />
                   <Tooltip
                     cursor={{ fill: '#f3f6fa' }}
@@ -377,6 +378,9 @@ export function DashboardCharts({ idPrefix = '' }: DashboardChartsProps) {
 
       {/* Điện tự dùng (OneDrive EVN: Sản lượng.xlsx, cột H/L) — ngay dưới biểu đồ sản lượng tháng */}
       <SelfUseChart idPrefix={idPrefix} />
+
+      {/* Tự dùng 35kV mua ngoài (OneDrive EVN: Tự dùng mua ngoài.xlsx) */}
+      <OutsidePowerChart />
 
       {/* Daily Machine Production Bar Chart */}
       <motion.div 
@@ -448,7 +452,7 @@ export function DashboardCharts({ idPrefix = '' }: DashboardChartsProps) {
                 axisLine={false} 
                 tickLine={false} 
                 tick={{ fontSize: 12, fontWeight: 800, fill: '#131a26' }} 
-                width={120}
+                width={72}
               />
               <Tooltip cursor={{ fill: '#f3f6fa' }} content={<MachineTooltip />} />
               <Bar dataKey="value" name="Sản lượng" radius={[0, 8, 8, 0]} barSize={30}>
