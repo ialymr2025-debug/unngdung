@@ -1,14 +1,14 @@
 // Tự dùng 35kV mua ngoài (trạm F4 Ialy MR) — đọc /api/outside-power (file "Tự dùng mua ngoài.xlsx" trên OneDrive EVN).
-// Số đọc công tơ là LŨY KẾ THÁNG (về 0 đầu mỗi tháng) nên vẽ dạng bậc thang lũy kế theo ngày trong tháng,
-// kèm vạch so sánh với tổng tháng trước (theo hoá đơn); bên dưới là cột điện hoá đơn 13 tháng gần nhất.
+// Cột điện theo hoá đơn từng tháng; tháng đang chạy (chưa có hoá đơn) là cột lũy kế mới nhất (số đọc công tơ về 0 đầu tháng).
 import React, { useEffect, useState } from 'react';
 import { motion } from 'motion/react';
 import {
-  AreaChart, Area, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, ReferenceLine, Cell,
+  BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Cell,
 } from 'recharts';
 
 type Day = { date: string; day: number; kwh: number; cum: number; bt: number; cd: number; td: number };
 type Month = { month: string; kwh: number; cost: number };
+type Bar = Month & { running: boolean; upTo?: string };
 type Data = { month: string | null; months: string[]; daily: Day[]; monthly: Month[]; error?: string };
 
 const C_MAIN = '#1566b8';
@@ -41,14 +41,12 @@ export function OutsidePowerChart() {
   const cur = data?.month || '';
   const daily = data?.daily || [];
   const last = daily[daily.length - 1];
-  const daysInMonth = cur ? new Date(+cur.slice(0, 4), +cur.slice(5, 7), 0).getDate() : 31;
-  // Đủ các ngày trong tháng trên trục (ngày chưa có số liệu để trống) để thấy tháng đang đi tới đâu.
-  const series = Array.from({ length: daysInMonth }, (_, i) => {
-    const d = daily.find((x) => x.day === i + 1);
-    return { day: i + 1, cum: d ? d.cum : null, kwh: d ? d.kwh : null };
-  });
   const prev = data?.monthly.find((m) => m.month === prevOf(cur));
   const bill = data?.monthly.find((m) => m.month === cur);
+  // Các tháng đã có hoá đơn + tháng đang chọn (chưa có hoá đơn) lấy lũy kế mới nhất.
+  const bars: Bar[] = (data?.monthly || []).map((m) => ({ ...m, running: false }));
+  if (cur && !bill && last) bars.push({ month: cur, kwh: last.cum, cost: 0, running: true, upTo: `${last.day}/${+cur.slice(5, 7)}` });
+  while (bars.length > 13) bars.shift();
 
   const tiles = [
     { k: 'Lũy kế tháng', v: last ? `${fmt(last.cum)} kWh` : '–', hint: last ? `đến ngày ${last.day}/${+cur.slice(5, 7)}` : '' },
@@ -67,7 +65,7 @@ export function OutsidePowerChart() {
       <div className="flex justify-between items-start flex-wrap gap-4 mb-5">
         <div>
           <h3 className="text-xl font-black text-slate-900 tracking-tighter leading-none">Tự dùng 35kV (mua ngoài)</h3>
-          <p className="text-sm text-slate-500 font-medium mt-1">Trạm tự dùng Ialy MR (F4) · Đơn vị: kWh · lũy kế về 0 đầu mỗi tháng</p>
+          <p className="text-sm text-slate-500 font-medium mt-1">Đơn vị: kWh</p>
         </div>
         <div className="flex items-center gap-2">
           <label htmlFor="outside-month" className="text-xs font-bold text-slate-400">Chọn tháng:</label>
@@ -92,48 +90,22 @@ export function OutsidePowerChart() {
             ))}
           </div>
 
-          <p className="text-sm font-bold text-slate-700 mb-2">Lũy kế trong tháng {cur ? label(cur) : ''}</p>
-          <div className={`h-[280px] w-full transition-opacity ${loading ? 'opacity-50' : ''}`}>
-            <ResponsiveContainer width="100%" height="100%">
-              <AreaChart data={series} margin={{ top: 16, right: 16, bottom: 0, left: 0 }}>
-                <defs>
-                  <linearGradient id="outsideFill" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stopColor={C_MAIN} stopOpacity={0.28} />
-                    <stop offset="100%" stopColor={C_MAIN} stopOpacity={0.02} />
-                  </linearGradient>
-                </defs>
-                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e3e9f1" />
-                <XAxis dataKey="day" tickLine={false} axisLine={false} tick={{ fontSize: 11, fill: '#586476' }} interval="preserveStartEnd" />
-                <YAxis tickLine={false} axisLine={false} width={48} tick={{ fontSize: 11, fill: '#586476' }}
-                  domain={[0, 'auto']} tickFormatter={(v) => fmt(v)} />
-                <Tooltip contentStyle={tooltipStyle} labelFormatter={(d) => `Ngày ${d}/${+cur.slice(5, 7)}`}
-                  formatter={(v, _n, p) => [`${fmt(Number(v))} kWh (trong ngày: ${fmt(Number((p.payload as { kwh: number }).kwh || 0))})`, 'Lũy kế']} />
-                {prev && (
-                  <ReferenceLine y={prev.kwh} ifOverflow="extendDomain" stroke={C_PREV} strokeDasharray="6 4" strokeWidth={2}
-                    label={{ value: `Tháng ${label(prev.month)}: ${fmt(prev.kwh)}`, position: 'insideTopLeft', fill: '#b45309', fontSize: 11, fontWeight: 700 }} />
-                )}
-                <Area type="stepAfter" dataKey="cum" stroke={C_MAIN} strokeWidth={2} fill="url(#outsideFill)" connectNulls={false}
-                  dot={false} activeDot={{ r: 5 }} isAnimationActive animationDuration={900} />
-              </AreaChart>
-            </ResponsiveContainer>
-          </div>
-
-          <p className="text-sm font-bold text-slate-700 mt-6 mb-2">Điện mua ngoài theo hoá đơn từng tháng</p>
+          <p className="text-sm font-bold text-slate-700 mb-2">Điện mua ngoài theo tháng</p>
           <div className="h-[220px] w-full">
             <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={data?.monthly || []} margin={{ top: 8, right: 8, bottom: 0, left: 0 }}>
+              <BarChart data={bars} margin={{ top: 8, right: 8, bottom: 0, left: 0 }}>
                 <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e3e9f1" />
                 <XAxis dataKey="month" tickFormatter={short} tickLine={false} axisLine={false} interval={0} tick={{ fontSize: 10, fill: '#586476' }} />
                 <YAxis tickLine={false} axisLine={false} width={48} tick={{ fontSize: 11, fill: '#586476' }} tickFormatter={(v) => fmt(v)} />
                 <Tooltip contentStyle={tooltipStyle} cursor={{ fill: '#f3f6fa' }} labelFormatter={(m) => `Tháng ${label(String(m))}`}
-                  formatter={(v, _n, p) => [`${fmt(Number(v))} kWh · ${fmt((p.payload as Month).cost)} đ`, 'Hoá đơn']} />
+                  formatter={(v, _n, p) => { const b = p.payload as Bar; return b.running ? [`${fmt(Number(v))} kWh (đến ngày ${b.upTo})`, 'Lũy kế tháng'] : [`${fmt(Number(v))} kWh · ${fmt(b.cost)} đ`, 'Hoá đơn']; }} />
                 <Bar dataKey="kwh" radius={[4, 4, 0, 0]} maxBarSize={36} animationDuration={800}>
-                  {(data?.monthly || []).map((m) => <Cell key={m.month} fill={m.month === prev?.month ? C_PREV : C_MAIN} />)}
+                  {bars.map((m) => <Cell key={m.month} fill={m.running ? C_PREV : C_MAIN} />)}
                 </Bar>
               </BarChart>
             </ResponsiveContainer>
           </div>
-          {!bill && cur && <p className="text-xs text-slate-500 mt-2">Tháng {label(cur)} chưa có hoá đơn; cột cam là tháng trước (vạch so sánh ở biểu đồ trên).</p>}
+          <p className="text-xs text-slate-500 mt-2">Cột xanh: điện theo hoá đơn. Cột cam: lũy kế tháng đang chạy (chưa có hoá đơn).</p>
         </>
       )}
     </motion.div>

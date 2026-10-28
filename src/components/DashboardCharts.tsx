@@ -379,9 +379,6 @@ export function DashboardCharts({ idPrefix = '' }: DashboardChartsProps) {
       {/* Điện tự dùng (OneDrive EVN: Sản lượng.xlsx, cột H/L) — ngay dưới biểu đồ sản lượng tháng */}
       <SelfUseChart idPrefix={idPrefix} />
 
-      {/* Tự dùng 35kV mua ngoài (OneDrive EVN: Tự dùng mua ngoài.xlsx) */}
-      <OutsidePowerChart />
-
       {/* Daily Machine Production Bar Chart */}
       <motion.div 
         id={`${idPrefix}chart-bar-daily-machines`}
@@ -466,6 +463,9 @@ export function DashboardCharts({ idPrefix = '' }: DashboardChartsProps) {
           </ResponsiveContainer>
         </div>
       </motion.div>
+
+      {/* Tự dùng 35kV mua ngoài (OneDrive EVN: Tự dùng mua ngoài.xlsx) — cuối tab */}
+      <OutsidePowerChart />
 
     </div>
   );

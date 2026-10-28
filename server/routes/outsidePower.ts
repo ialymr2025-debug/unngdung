@@ -23,8 +23,33 @@ const num = (v: unknown) => {
   const n = typeof v === 'number' ? v : parseFloat(String(v ?? '').replace(/,/g, ''));
   return Number.isFinite(n) ? n : 0;
 };
+// raw: true — ô ngày có thể là số ngày Excel hoặc chuỗi tuỳ bản file (bản online và bản đồng bộ có lúc khác nhau).
 const sheetRows = (wb: XLSX.WorkBook, name: string, i: number) =>
-  XLSX.utils.sheet_to_json(wb.Sheets[name] || wb.Sheets[wb.SheetNames[i]], { header: 1, defval: '', raw: false }) as unknown[][];
+  XLSX.utils.sheet_to_json(wb.Sheets[name] || wb.Sheets[wb.SheetNames[i]], { header: 1, defval: '', raw: true }) as unknown[][];
+const pad = (n: number) => String(n).padStart(2, '0');
+
+/** Số ngày Excel | "dd/mm/yyyy" | "yyyy-mm-dd" → "yyyy-mm-dd". */
+function toDate(v: unknown): string | null {
+  if (typeof v === 'number' && v > 20000) {
+    const t = new Date(Math.round((v - 25569) * 86400000));
+    return `${t.getUTCFullYear()}-${pad(t.getUTCMonth() + 1)}-${pad(t.getUTCDate())}`;
+  }
+  const t = String(v ?? '').trim();
+  let m = t.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/);
+  if (m) return `${m[3]}-${pad(+m[2])}-${pad(+m[1])}`;
+  m = t.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
+  return m ? `${m[1]}-${pad(+m[2])}-${pad(+m[3])}` : null;
+}
+
+/** Số ngày Excel | "mm/yyyy" | "yyyy-mm" → "yyyy-mm". */
+function toMonth(v: unknown): string | null {
+  if (typeof v === 'number') return toDate(v)?.slice(0, 7) ?? null;
+  const t = String(v ?? '').trim();
+  let m = t.match(/^(\d{1,2})\/(\d{4})$/);
+  if (m) return `${m[2]}-${pad(+m[1])}`;
+  m = t.match(/^(\d{4})-(\d{1,2})/);
+  return m ? `${m[1]}-${pad(+m[2])}` : toDate(v)?.slice(0, 7) ?? null;
+}
 
 async function load(): Promise<Data> {
   if (cache && Date.now() - cache.at < CACHE_MS) return cache.data;
@@ -39,16 +64,14 @@ async function load(): Promise<Data> {
   const wb = XLSX.read(new Uint8Array(buf), { type: 'array' });
   const byDate = new Map<string, OutsideDay>();
   for (const r of sheetRows(wb, 'Theo_ngay', 0).slice(1, 2000)) {
-    const m = String(r[1] ?? '').trim().match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
-    if (!m) continue;
-    const date = `${m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}`;
-    byDate.set(date, { date, day: +m[1], kwh: num(r[4]), cum: num(r[5]), bt: num(r[6]), cd: num(r[7]), td: num(r[8]) });
+    const date = toDate(r[1]);
+    if (!date) continue;
+    byDate.set(date, { date, day: +date.slice(8, 10), kwh: num(r[4]), cum: num(r[5]), bt: num(r[6]), cd: num(r[7]), td: num(r[8]) });
   }
   const byMonth = new Map<string, OutsideMonth>();
   for (const r of sheetRows(wb, 'Theo_thang', 1).slice(1, 500)) {
-    const m = String(r[1] ?? '').trim().match(/^(\d{1,2})\/(\d{4})$/);
-    if (!m) continue;
-    const month = `${m[2]}-${m[1].padStart(2, '0')}`;
+    const month = toMonth(r[1]);
+    if (!month) continue;
     byMonth.set(month, { month, kwh: num(r[2]), cost: num(r[3]) });
   }
   const data = {
