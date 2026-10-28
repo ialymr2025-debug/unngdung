@@ -197,7 +197,7 @@ function OperationCharts({ group }: { group: 'prod' | 'env' }) {
             Array.from({ length: 4 }, (_, i) => <div key={i} className="h-20 bg-ink-100 rounded-lg animate-pulse" />)
           ) : recent.length > 0 ? (
             recent.map((act, idx) => (
-              <div key={idx} data-reveal className="flex items-center gap-4 p-5 ui-card hover-card overflow-hidden group">
+              <div key={idx} className="flex items-center gap-4 p-5 ui-card hover-card overflow-hidden group">
                 <div className={`shrink-0 w-12 h-12 rounded-2xl flex items-center justify-center ${act.isDone ? 'bg-paper-white text-ink-black' : 'bg-blush-peach text-sienna-brown'}`}>
                   {act.isDone ? <CheckCircle2 size={20} /> : <AlertCircle size={20} />}
                 </div>
