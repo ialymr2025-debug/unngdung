@@ -439,7 +439,7 @@ export function DashboardCharts({ idPrefix = '' }: DashboardChartsProps) {
         </div>
         <div className="h-[400px] w-full">
           <ResponsiveContainer width="100%" height="100%">
-            <BarChart data={(machinePeriod === 'month' ? liveData?.monthMachines : machinePeriod === 'year' ? liveData?.yearMachines : null) || dailyMachineData} layout="vertical" id={`${idPrefix}bar-chart-daily`}>
+            <BarChart data={(machinePeriod === 'month' ? liveData?.monthMachines : machinePeriod === 'year' ? liveData?.yearMachines : null) || dailyMachineData} layout="vertical" id={`${idPrefix}bar-chart-daily`} margin={{ top: 5, right: 80, bottom: 5, left: 0 }}>
               <CartesianGrid strokeDasharray="3 3" horizontal={false} stroke="#e3e9f1" />
               <XAxis type="number" axisLine={false} tickLine={false} tick={{ fontSize: 11, fontWeight: 500, fill: '#586476' }} />
               <YAxis 
@@ -453,6 +453,7 @@ export function DashboardCharts({ idPrefix = '' }: DashboardChartsProps) {
               <Tooltip cursor={{ fill: '#f3f6fa' }} content={<MachineTooltip />} />
               <Bar dataKey="value" name="Sản lượng" radius={[0, 8, 8, 0]} barSize={30}>
                 <LabelList dataKey="genHours" position="insideRight" formatter={(v: unknown) => (v == null ? '' : `${fmtH(Number(v))} h phát`)} style={{ fill: '#fff', fontSize: 11, fontWeight: 700 }} />
+                <LabelList dataKey="syncHours" position="right" formatter={(v: unknown) => (v ? `${fmtH(Number(v))} h bù` : '')} style={{ fill: '#b45309', fontSize: 11, fontWeight: 700 }} />
                 {dailyMachineData.map((_, index) => (
                   <Cell key={`cell-${index}`} fill={`url(#gM${index % 6})`} />
                 ))}

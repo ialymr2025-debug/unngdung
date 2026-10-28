@@ -126,8 +126,8 @@ export function DashboardView({ subTab, onSubTabChange }: { subTab: DashboardSub
             <PmisDefectsBoard />
           </motion.div>
         ) : (
-          <motion.div key="db-charts" initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="space-y-12">
-            <OperationCharts />
+          <motion.div key={`db-charts-${subTab}`} initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="space-y-12">
+            <OperationCharts group={subTab === 'env' ? 'env' : 'prod'} />
           </motion.div>
         )}
       </AnimatePresence>
@@ -135,33 +135,15 @@ export function DashboardView({ subTab, onSubTabChange }: { subTab: DashboardSub
   );
 }
 
-function OperationCharts() {
+function OperationCharts({ group }: { group: 'prod' | 'env' }) {
   const { loading, categories, recent, totals, refresh } = useDefectSummary();
-  // Chọn nhóm biểu đồ: sản lượng, hoặc an toàn & môi trường (tồn tại, hậu kiểm, nước thải).
-  const [group, setGroup] = useState<'prod' | 'env'>('prod');
+  // Nhóm biểu đồ theo tab: sản lượng, hoặc an toàn & môi trường (tồn tại, hậu kiểm, nước thải).
   return (
     <>
-      <div className="flex flex-col @2xl:flex-row @2xl:items-center justify-between gap-4">
-        <div>
-          <p data-reveal className="text-body text-ink-500 flex items-center gap-2">
-            <RefreshCw size={15} className="text-brand-500" />
-            Cập nhật thời thực: {new Date().toLocaleTimeString('vi-VN')} · {new Date().toLocaleDateString('vi-VN')}
-          </p>
-        </div>
-        <div className="flex bg-ink-100 p-1 rounded-lg w-fit border border-ink-200" role="tablist">
-          {([['prod', 'Sản lượng'], ['env', 'An toàn và Môi trường']] as const).map(([id, label]) => (
-            <button
-              key={id}
-              role="tab"
-              aria-selected={group === id}
-              onClick={() => setGroup(id)}
-              className={cn('px-4 py-2 rounded-md text-body-sm font-semibold transition-all', group === id ? 'bg-white text-brand-700 shadow-sm' : 'text-ink-500 hover:text-ink-800')}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
-      </div>
+      <p data-reveal className="text-body text-ink-500 flex items-center gap-2">
+        <RefreshCw size={15} className="text-brand-500" />
+        Cập nhật lúc: {new Date().toLocaleTimeString('vi-VN')} · {new Date().toLocaleDateString('vi-VN')}
+      </p>
       {group === 'prod' ? <DashboardCharts /> : <>
 
       <div>
