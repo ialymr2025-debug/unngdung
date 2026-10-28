@@ -64,7 +64,7 @@ export function OutsidePowerChart() {
     >
       <div className="flex justify-between items-start flex-wrap gap-4 mb-5">
         <div>
-          <h3 className="text-xl font-black text-slate-900 tracking-tighter leading-none">Tự dùng 35kV (mua ngoài)</h3>
+          <h3 className="text-xl font-black text-slate-900 tracking-tighter leading-none">Tự dùng 35kV</h3>
           <p className="text-sm text-slate-500 font-medium mt-1">Đơn vị: kWh</p>
         </div>
         <div className="flex items-center gap-2">
