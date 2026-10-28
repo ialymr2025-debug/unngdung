@@ -32,7 +32,8 @@ export function OutsidePowerChart() {
     setLoading(true);
     fetch(`/api/outside-power${month ? `?month=${month}` : ''}`)
       .then((r) => r.json())
-      .then((d: Data) => { if (!off) setData(d); })
+      // Lỗi (401/502…) trả về { error } không có mảng — chuẩn hoá để không làm sập cả trang.
+      .then((d: Partial<Data>) => { if (!off) setData({ month: d.month ?? null, months: d.months || [], daily: d.daily || [], monthly: d.monthly || [], error: d.error }); })
       .catch(() => { if (!off) setData({ month: null, months: [], daily: [], monthly: [], error: 'Không tải được dữ liệu' }); })
       .finally(() => { if (!off) setLoading(false); });
     return () => { off = true; };
