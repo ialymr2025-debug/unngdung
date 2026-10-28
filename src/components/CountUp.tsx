@@ -43,6 +43,8 @@ export const CountUp: React.FC<CountUpProps> = ({ value, duration = 1500, decima
       return;
     }
 
+    // Giá trị đổi (vd dữ liệu tải xong sau khi đã đếm tới 0) → đếm lại tới giá trị mới.
+    done.current = false;
     const run = () => {
       if (done.current) return;
       done.current = true;
