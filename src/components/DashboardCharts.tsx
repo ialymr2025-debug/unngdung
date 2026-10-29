@@ -391,7 +391,7 @@ export function DashboardCharts({ idPrefix = '' }: DashboardChartsProps) {
         <div className="w-full flex justify-between items-start mb-8 flex-wrap gap-4">
           <div className="flex flex-col">
             <h3 className="text-xl font-black text-slate-900 tracking-tighter  leading-none">Sản lượng từng tổ máy</h3>
-            <p className="text-sm text-slate-500 font-medium">Đơn vị: MWh </p>
+            <p className="text-sm text-slate-500 font-medium">Thời gian vận hành (h) · sản lượng (MWh)</p>
             <p className="text-sm text-slate-500 font-medium mt-1">
               {!liveData?.dailyDate ? 'Dữ liệu ngày hôm qua'
                 : machinePeriod === 'day' ? `Dữ liệu ngày ${liveData.dailyDate}`
@@ -438,30 +438,51 @@ export function DashboardCharts({ idPrefix = '' }: DashboardChartsProps) {
           </div>
           </div>
         </div>
-        <div className="h-[400px] w-full">
-          <ResponsiveContainer width="100%" height="100%">
-            <BarChart data={(machinePeriod === 'month' ? liveData?.monthMachines : machinePeriod === 'year' ? liveData?.yearMachines : null) || dailyMachineData} layout="vertical" id={`${idPrefix}bar-chart-daily`} margin={{ top: 5, right: 80, bottom: 5, left: 0 }}>
-              <CartesianGrid strokeDasharray="3 3" horizontal={false} stroke="#e3e9f1" />
-              <XAxis type="number" axisLine={false} tickLine={false} tick={{ fontSize: 11, fontWeight: 500, fill: '#586476' }} />
-              <YAxis 
-                dataKey="name" 
-                type="category" 
-                axisLine={false} 
-                tickLine={false} 
-                tick={{ fontSize: 12, fontWeight: 800, fill: '#131a26' }} 
-                width={72}
-              />
-              <Tooltip cursor={{ fill: '#f3f6fa' }} content={<MachineTooltip />} />
-              <Bar dataKey="value" name="Sản lượng" radius={[0, 8, 8, 0]} barSize={30}>
-                <LabelList dataKey="genHours" position="insideRight" formatter={(v: unknown) => (v == null ? '' : `${fmtH(Number(v))} h phát`)} style={{ fill: '#fff', fontSize: 11, fontWeight: 700 }} />
-                <LabelList dataKey="syncHours" position="right" formatter={(v: unknown) => (v ? `${fmtH(Number(v))} h bù` : '')} style={{ fill: '#b45309', fontSize: 11, fontWeight: 700 }} />
-                {dailyMachineData.map((_, index) => (
-                  <Cell key={`cell-${index}`} fill={`url(#gM${index % 6})`} />
-                ))}
-              </Bar>
-            </BarChart>
-          </ResponsiveContainer>
-        </div>
+        {(() => {
+          // Mỗi thanh = tổng số giờ của kỳ (ngày 24 h; tháng/năm = số ngày lũy kế × 24 h),
+          // chia theo tỷ lệ thời gian: phát · vận hành bù · dừng. Sản lượng ghi dưới tên tổ máy.
+          const src = ((machinePeriod === 'month' ? liveData?.monthMachines : machinePeriod === 'year' ? liveData?.yearMachines : null) || dailyMachineData) as MachineRow[];
+          const [yy, mm, dd] = selectedDate.split('-').map(Number);
+          const dayOfYear = Math.round((Date.UTC(yy, mm - 1, dd) - Date.UTC(yy, 0, 1)) / 86400000) + 1;
+          const period = (machinePeriod === 'day' ? 1 : machinePeriod === 'month' ? dd : dayOfYear) * 24;
+          const rows = src.map((m) => {
+            const gen = m.genHours || 0, sync = m.syncHours || 0;
+            const stop = Math.max(0, period - gen - sync);
+            // stopBar không bao giờ bằng 0 để nhãn "Chạy … h" ở cuối thanh luôn hiện (Recharts bỏ nhãn của đoạn rộng 0).
+            return { ...m, gen, sync, stop, stopBar: Math.max(stop, period * 0.0005), run: gen + sync, period };
+          });
+          const hasHours = rows.some((r) => r.run > 0);
+          return (
+            <div className="w-full">
+              <div className="flex flex-wrap items-center gap-x-5 gap-y-1 text-xs font-bold text-slate-600 mb-2">
+                <span className="flex items-center gap-1.5"><i className="w-3 h-3 rounded-sm" style={{ background: C_GEN }} />Giờ phát</span>
+                <span className="flex items-center gap-1.5"><i className="w-3 h-3 rounded-sm" style={{ background: C_SYNC }} />Giờ vận hành bù</span>
+                <span className="flex items-center gap-1.5"><i className="w-3 h-3 rounded-sm" style={{ background: C_STOP }} />Dừng dự phòng</span>
+                <span className="text-slate-400 font-medium">Tổng kỳ: {fmtH(period)} h</span>
+              </div>
+              {!hasHours && <p className="text-xs text-slate-500 mb-2">Chưa có số giờ vận hành cho kỳ này.</p>}
+              <div className="h-[400px] w-full">
+                <ResponsiveContainer width="100%" height="100%">
+                  <BarChart data={rows} layout="vertical" id={`${idPrefix}bar-chart-daily`} margin={{ top: 5, right: 124, bottom: 5, left: 0 }} barCategoryGap="28%">
+                    <CartesianGrid strokeDasharray="3 3" horizontal={false} stroke="#e3e9f1" />
+                    <XAxis type="number" domain={[0, period]} allowDataOverflow ticks={[0, 1, 2, 3, 4].map((k) => Math.round((period * k) / 4))} axisLine={false} tickLine={false} tick={{ fontSize: 11, fontWeight: 500, fill: '#586476' }} tickFormatter={(v) => `${fmtH(Number(v))} h`} />
+                    <YAxis dataKey="name" type="category" axisLine={false} tickLine={false} width={92} tick={<MachineTick rows={rows} />} />
+                    <Tooltip cursor={{ fill: '#f3f6fa' }} content={<MachineTooltip />} />
+                    <Bar dataKey="gen" stackId="t" name="Giờ phát" fill={C_GEN} radius={[4, 0, 0, 4]}>
+                      <LabelList dataKey="gen" position="insideRight" formatter={(v: unknown) => (Number(v) >= period * 0.07 ? `${fmtH(Number(v))} h` : '')} style={{ fill: '#fff', fontSize: 11, fontWeight: 700 }} />
+                    </Bar>
+                    <Bar dataKey="sync" stackId="t" name="Giờ vận hành bù" fill={C_SYNC}>
+                      <LabelList dataKey="sync" position="insideRight" formatter={(v: unknown) => (Number(v) >= period * 0.07 ? `${fmtH(Number(v))} h` : '')} style={{ fill: '#fff', fontSize: 11, fontWeight: 700 }} />
+                    </Bar>
+                    <Bar dataKey="stopBar" stackId="t" name="Dừng" fill={C_STOP} radius={[0, 4, 4, 0]}>
+                      <LabelList dataKey="run" position="right" formatter={(v: unknown) => `Vận hành ${fmtH(Number(v))} h`} style={{ fill: '#131a26', fontSize: 11, fontWeight: 800 }} />
+                    </Bar>
+                  </BarChart>
+                </ResponsiveContainer>
+              </div>
+            </div>
+          );
+        })()}
       </motion.div>
 
       {/* Tự dùng 35kV mua ngoài (OneDrive EVN: Tự dùng mua ngoài.xlsx) — cuối tab */}
@@ -473,16 +494,34 @@ export function DashboardCharts({ idPrefix = '' }: DashboardChartsProps) {
 
 const fmtH = (v: number) => v.toLocaleString('vi-VN', { maximumFractionDigits: 2 });
 
+const C_GEN = '#1566b8', C_SYNC = '#e07d00', C_STOP = '#e3e9f1';
+
 type MachineRow = { name: string; value: number; genHours?: number; syncHours?: number };
-function MachineTooltip({ active, payload }: { active?: boolean; payload?: { payload: MachineRow }[] }) {
+type MachineBar = MachineRow & { gen: number; sync: number; stop: number; stopBar: number; run: number; period: number };
+
+/** Nhãn trục: tên tổ máy + sản lượng kỳ. */
+function MachineTick({ x, y, payload, rows }: { x?: number; y?: number; payload?: { value: string }; rows: MachineBar[] }) {
+  const r = rows.find((m) => m.name === payload?.value);
+  return (
+    <g transform={`translate(${x},${y})`}>
+      <text textAnchor="end" dy={-2} fontSize={12} fontWeight={800} fill="#131a26">{payload?.value}</text>
+      {r && <text textAnchor="end" dy={13} fontSize={11} fontWeight={600} fill="#586476">{fmtH(r.value)} MWh</text>}
+    </g>
+  );
+}
+
+function MachineTooltip({ active, payload }: { active?: boolean; payload?: { payload: MachineBar }[] }) {
   const d = active && payload?.[0]?.payload;
   if (!d) return null;
+  const pct = (v: number) => (d.period ? ` (${fmtH((v / d.period) * 100)}%)` : '');
   return (
     <div className="rounded-xl border border-ink-200 bg-white px-3 py-2 text-sm shadow-lg">
       <p className="font-bold text-slate-900">{d.name}</p>
       <p className="text-slate-600">Sản lượng: <b className="text-slate-900">{fmtH(d.value)} MWh</b></p>
-      {d.genHours != null && <p className="text-slate-600">Giờ phát: <b className="text-slate-900">{fmtH(d.genHours)} h</b></p>}
-      {d.syncHours != null && <p className="text-slate-600">Giờ chạy bù: <b className="text-slate-900">{fmtH(d.syncHours)} h</b></p>}
+      <p className="text-slate-600">Giờ phát: <b className="text-slate-900">{fmtH(d.gen)} h</b>{pct(d.gen)}</p>
+      <p className="text-slate-600">Giờ vận hành bù: <b className="text-slate-900">{fmtH(d.sync)} h</b>{pct(d.sync)}</p>
+      <p className="text-slate-600">Dừng dự phòng: <b className="text-slate-900">{fmtH(d.stop)} h</b>{pct(d.stop)}</p>
+      <p className="text-slate-900 font-bold border-t border-ink-200 mt-1 pt-1">Tổng thời gian vận hành: {fmtH(d.run)} h{pct(d.run)}</p>
     </div>
   );
 }
