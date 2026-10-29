@@ -3,7 +3,7 @@
 import React, { useEffect, useState } from 'react';
 import { motion } from 'motion/react';
 import {
-  BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Cell,
+  BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Cell, LabelList,
 } from 'recharts';
 
 type Day = { date: string; day: number; kwh: number; cum: number; bt: number; cd: number; td: number };
@@ -20,6 +20,22 @@ const prevOf = (ym: string) => {
   const y = +ym.slice(0, 4), m = +ym.slice(5, 7);
   return m === 1 ? `${y - 1}-12` : `${y}-${String(m - 1).padStart(2, '0')}`;
 };
+
+type DayRow = { day: number; kwh: number | null; cum: number | null };
+function DayTooltip({ active, payload, month }: { active?: boolean; payload?: { payload: DayRow }[]; month: string }) {
+  const d = active && payload?.[0]?.payload;
+  if (!d) return null;
+  return (
+    <div className="rounded-xl border border-ink-200 bg-white px-3 py-2 text-sm shadow-lg">
+      <p className="font-bold text-slate-900">Ngày {d.day}/{+month.slice(5, 7)}</p>
+      {d.kwh === null ? <p className="text-slate-500">Chưa có số liệu</p> : <>
+        <p className="text-slate-600">Trong ngày: <b className="text-slate-900">{fmt(d.kwh)} kWh</b></p>
+        <p className="text-slate-600 border-t border-ink-200 mt-1 pt-1">Lũy kế tháng: <b className="text-slate-900">{fmt(d.cum || 0)} kWh</b></p>
+      </>}
+    </div>
+  );
+}
+
 const tooltipStyle = { borderRadius: '12px', border: '1px solid #e3e9f1', boxShadow: '0 8px 24px rgb(4 33 31 / 0.12)', fontSize: 13 };
 
 export function OutsidePowerChart() {
@@ -48,6 +64,13 @@ export function OutsidePowerChart() {
   const bars: Bar[] = (data?.monthly || []).map((m) => ({ ...m, running: false }));
   if (cur && !bill && last) bars.push({ month: cur, kwh: last.cum, cost: 0, running: true, upTo: `${last.day}/${+cur.slice(5, 7)}` });
   while (bars.length > 13) bars.shift();
+
+  // Từng ngày trong tháng: cột "Trong ngày" (kWh). Không chia theo biểu giá vì cột lũy kế BT/CĐ/TĐ trong file cập nhật trễ 1–2 ngày.
+  const daysInMonth = cur ? new Date(+cur.slice(0, 4), +cur.slice(5, 7), 0).getDate() : 0;
+  const days: DayRow[] = Array.from({ length: daysInMonth }, (_, i) => {
+    const d = daily.find((x) => x.day === i + 1);
+    return { day: i + 1, kwh: d ? d.kwh : null, cum: d ? d.cum : null };
+  });
 
   const tiles = [
     { k: 'Lũy kế tháng', v: last ? `${fmt(last.cum)} kWh` : '–', hint: last ? `đến ngày ${last.day}/${+cur.slice(5, 7)}` : '' },
@@ -91,7 +114,21 @@ export function OutsidePowerChart() {
             ))}
           </div>
 
-          <p className="text-sm font-bold text-slate-700 mb-2">Điện mua ngoài theo tháng</p>
+          <div className={`h-[220px] w-full transition-opacity ${loading ? 'opacity-50' : ''}`}>
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart data={days} margin={{ top: 18, right: 8, bottom: 0, left: 0 }}>
+                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e3e9f1" />
+                <XAxis dataKey="day" tickLine={false} axisLine={false} interval="preserveStartEnd" tick={{ fontSize: 10, fill: '#586476' }} />
+                <YAxis tickLine={false} axisLine={false} width={48} allowDecimals={false} tick={{ fontSize: 11, fill: '#586476' }} tickFormatter={(v) => fmt(v)} />
+                <Tooltip contentStyle={tooltipStyle} cursor={{ fill: '#f3f6fa' }} content={<DayTooltip month={cur} />} />
+                <Bar dataKey="kwh" name="Trong ngày" fill={C_MAIN} maxBarSize={22} radius={[3, 3, 0, 0]} animationDuration={700}>
+                  <LabelList dataKey="kwh" position="top" formatter={(v: unknown) => (Number(v) > 0 ? fmt(Number(v)) : '')} style={{ fill: '#131a26', fontSize: 10, fontWeight: 700 }} />
+                </Bar>
+              </BarChart>
+            </ResponsiveContainer>
+          </div>
+
+          <p className="text-sm font-bold text-slate-700 mt-6 mb-2">Điện mua ngoài theo tháng</p>
           <div className="h-[220px] w-full">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={bars} margin={{ top: 8, right: 8, bottom: 0, left: 0 }}>
@@ -106,7 +143,6 @@ export function OutsidePowerChart() {
               </BarChart>
             </ResponsiveContainer>
           </div>
-          <p className="text-xs text-slate-500 mt-2">Cột xanh: điện theo hoá đơn. Cột cam: lũy kế tháng đang chạy (chưa có hoá đơn).</p>
         </>
       )}
     </motion.div>

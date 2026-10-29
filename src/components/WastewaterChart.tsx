@@ -65,14 +65,16 @@ export function WastewaterChart() {
     }
   }, [selectedDate, selectedMonth, selectedYear]);
 
-  const chartData = filterType === 'daily' 
+  // Ngày: đúng ngày đang chọn · Tháng: từng ngày của tháng · Năm: tổng từng tháng của năm.
+  const chartData = filterType === 'daily'
     ? (data?.daily.filter(d => {
         const [day, month] = d.date.split('/');
         const sel = new Date(selectedDate);
         return parseInt(day) === sel.getDate() && parseInt(month) === (sel.getMonth() + 1);
       }) || [])
-    : filterType === 'monthly' ? data?.monthly 
-    : [];
+    : filterType === 'monthly' ? (data?.daily || [])
+    : (data?.monthly || []).map((m) => ({ ...m, name: m.name.replace('Tháng ', 'T') }));
+  const barSize = filterType === 'daily' ? 40 : filterType === 'monthly' ? 8 : 18;
 
   return (
     <div className="bg-white rounded-[40px] border border-slate-100 shadow-sm overflow-hidden p-5 @xl:p-8 col-span-1 @4xl:col-span-2">
@@ -108,7 +110,13 @@ export function WastewaterChart() {
               <input
                 type="date"
                 value={selectedDate}
-                onChange={(e) => setSelectedDate(e.target.value)}
+                onChange={(e) => {
+                  const v = e.target.value;
+                  if (!v) return;
+                  setSelectedDate(v);
+                  setSelectedMonth(+v.slice(5, 7));
+                  setSelectedYear(+v.slice(0, 4));
+                }}
                 className="px-4 py-2.5 rounded-2xl bg-paper-white border border-hairline text-[14px] text-ink-black focus:outline-none focus:border-ink-black transition-colors"
               />
             )}
@@ -159,7 +167,7 @@ export function WastewaterChart() {
       ) : (
         <div className="flex flex-col gap-8">
            <div className="h-[400px]">
-             {filterType !== 'yearly' ? (
+             {chartData.length > 0 ? (
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart data={chartData} margin={{ top: 20, right: 30, left: 10, bottom: 20 }}>
                     <defs>
@@ -175,7 +183,8 @@ export function WastewaterChart() {
                     </defs>
                     <CartesianGrid strokeDasharray="5 5" vertical={false} stroke="#e3e9f1" />
                     <XAxis
-                      dataKey={filterType === 'daily' ? 'date' : 'name'}
+                      dataKey={filterType === 'yearly' ? 'name' : 'date'}
+                      interval={filterType === 'monthly' ? 'preserveStartEnd' : 0}
                       axisLine={false}
                       tickLine={false}
                       tick={{ fill: '#586476', fontSize: 10, fontWeight: 700 }}
@@ -200,9 +209,9 @@ export function WastewaterChart() {
                       itemStyle={{ fontSize: '12px', fontWeight: 900, textTransform: '' }}
                     />
                     <Legend iconType="circle" wrapperStyle={{ paddingTop: '30px', fontSize: '10px', fontWeight: 800, textTransform: '', color: '#586476' }} />
-                    <Bar yAxisId="left" name="Ialy (m³)" dataKey="production" fill="url(#gwTeal)" radius={[8, 8, 0, 0]} barSize={filterType === 'daily' ? 40 : 15} />
-                    <Bar yAxisId="left" name="Ialy MR (m³)" dataKey="productionMR" fill="url(#gwTealSoft)" radius={[8, 8, 0, 0]} barSize={filterType === 'daily' ? 40 : 15} />
-                    <Bar yAxisId="right" name="Sinh hoạt IMR (m³)" dataKey="domestic" fill="url(#gwAmber)" radius={[8, 8, 0, 0]} barSize={filterType === 'daily' ? 40 : 15} />
+                    <Bar yAxisId="left" name="Ialy (m³)" dataKey="production" fill="url(#gwTeal)" radius={[8, 8, 0, 0]} barSize={barSize} />
+                    <Bar yAxisId="left" name="Ialy MR (m³)" dataKey="productionMR" fill="url(#gwTealSoft)" radius={[8, 8, 0, 0]} barSize={barSize} />
+                    <Bar yAxisId="right" name="Sinh hoạt IMR (m³)" dataKey="domestic" fill="url(#gwAmber)" radius={[8, 8, 0, 0]} barSize={barSize} />
                   </BarChart>
                 </ResponsiveContainer>
              ) : (
@@ -210,7 +219,7 @@ export function WastewaterChart() {
                   <div className="w-16 h-16 bg-white rounded-[22px] shadow-sm flex items-center justify-center mb-6">
                     <Droplets className="w-8 h-8 text-slate-200" />
                   </div>
-                  <p className="text-xs font-black text-slate-400   text-center leading-relaxed">Chọn chế độ xem <span className="text-blue-500">"Tháng"</span> hoặc <span className="text-blue-500">"Ngày"</span><br/>để hiển thị biểu đồ chi tiết.</p>
+                  <p className="text-xs font-black text-slate-400 text-center leading-relaxed">Chưa có số liệu cho kỳ này.</p>
                </div>
              )}
           </div>

@@ -41,6 +41,13 @@ const fmtDate = (iso: string | null, time = false) => {
 };
 const ageDays = (iso: string | null) => (iso ? Math.max(0, Math.floor((Date.now() - new Date(iso).getTime()) / 86400000)) : null);
 
+// Thứ tự cố định của biểu đồ theo thiết bị / khu vực; mục không có trong danh sách xếp trước "Khác".
+const UNIT_ORDER = ['H1', 'H2', 'H3', 'H4', 'H5', 'H6', 'GM', 'TTĐK', 'TCT', 'GBA', 'IMR', 'CNN', 'OPY'];
+const unitRank = (name: string) => {
+  const k = UNIT_ORDER.indexOf(name.toUpperCase());
+  return k >= 0 ? k : name === 'Khác' ? UNIT_ORDER.length + 1 : UNIT_ORDER.length;
+};
+
 export function PmisDefectsBoard() {
   const [items, setItems] = useState<Defect[] | null>(null);
   const [updatedAt, setUpdatedAt] = useState<string | null>(null);
@@ -78,7 +85,7 @@ export function PmisDefectsBoard() {
   const byUnit = useMemo(() => {
     const m = new Map<string, number>();
     open.forEach((d) => m.set(d.unit, (m.get(d.unit) || 0) + 1));
-    return [...m].map(([name, value]) => ({ name, value })).sort((a, b) => b.value - a.value || a.name.localeCompare(b.name, 'vi'));
+    return [...m].map(([name, value]) => ({ name, value })).sort((a, b) => unitRank(a.name) - unitRank(b.name) || a.name.localeCompare(b.name, 'vi'));
   }, [open]);
 
   const list = useMemo(() => {
@@ -162,9 +169,7 @@ export function PmisDefectsBoard() {
       {/* Theo thiết bị / khu vực */}
       <div className="p-5 bg-white rounded-lg border border-ink-200">
         <h3 className="text-[15px] font-bold text-slate-800">Theo thiết bị / khu vực</h3>
-        <p className="text-[12.5px] text-slate-500 mb-3 flex flex-wrap items-center gap-x-3 gap-y-1">
-          {AREAS.map((a) => <span key={a.id} className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-sm" style={{ background: a.color }} />{a.label}</span>)}
-        </p>
+        <p className="text-[12.5px] text-slate-500 mb-3">Số khiếm khuyết chưa hoàn thành</p>
         <div style={{ height: Math.max(180, byUnit.length * 30 + 30) }}>
           <ResponsiveContainer width="100%" height="100%">
             <BarChart data={byUnit} layout="vertical" margin={{ top: 0, right: 24, bottom: 0, left: 0 }} barCategoryGap={6}>
@@ -174,7 +179,7 @@ export function PmisDefectsBoard() {
               <Tooltip cursor={{ fill: '#f3f6fa' }} formatter={(v: number) => [`${v} khiếm khuyết`, 'Chưa hoàn thành']} />
               <Bar dataKey="value" radius={[0, 4, 4, 0]} maxBarSize={20} cursor="pointer"
                 onClick={(d: any) => { const n = d?.name ?? d?.payload?.name; if (n) setUnit(unit === n ? null : n); }}>
-                {byUnit.map((u) => <Cell key={u.name} fill={areaMeta(areaOf(u.name)).color} />)}
+                {byUnit.map((u) => <Cell key={u.name} fill={unit === u.name ? '#0b4f9c' : '#1566b8'} />)}
               </Bar>
             </BarChart>
           </ResponsiveContainer>

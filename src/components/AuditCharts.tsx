@@ -192,11 +192,22 @@ function Legend({ color, label, value, strong }: { color: string; label: string;
 }
 
 // Số lần vi phạm PCT, LCT của từng người (Bảng 3 trong sheet).
+// Mặc định thu gọn (chỉ hiện số người vi phạm); bấm "Xem chi tiết" mới hiện tên và biểu đồ.
 function ViolationCard({ month, violations }: { month: number; violations: Violation[] }) {
+  const [open, setOpen] = useState(false);
+  const total = violations.reduce((a, v) => a + (v.pct || 0) + (v.lct || 0), 0);
   return (
     <CardShell title={`Thống kê vi phạm PCT & LCT — tháng ${month}`}>
       {violations.length === 0 ? (
         <div className="h-36 flex items-center justify-center text-sm text-slate-500">Nội bộ đơn vị không có cá nhân vi phạm.</div>
+      ) : !open ? (
+        <div className="h-36 flex flex-col items-center justify-center gap-3 text-center">
+          <p className="text-sm text-slate-600"><b className="text-slate-900">{violations.length}</b> cá nhân · <b className="text-slate-900">{total}</b> lượt vi phạm</p>
+          <button type="button" onClick={() => setOpen(true)} aria-expanded={false}
+            className="px-4 py-2 rounded-lg border border-slate-200 bg-slate-50 text-sm font-bold text-blue-700 hover:bg-blue-50 transition-colors">
+            Xem chi tiết
+          </button>
+        </div>
       ) : (
         <>
           <div className="flex items-center gap-4 text-[12px] text-slate-600 mb-2">
@@ -214,6 +225,9 @@ function ViolationCard({ month, violations }: { month: number; violations: Viola
                 <Bar dataKey="lct" stackId="v" fill={LCT_COLOR} radius={[0, 4, 4, 0]} isAnimationActive={false} />
               </BarChart>
             </ResponsiveContainer>
+          </div>
+          <div className="text-right mt-1">
+            <button type="button" onClick={() => setOpen(false)} aria-expanded className="text-xs font-bold text-blue-700 hover:underline">Thu gọn</button>
           </div>
         </>
       )}

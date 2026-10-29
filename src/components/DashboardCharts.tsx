@@ -376,9 +376,6 @@ export function DashboardCharts({ idPrefix = '' }: DashboardChartsProps) {
         );
       })()}
 
-      {/* Điện tự dùng (OneDrive EVN: Sản lượng.xlsx, cột H/L) — ngay dưới biểu đồ sản lượng tháng */}
-      <SelfUseChart idPrefix={idPrefix} />
-
       {/* Daily Machine Production Bar Chart */}
       <motion.div 
         id={`${idPrefix}chart-bar-daily-machines`}
@@ -484,6 +481,9 @@ export function DashboardCharts({ idPrefix = '' }: DashboardChartsProps) {
           );
         })()}
       </motion.div>
+
+      {/* Điện tự dùng (OneDrive EVN: Sản lượng.xlsx, cột H/L) — ngay dưới biểu đồ sản lượng từng tổ máy */}
+      <SelfUseChart idPrefix={idPrefix} />
 
       {/* Tự dùng 35kV mua ngoài (OneDrive EVN: Tự dùng mua ngoài.xlsx) — cuối tab */}
       <OutsidePowerChart />

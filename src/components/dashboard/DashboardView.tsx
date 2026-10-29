@@ -2,7 +2,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip } from 'recharts';
-import { Activity as ActivityIcon, AlertCircle, CheckCircle2, ChevronRight, Clock, RefreshCw } from 'lucide-react';
+import { Activity as ActivityIcon, AlertCircle, CheckCircle2, ChevronDown, ChevronRight, Clock, RefreshCw } from 'lucide-react';
 import { cn } from '../../lib/utils';
 import { CountUp } from '../CountUp';
 import { DashboardCharts } from '../DashboardCharts';
@@ -137,6 +137,7 @@ export function DashboardView({ subTab, onSubTabChange }: { subTab: DashboardSub
 
 function OperationCharts({ group }: { group: 'prod' | 'env' }) {
   const { loading, categories, recent, totals, refresh } = useDefectSummary();
+  const [showRecent, setShowRecent] = useState(false);
   // Nhóm biểu đồ theo tab: sản lượng, hoặc an toàn & môi trường (tồn tại, hậu kiểm, nước thải).
   return (
     <>
@@ -186,13 +187,21 @@ function OperationCharts({ group }: { group: 'prod' | 'env' }) {
         </div>
       </div>
 
+      {/* Mặc định thu gọn; bấm tiêu đề mới hiện danh sách. */}
       <div data-reveal className="ui-card p-6 mb-6">
-        <div className="mb-6">
-          <p className="overline mb-2">Nhật ký gần đây</p>
-          <h2 className="ui-heading text-h3">Hoạt động mới nhất</h2>
-        </div>
+        <button type="button" onClick={() => setShowRecent((v) => !v)} aria-expanded={showRecent}
+          className="w-full flex items-center justify-between gap-4 text-left group">
+          <div>
+            <p className="overline mb-2">Nhật ký gần đây</p>
+            <h2 className="ui-heading text-h3">Hoạt động mới nhất{!loading && recent.length > 0 && <span className="ml-2 text-ink-400 font-semibold text-[18px]">({recent.length})</span>}</h2>
+          </div>
+          <span className="shrink-0 flex items-center gap-1.5 text-body-sm font-semibold text-brand-700">
+            {showRecent ? 'Thu gọn' : 'Xem'}
+            <ChevronDown size={18} className={cn('transition-transform', showRecent && 'rotate-180')} />
+          </span>
+        </button>
 
-        <div className="grid grid-cols-1 gap-4">
+        {showRecent && <div className="grid grid-cols-1 gap-4 mt-6">
           {loading ? (
             Array.from({ length: 4 }, (_, i) => <div key={i} className="h-20 bg-ink-100 rounded-lg animate-pulse" />)
           ) : recent.length > 0 ? (
@@ -220,7 +229,7 @@ function OperationCharts({ group }: { group: 'prod' | 'env' }) {
               <p className="text-[15px] mt-3">Hiện chưa có hoạt động</p>
             </div>
           )}
-        </div>
+        </div>}
       </div>
 
       {/* Xếp dọc: mỗi khối đủ rộng (giao diện mới, cột giữa hẹp hơn cả màn hình) */}
