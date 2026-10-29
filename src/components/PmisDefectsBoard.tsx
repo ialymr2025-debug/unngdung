@@ -1,7 +1,7 @@
 // Tab "Khiếm khuyết": khiếm khuyết thiết bị xuất từ PMIS (/api/pmis-defects — file "Khiếm khuyết Pmis.xlsx" trên OneDrive EVN).
 // Ô đếm theo trạng thái, biểu đồ theo thiết bị/khu vực, bảng danh sách có tìm kiếm và lọc trạng thái.
 import React, { useEffect, useMemo, useState } from 'react';
-import { BarChart, Bar, Cell, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
+import { BarChart, Bar, Cell, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, LabelList } from 'recharts';
 import { RefreshCw, Search, X } from 'lucide-react';
 import { cn } from '../lib/utils';
 import { normalizeVi } from '../lib/text';
@@ -180,6 +180,7 @@ export function PmisDefectsBoard() {
               <Bar dataKey="value" radius={[0, 4, 4, 0]} maxBarSize={20} cursor="pointer"
                 onClick={(d: any) => { const n = d?.name ?? d?.payload?.name; if (n) setUnit(unit === n ? null : n); }}>
                 {byUnit.map((u) => <Cell key={u.name} fill={unit === u.name ? '#0b4f9c' : '#1566b8'} />)}
+                <LabelList dataKey="value" position="right" style={{ fill: '#131a26', fontSize: 12, fontWeight: 700 }} />
               </Bar>
             </BarChart>
           </ResponsiveContainer>
