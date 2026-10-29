@@ -9,6 +9,7 @@ import {
   clearLock, fmtRemain, readLock, usernameToEmail, writeLock,
 } from '../../lib/auth';
 import { HeroVideo } from '../HeroVideo';
+import { ConsentDialog, ConsentDeclined } from './ConsentDialog';
 
 // "Ghi nhớ đăng nhập" chỉ nhớ TÊN đăng nhập. Mật khẩu không bao giờ lưu vào
 // localStorage (ai mở được máy là đọc được); việc tự điền mật khẩu để trình
@@ -95,6 +96,8 @@ export function LoginScreen({ onLoginAttempt }: { onLoginAttempt: () => void }) 
   const [error, setError] = useState('');
   const [lockUntil, setLockUntil] = useState(0);
   const [now, setNow] = useState(() => Date.now());
+  // Thông báo và chấp thuận: mỗi lần mở màn hình đăng nhập phải chọn "Đồng ý và tiếp tục" mới hiện ô đăng nhập.
+  const [consent, setConsent] = useState<'pending' | 'agreed' | 'declined'>('pending');
 
   // Dọn mật khẩu mà bản cũ từng lưu trong localStorage.
   useEffect(() => { storage.remove(LEGACY_PASSWORD_KEY); }, []);
@@ -174,17 +177,19 @@ export function LoginScreen({ onLoginAttempt }: { onLoginAttempt: () => void }) 
   };
 
   return (
-    <div className="fixed inset-0 z-50 overflow-y-auto bg-black flex items-center justify-center lg:justify-end p-4 sm:p-6 lg:pr-[7vw]">
+    <div className={cn('fixed inset-0 z-50 overflow-y-auto bg-black flex items-center justify-center p-4 sm:p-6', consent === 'agreed' && 'lg:justify-end lg:pr-[7vw]')}>
       {/* Nền video toàn màn hình */}
       <HeroVideo src="/videos/ialy-0041.mp4" poster="/videos/ialy-0041.jpg" className="fixed" />
       <div className="fixed inset-0 bg-gradient-to-r from-black/75 via-black/35 to-black/60 pointer-events-none" />
-      <div className="hidden lg:block fixed left-[7vw] bottom-[12vh] max-w-[560px] text-white pointer-events-none">
+      <div className={cn('hidden fixed left-[7vw] bottom-[12vh] max-w-[560px] text-white pointer-events-none', consent === 'agreed' && 'lg:block')}>
         <p className="text-[13px] font-semibold tracking-[0.35em] text-white/70 mb-4">CÔNG TY THUỶ ĐIỆN IALY</p>
         <h2 className="font-display text-white text-[56px] xl:text-[68px] font-extrabold uppercase leading-[0.98] tracking-[-0.01em]">
           Vận hành<br />an toàn – tin cậy
         </h2>
       </div>
-      <motion.div
+      {consent === 'pending' && <ConsentDialog onAgree={() => setConsent('agreed')} onDecline={() => setConsent('declined')} />}
+      {consent === 'declined' && <ConsentDeclined onReview={() => setConsent('pending')} />}
+      {consent === 'agreed' && <motion.div
         initial={{ y: 14, opacity: 0 }}
         animate={{ y: 0, opacity: 1 }}
         transition={{ duration: 0.35 }}
@@ -286,7 +291,7 @@ export function LoginScreen({ onLoginAttempt }: { onLoginAttempt: () => void }) 
           <p className="text-[11px] leading-relaxed tracking-wide text-white/50">© 2026 CÔNG TY THUỶ ĐIỆN IALY – TẬP ĐOÀN ĐIỆN LỰC VIỆT NAM</p>
           <p className="text-[10.5px] text-white/35 mt-1">Phiên bản 2026.07.09</p>
         </div>
-      </motion.div>
+      </motion.div>}
     </div>
   );
 }
