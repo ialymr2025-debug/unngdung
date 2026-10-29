@@ -77,7 +77,9 @@ export function WastewaterChart() {
   const barSize = filterType === 'daily' ? 40 : filterType === 'monthly' ? 8 : 18;
   // Số liệu trên cột: xem Ngày và Năm. Xem Tháng (31 ngày × 3 cột) quá dày nên chỉ hiện khi rê chuột.
   const showLabels = filterType !== 'monthly';
-  const labelFmt = (v: unknown) => (Number(v) > 0 ? Number(v).toLocaleString('vi-VN', { maximumFractionDigits: filterType === 'daily' ? 2 : 0 }) : '');
+  // Xem Ngày: ghi cả số 0 và giữ một vạch mỏng để vẫn thấy cột (vd sinh hoạt = 0); xem Năm bỏ số 0 cho gọn.
+  const labelFmt = (v: unknown) => (filterType === 'daily' || Number(v) > 0 ? Number(v || 0).toLocaleString('vi-VN', { maximumFractionDigits: filterType === 'daily' ? 2 : 0 }) : '');
+  const minPoint = filterType === 'daily' ? 3 : 0;
 
   return (
     <div className="bg-white rounded-[40px] border border-slate-100 shadow-sm overflow-hidden p-5 @xl:p-8 col-span-1 @4xl:col-span-2">
@@ -212,13 +214,13 @@ export function WastewaterChart() {
                       itemStyle={{ fontSize: '12px', fontWeight: 900, textTransform: '' }}
                     />
                     <Legend iconType="circle" wrapperStyle={{ paddingTop: '30px', fontSize: '10px', fontWeight: 800, textTransform: '', color: '#586476' }} />
-                    <Bar yAxisId="left" name="Ialy (m³)" dataKey="production" fill="url(#gwTeal)" radius={[8, 8, 0, 0]} barSize={barSize}>
+                    <Bar yAxisId="left" name="Ialy (m³)" dataKey="production" fill="url(#gwTeal)" radius={[8, 8, 0, 0]} barSize={barSize} minPointSize={minPoint}>
                       {showLabels && <LabelList dataKey="production" position="top" formatter={labelFmt} style={{ fill: '#131a26', fontSize: filterType === 'daily' ? 12 : 10, fontWeight: 700 }} />}
                     </Bar>
-                    <Bar yAxisId="left" name="Ialy MR (m³)" dataKey="productionMR" fill="url(#gwTealSoft)" radius={[8, 8, 0, 0]} barSize={barSize}>
+                    <Bar yAxisId="left" name="Ialy MR (m³)" dataKey="productionMR" fill="url(#gwTealSoft)" radius={[8, 8, 0, 0]} barSize={barSize} minPointSize={minPoint}>
                       {showLabels && <LabelList dataKey="productionMR" position="top" formatter={labelFmt} style={{ fill: '#131a26', fontSize: filterType === 'daily' ? 12 : 10, fontWeight: 700 }} />}
                     </Bar>
-                    <Bar yAxisId="right" name="Sinh hoạt IMR (m³)" dataKey="domestic" fill="url(#gwAmber)" radius={[8, 8, 0, 0]} barSize={barSize}>
+                    <Bar yAxisId="right" name="Sinh hoạt IMR (m³)" dataKey="domestic" fill="url(#gwAmber)" radius={[8, 8, 0, 0]} barSize={barSize} minPointSize={minPoint}>
                       {showLabels && <LabelList dataKey="domestic" position="top" formatter={labelFmt} style={{ fill: '#131a26', fontSize: filterType === 'daily' ? 12 : 10, fontWeight: 700 }} />}
                     </Bar>
                   </BarChart>
