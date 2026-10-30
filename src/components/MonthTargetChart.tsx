@@ -1,7 +1,7 @@
 // Sản lượng tháng (mặc định tháng mới nhất, chọn được tháng khác) so với CHỈ TIÊU THÁNG do quản trị viên nhập tay.
 // Chỉ tiêu là CHUNG cho 2 nhà máy. Dạng thanh tiến độ (bullet):
-//   thanh = lũy kế tháng (Ialy + Ialy MR xếp chồng); nền = chỉ tiêu; vạch = kế hoạch đến ngày có số liệu (chỉ tiêu × ngày đã qua ÷ số ngày tháng)
-//   "Cần bình quân" = (chỉ tiêu − lũy kế) ÷ số ngày còn lại → ngày nào phát thiếu thì mức cần các ngày sau tự tăng.
+//   thanh = lũy kế tháng (Ialy + Ialy MR xếp chồng); nền = chỉ tiêu.
+//   Chưa đạt: bình quân ngày còn lại phải phát = (chỉ tiêu − lũy kế) ÷ số ngày còn lại → phát thiếu thì mức này tự tăng.
 // Chỉ tiêu lưu ở bảng settings (id "target-yyyy-mm", cột url = JSON {total}); chỉ admin ghi được (RLS).
 import React, { useEffect, useState } from 'react';
 import { motion } from 'motion/react';
@@ -62,7 +62,6 @@ export function MonthTargetChart({ idPrefix = '' }: { idPrefix?: string }) {
   const y = +month.slice(0, 4), m = +month.slice(5, 7);
   const daysInMonth = month ? new Date(y, m, 0).getDate() : 30;
   const remainDays = Math.max(0, daysInMonth - latestDay);
-  const timePct = (latestDay / daysInMonth) * 100;
   const sumIaly = days.reduce((a, d) => a + d.ialy, 0);
   const sumMR = days.reduce((a, d) => a + d.mr, 0);
   const target = targets?.total || 0;
@@ -140,41 +139,28 @@ export function MonthTargetChart({ idPrefix = '' }: { idPrefix?: string }) {
         <p className="text-sm text-red-600 py-10 text-center">{error}</p>
       ) : (
         <div className="flex flex-col gap-6">
-          {/* Tiến độ thời gian của tháng: số ngày đã có số liệu / số ngày trong tháng */}
-          {latestDay > 0 && (
-            <div>
-              <div className="flex items-baseline justify-between gap-3 mb-1.5">
-                <p className="text-[13px] font-bold text-slate-500">Tiến độ thời gian tháng {monthLabel}</p>
-                <p className="text-sm text-slate-600"><b className="text-slate-900">{latestDay}</b>/{daysInMonth} ngày · <b className="text-slate-900">{fmt(timePct)}%</b></p>
-              </div>
-              <div className="h-2 w-full rounded-full bg-slate-100 overflow-hidden">
-                <div className="h-full rounded-full bg-slate-400" style={{ width: `${Math.min(100, timePct)}%` }} />
-              </div>
-            </div>
-          )}
           {!targets && (
             <p className="text-sm text-slate-500">Chưa có chỉ tiêu tháng {monthLabel} nên chưa tính được % hoàn thành{isAdmin ? ' — bấm “Nhập chỉ tiêu” để nhập.' : '.'}</p>
           )}
-          <TargetBar ialy={sumIaly} mr={sumMR} target={target} daysInMonth={daysInMonth} latestDay={latestDay} remainDays={remainDays} timePct={timePct} />
+          <TargetBar ialy={sumIaly} mr={sumMR} target={target} daysInMonth={daysInMonth} latestDay={latestDay} remainDays={remainDays} />
         </div>
       )}
     </motion.div>
   );
 }
 
-/** Một thanh tiến độ chung: Ialy + Ialy MR xếp chồng trên nền chỉ tiêu, vạch đen = kế hoạch đến ngày có số liệu. */
-function TargetBar({ ialy, mr, target, daysInMonth, latestDay, remainDays, timePct }: {
-  ialy: number; mr: number; target: number; daysInMonth: number; latestDay: number; remainDays: number; timePct: number;
+/** Một thanh tiến độ chung: Ialy + Ialy MR xếp chồng trên nền chỉ tiêu tháng.
+ *  Chưa đạt thì ghi bình quân các ngày còn lại phải phát = (chỉ tiêu − lũy kế) ÷ số ngày còn lại. */
+function TargetBar({ ialy, mr, target, daysInMonth, latestDay, remainDays }: {
+  ialy: number; mr: number; target: number; daysInMonth: number; latestDay: number; remainDays: number;
 }) {
   const cum = ialy + mr;
   const has = target > 0;
-  const expected = has ? (target * latestDay) / daysInMonth : 0;
-  const behind = has && cum < expected;
   const scale = Math.max(target, cum, 1);
   const pct = has ? (cum / target) * 100 : 0;
   const remain = Math.max(0, target - cum);
-  const planAvg = has ? target / daysInMonth : 0;
-  const needAvg = remainDays > 0 ? remain / remainDays : 0;
+  const needDays = latestDay === 0 ? daysInMonth : remainDays;
+  const needAvg = needDays > 0 ? remain / needDays : 0;
   const w = (v: number) => `${Math.min(100, (v / scale) * 100)}%`;
 
   return (
@@ -182,9 +168,7 @@ function TargetBar({ ialy, mr, target, daysInMonth, latestDay, remainDays, timeP
       <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 mb-2">
         <p className="text-[15px] font-black text-slate-900">Lũy kế 2 nhà máy</p>
         <p className="text-sm text-slate-600">
-          <b className="text-slate-900 text-[16px]">{fmt(cum)}</b>{has ? <> / {fmt(target)} MWh</> : ' MWh'}
-          {has && <> · <b className={cn('text-[16px]', behind ? 'text-red-700' : 'text-blue-700')}>{fmt(pct)}%</b>
-            {latestDay > 0 && <span className={cn('ml-1 text-xs font-bold', behind ? 'text-red-700' : 'text-emerald-700')}>({pct - timePct >= 0 ? '+' : ''}{fmt(pct - timePct)}% so với tiến độ)</span>}</>}
+          <b className="text-slate-900 text-[16px]">{fmt(cum)}</b>{has ? <> / {fmt(target)} MWh · <b className="text-[16px] text-blue-700">{fmt(pct)}%</b></> : ' MWh'}
         </p>
       </div>
       <div className="relative w-full h-8 rounded-md bg-slate-100 overflow-hidden">
@@ -192,26 +176,20 @@ function TargetBar({ ialy, mr, target, daysInMonth, latestDay, remainDays, timeP
           <div className="h-full" style={{ width: cum ? `${(ialy / cum) * 100}%` : 0, background: C_IALY }} />
           <div className="h-full border-l-2 border-white" style={{ width: cum ? `${(mr / cum) * 100}%` : 0, background: C_MR }} />
         </motion.div>
-        {has && expected > 0 && expected < scale && (
-          <div className="absolute inset-y-0 w-0.5 bg-slate-900" style={{ left: w(expected) }} title={`Kế hoạch đến ngày ${latestDay}: ${fmt(expected)} MWh`} />
-        )}
       </div>
       <div className="flex flex-wrap gap-x-5 gap-y-1 mt-2 text-xs font-bold text-slate-600">
         <span className="flex items-center gap-1.5"><i className="w-3 h-3 rounded-sm" style={{ background: C_IALY }} />Ialy {fmt(ialy)} MWh</span>
         <span className="flex items-center gap-1.5"><i className="w-3 h-3 rounded-sm" style={{ background: C_MR }} />Ialy MR {fmt(mr)} MWh</span>
-        {has && <span className="flex items-center gap-1.5"><i className="w-0.5 h-3.5 bg-slate-900" />Kế hoạch đến ngày {latestDay}: {fmt(expected)} MWh</span>}
       </div>
       {has && (
-        <p className="mt-3 text-[13px] text-slate-600">
-          {latestDay === 0
-            ? <>Tháng chưa có số liệu · kế hoạch bình quân <b className="text-slate-900">{fmt(planAvg)} MWh/ngày</b> ({daysInMonth} ngày)</>
-            : remain <= 0
-            ? <span className="font-bold text-emerald-700">Đã đạt chỉ tiêu · vượt {fmt(cum - target)} MWh</span>
-            : remainDays === 0
-            ? <span className="font-bold text-red-700">Chưa đạt chỉ tiêu · thiếu {fmt(remain)} MWh</span>
-            : <>Còn thiếu <b className="text-slate-900">{fmt(remain)}</b> MWh · cần bình quân{' '}
-                <b className={needAvg > planAvg ? 'text-red-700' : 'text-slate-900'}>{fmt(needAvg)} MWh/ngày</b> cho {remainDays} ngày còn lại
-                <span className="text-slate-400"> (kế hoạch {fmt(planAvg)} MWh/ngày)</span></>}
+        <p className="mt-3 text-[13.5px] text-slate-600">
+          {remain <= 0
+            ? <>Bình quân {needDays} ngày còn lại phải phát <b className="text-slate-900 text-[15px]">0 MWh/ngày</b>
+                <span className="font-bold text-emerald-700"> · đã đạt chỉ tiêu tháng (vượt {fmt(cum - target)} MWh)</span></>
+            : needDays === 0
+            ? <span className="font-bold text-red-700">Chưa đạt chỉ tiêu tháng · thiếu {fmt(remain)} MWh</span>
+            : <>Bình quân {needDays} ngày còn lại phải phát <b className="text-slate-900 text-[15px]">{fmt(needAvg)} MWh/ngày</b>
+                <span className="text-slate-500"> · còn thiếu {fmt(remain)} MWh</span></>}
         </p>
       )}
     </div>
