@@ -387,7 +387,7 @@ export function DashboardCharts({ idPrefix = '' }: DashboardChartsProps) {
       >
         <div className="w-full flex justify-between items-start mb-8 flex-wrap gap-4">
           <div className="flex flex-col">
-            <h3 className="text-xl font-black text-slate-900 tracking-tighter  leading-none">Sản lượng từng tổ máy</h3>
+            <h3 className="text-xl font-black text-slate-900 tracking-tighter  leading-none">Thời gian vận hành các tổ máy ở các chế độ</h3>
             <p className="text-sm text-slate-500 font-medium">Thời gian vận hành (h) · sản lượng (MWh)</p>
             <p className="text-sm text-slate-500 font-medium mt-1">
               {!liveData?.dailyDate ? 'Dữ liệu ngày hôm qua'
