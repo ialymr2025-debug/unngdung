@@ -1,5 +1,6 @@
 // Khiếm khuyết thiết bị xuất từ PMIS: file "Khiếm khuyết Pmis.xlsx" trên OneDrive EVN (thư mục 41. Dung Chung VHIALY/…/thông số tự động).
-// Cột: A Mã | B Mô tả | C Thời điểm xảy ra | D Trạng thái | E Người tạo | F Ngày phát hiện | G Cập nhật lần cuối | H Ngày hoàn thành.
+// Cột tìm theo tên tiêu đề (Mã, Mô tả, Thời điểm xảy ra, Trạng thái, Người tạo, Ngày phát hiện, Cập nhật lần cuối,
+// Ngày hoàn thành, Mức độ); thiếu tiêu đề thì dùng vị trí cũ A–H. Thêm/chèn cột trong file không làm lệch dữ liệu.
 import type { Express } from 'express';
 import * as XLSX from 'xlsx';
 import { readFile } from 'fs/promises';
@@ -17,7 +18,26 @@ const MAX_ROWS = 3000;
 export type PmisDefect = {
   code: string; desc: string; unit: string; occurredAt: string | null; status: string;
   creator: string; detectedAt: string | null; updatedAt: string | null; doneAt: string | null;
+  severity: string; // Mức độ: "Nghiêm trọng", "Đặc biệt nghiêm trọng"… (trống nếu file chưa có cột)
 };
+
+const COLS = {
+  code: ['mã'], desc: ['mô tả'], occurred: ['thời điểm xảy ra'], status: ['trạng thái'], creator: ['người tạo'],
+  detected: ['ngày phát hiện'], updated: ['cập nhật lần cuối'], done: ['ngày hoàn thành'], severity: ['mức độ', 'mức độ khiếm khuyết'],
+} as const;
+const FALLBACK: Record<keyof typeof COLS, number> = { code: 0, desc: 1, occurred: 2, status: 3, creator: 4, detected: 5, updated: 6, done: 7, severity: -1 };
+const norm = (v: unknown) => String(v ?? '').normalize('NFC').replace(/\s+/g, ' ').trim().toLowerCase();
+function columnIndex(header: unknown[]) {
+  const h = header.map(norm);
+  const out = {} as Record<keyof typeof COLS, number>;
+  for (const k of Object.keys(COLS) as (keyof typeof COLS)[]) {
+    let i = h.findIndex((x) => (COLS[k] as readonly string[]).includes(x));
+    // "Mức độ" có thể ghi dài hơn (vd "Mức độ nghiêm trọng") — nhận tiêu đề có chứa cụm này.
+    if (i < 0 && k === 'severity') i = h.findIndex((x) => x.includes('mức độ'));
+    out[k] = i >= 0 ? i : FALLBACK[k];
+  }
+  return out;
+}
 let cache: { at: number; data: PmisDefect[] } | null = null;
 
 const str = (v: unknown) => String(v ?? '').replace(/\s+/g, ' ').trim();
@@ -47,16 +67,19 @@ async function load(): Promise<PmisDefect[]> {
   const wb = XLSX.read(new Uint8Array(buf), { type: 'array' });
   const rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1, defval: '', raw: false }) as unknown[][];
   const data: PmisDefect[] = [];
+  const c = columnIndex(rows[0] || []);
+  const at = (r: unknown[], i: number) => (i >= 0 ? r[i] : '');
   for (const r of rows.slice(1, MAX_ROWS)) {
-    const code = str(r[0]);
-    const desc = str(r[1]);
+    const code = str(at(r, c.code));
+    const desc = str(at(r, c.desc));
     if (!code && !desc) continue;
     // Thiết bị/khu vực ở đầu mô tả: "H6: …", "IMR: …", "OPY: …"
     const unit = desc.match(/^([^:]{1,14}):/)?.[1].trim() || 'Khác';
     data.push({
       code: code.slice(0, 40), desc: desc.slice(0, 1000), unit: unit.slice(0, 20),
-      occurredAt: toIso(r[2]), status: str(r[3]).slice(0, 40) || 'Không rõ', creator: str(r[4]).slice(0, 60),
-      detectedAt: toIso(r[5]), updatedAt: toIso(r[6]), doneAt: toIso(r[7]),
+      occurredAt: toIso(at(r, c.occurred)), status: str(at(r, c.status)).slice(0, 40) || 'Không rõ', creator: str(at(r, c.creator)).slice(0, 60),
+      detectedAt: toIso(at(r, c.detected)), updatedAt: toIso(at(r, c.updated)), doneAt: toIso(at(r, c.done)),
+      severity: str(at(r, c.severity)).slice(0, 40),
     });
   }
   cache = { at: Date.now(), data };

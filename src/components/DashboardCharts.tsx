@@ -3,7 +3,7 @@ import {
   BarChart, Bar, Cell, PieChart, Pie, LabelList
 } from 'recharts';
 import { motion } from 'motion/react';
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import React from 'react';
 import * as XLSX from 'xlsx';
 import { 
@@ -383,7 +383,7 @@ export function DashboardCharts({ idPrefix = '' }: DashboardChartsProps) {
         whileInView={{ opacity: 1, y: 0, scale: 1 }}
         viewport={{ once: true, margin: '0px 0px -60px 0px' }}
         transition={{ duration: 0.52, ease: [0.16, 1, 0.3, 1], delay: 0.2 }}
-        className="p-8 bg-white rounded-lg border border-ink-200 shadow-sm flex flex-col items-center col-span-1 @4xl:col-span-2 overflow-hidden hover-card"
+        className="p-4 sm:p-8 bg-white rounded-lg border border-ink-200 shadow-sm flex flex-col items-center col-span-1 @4xl:col-span-2 overflow-hidden hover-card"
       >
         <div className="w-full flex justify-between items-start mb-8 flex-wrap gap-4">
           <div className="flex flex-col">
@@ -435,51 +435,8 @@ export function DashboardCharts({ idPrefix = '' }: DashboardChartsProps) {
           </div>
           </div>
         </div>
-        {(() => {
-          // Mỗi thanh = tổng số giờ của kỳ (ngày 24 h; tháng/năm = số ngày lũy kế × 24 h),
-          // chia theo tỷ lệ thời gian: phát · vận hành bù · dừng. Sản lượng ghi dưới tên tổ máy.
-          const src = ((machinePeriod === 'month' ? liveData?.monthMachines : machinePeriod === 'year' ? liveData?.yearMachines : null) || dailyMachineData) as MachineRow[];
-          const [yy, mm, dd] = selectedDate.split('-').map(Number);
-          const dayOfYear = Math.round((Date.UTC(yy, mm - 1, dd) - Date.UTC(yy, 0, 1)) / 86400000) + 1;
-          const period = (machinePeriod === 'day' ? 1 : machinePeriod === 'month' ? dd : dayOfYear) * 24;
-          const rows = src.map((m) => {
-            const gen = m.genHours || 0, sync = m.syncHours || 0;
-            const stop = Math.max(0, period - gen - sync);
-            // stopBar không bao giờ bằng 0 để nhãn "Chạy … h" ở cuối thanh luôn hiện (Recharts bỏ nhãn của đoạn rộng 0).
-            return { ...m, gen, sync, stop, stopBar: Math.max(stop, period * 0.0005), run: gen + sync, period };
-          });
-          const hasHours = rows.some((r) => r.run > 0);
-          return (
-            <div className="w-full">
-              <div className="flex flex-wrap items-center gap-x-5 gap-y-1 text-xs font-bold text-slate-600 mb-2">
-                <span className="flex items-center gap-1.5"><i className="w-3 h-3 rounded-sm" style={{ background: C_GEN }} />Giờ phát</span>
-                <span className="flex items-center gap-1.5"><i className="w-3 h-3 rounded-sm" style={{ background: C_SYNC }} />Giờ vận hành bù</span>
-                <span className="flex items-center gap-1.5"><i className="w-3 h-3 rounded-sm" style={{ background: C_STOP }} />Dừng dự phòng</span>
-                <span className="text-slate-400 font-medium">Tổng kỳ: {fmtH(period)} h</span>
-              </div>
-              {!hasHours && <p className="text-xs text-slate-500 mb-2">Chưa có số giờ vận hành cho kỳ này.</p>}
-              <div className="h-[400px] w-full">
-                <ResponsiveContainer width="100%" height="100%">
-                  <BarChart data={rows} layout="vertical" id={`${idPrefix}bar-chart-daily`} margin={{ top: 5, right: 124, bottom: 5, left: 0 }} barCategoryGap="28%">
-                    <CartesianGrid strokeDasharray="3 3" horizontal={false} stroke="#e3e9f1" />
-                    <XAxis type="number" domain={[0, period]} allowDataOverflow ticks={[0, 1, 2, 3, 4].map((k) => Math.round((period * k) / 4))} axisLine={false} tickLine={false} tick={{ fontSize: 11, fontWeight: 500, fill: '#586476' }} tickFormatter={(v) => `${fmtH(Number(v))} h`} />
-                    <YAxis dataKey="name" type="category" axisLine={false} tickLine={false} width={92} tick={<MachineTick rows={rows} />} />
-                    <Tooltip cursor={{ fill: '#f3f6fa' }} content={<MachineTooltip />} />
-                    <Bar dataKey="gen" stackId="t" name="Giờ phát" fill={C_GEN} radius={[4, 0, 0, 4]}>
-                      <LabelList dataKey="gen" position="insideRight" formatter={(v: unknown) => (Number(v) >= period * 0.07 ? `${fmtH(Number(v))} h` : '')} style={{ fill: '#fff', fontSize: 11, fontWeight: 700 }} />
-                    </Bar>
-                    <Bar dataKey="sync" stackId="t" name="Giờ vận hành bù" fill={C_SYNC}>
-                      <LabelList dataKey="sync" position="insideRight" formatter={(v: unknown) => (Number(v) >= period * 0.07 ? `${fmtH(Number(v))} h` : '')} style={{ fill: '#fff', fontSize: 11, fontWeight: 700 }} />
-                    </Bar>
-                    <Bar dataKey="stopBar" stackId="t" name="Dừng" fill={C_STOP} radius={[0, 4, 4, 0]}>
-                      <LabelList dataKey="run" position="right" formatter={(v: unknown) => `Vận hành ${fmtH(Number(v))} h`} style={{ fill: '#131a26', fontSize: 11, fontWeight: 800 }} />
-                    </Bar>
-                  </BarChart>
-                </ResponsiveContainer>
-              </div>
-            </div>
-          );
-        })()}
+        <MachineHoursChart machinePeriod={machinePeriod} selectedDate={selectedDate} idPrefix={idPrefix}
+          src={((machinePeriod === 'month' ? liveData?.monthMachines : machinePeriod === 'year' ? liveData?.yearMachines : null) || dailyMachineData) as MachineRow[]} />
       </motion.div>
 
       {/* Điện tự dùng (OneDrive EVN: Sản lượng.xlsx, cột H/L) — ngay dưới biểu đồ sản lượng từng tổ máy */}
@@ -494,18 +451,81 @@ export function DashboardCharts({ idPrefix = '' }: DashboardChartsProps) {
 
 const fmtH = (v: number) => v.toLocaleString('vi-VN', { maximumFractionDigits: 2 });
 
+/** Thanh thời gian vận hành từng tổ máy. Khung hẹp (điện thoại): tổng giờ vận hành ghi dưới tên tổ máy thay vì trục phải. */
+function MachineHoursChart({ src, machinePeriod, selectedDate, idPrefix }: { src: MachineRow[]; machinePeriod: 'day' | 'month' | 'year'; selectedDate: string; idPrefix: string }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [w, setW] = useState(800);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const ro = new ResizeObserver(([e]) => setW(Math.round(e.contentRect.width)));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  const narrow = w < 560;
+  // Mỗi thanh = tổng số giờ của kỳ (ngày 24 h; tháng/năm = số ngày lũy kế × 24 h),
+  // chia theo tỷ lệ thời gian: phát · vận hành bù · dừng. Sản lượng ghi dưới tên tổ máy.
+  const [yy, mm, dd] = selectedDate.split('-').map(Number);
+  const dayOfYear = Math.round((Date.UTC(yy, mm - 1, dd) - Date.UTC(yy, 0, 1)) / 86400000) + 1;
+  const period = (machinePeriod === 'day' ? 1 : machinePeriod === 'month' ? dd : dayOfYear) * 24;
+  const rows = src.map((m) => {
+    const gen = m.genHours || 0, sync = m.syncHours || 0;
+    const stop = Math.max(0, period - gen - sync);
+    return { ...m, gen, sync, stop, run: gen + sync, period };
+  });
+  const hasHours = rows.some((r) => r.run > 0);
+  return (
+    <div className="w-full" ref={ref}>
+      <div className="flex flex-wrap items-center gap-x-5 gap-y-1 text-xs font-bold text-slate-600 mb-2">
+        <span className="flex items-center gap-1.5"><i className="w-3 h-3 rounded-sm" style={{ background: C_GEN }} />Giờ phát</span>
+        <span className="flex items-center gap-1.5"><i className="w-3 h-3 rounded-sm" style={{ background: C_SYNC }} />Giờ vận hành bù</span>
+        <span className="flex items-center gap-1.5"><i className="w-3 h-3 rounded-sm" style={{ background: C_STOP }} />Dừng dự phòng</span>
+        <span className="text-slate-400 font-medium">Tổng kỳ: {fmtH(period)} h</span>
+      </div>
+      {!hasHours && <p className="text-xs text-slate-500 mb-2">Chưa có số giờ vận hành cho kỳ này.</p>}
+      <div className="w-full" style={{ height: narrow ? 460 : 400 }}>
+        <ResponsiveContainer width="100%" height="100%">
+          <BarChart data={rows} layout="vertical" id={`${idPrefix}bar-chart-daily`} margin={{ top: 5, right: 8, bottom: 5, left: 0 }} barCategoryGap="28%">
+            <CartesianGrid strokeDasharray="3 3" horizontal={false} stroke="#e3e9f1" />
+            <XAxis type="number" domain={[0, period]} allowDataOverflow ticks={[0, 1, 2, 3, 4].map((k) => Math.round((period * k) / 4))} axisLine={false} tickLine={false} tick={{ fontSize: 11, fontWeight: 500, fill: '#586476' }} tickFormatter={(v) => `${fmtH(Number(v))} h`} />
+            <YAxis yAxisId="l" dataKey="name" type="category" axisLine={false} tickLine={false} width={narrow ? 78 : 92} tick={<MachineTick rows={rows} withRun={narrow} />} />
+            {/* Tổng thời gian vận hành: trục phải riêng nên luôn hiện, kể cả khi thanh đầy 24 h */}
+            {!narrow && <YAxis yAxisId="r" orientation="right" dataKey="name" type="category" axisLine={false} tickLine={false} width={118} tick={<RunTick rows={rows} />} />}
+            <Tooltip cursor={{ fill: '#f3f6fa' }} content={<MachineTooltip />} />
+            <Bar yAxisId="l" dataKey="gen" stackId="t" name="Giờ phát" fill={C_GEN} radius={[4, 0, 0, 4]}>
+              <LabelList dataKey="gen" position="insideRight" formatter={(v: unknown) => (Number(v) >= period * (narrow ? 0.16 : 0.05) ? `${fmtH(Number(v))} h` : '')} style={{ fill: '#fff', fontSize: 11, fontWeight: 700 }} />
+            </Bar>
+            <Bar yAxisId="l" dataKey="sync" stackId="t" name="Giờ vận hành bù" fill={C_SYNC}>
+              <LabelList dataKey="sync" position="insideRight" formatter={(v: unknown) => (Number(v) >= period * (narrow ? 0.16 : 0.05) ? `${fmtH(Number(v))} h` : '')} style={{ fill: '#fff', fontSize: 11, fontWeight: 700 }} />
+            </Bar>
+            <Bar yAxisId="l" dataKey="stop" stackId="t" name="Dừng dự phòng" fill={C_STOP} radius={[0, 4, 4, 0]} />
+          </BarChart>
+        </ResponsiveContainer>
+      </div>
+    </div>
+  );
+}
+
 const C_GEN = '#1566b8', C_SYNC = '#e07d00', C_STOP = '#e3e9f1';
 
 type MachineRow = { name: string; value: number; genHours?: number; syncHours?: number };
-type MachineBar = MachineRow & { gen: number; sync: number; stop: number; stopBar: number; run: number; period: number };
+type MachineBar = MachineRow & { gen: number; sync: number; stop: number; run: number; period: number };
+
+/** Nhãn trục phải: tổng thời gian vận hành (phát + bù). */
+function RunTick({ x, y, payload, rows }: { x?: number; y?: number; payload?: { value: string }; rows: MachineBar[] }) {
+  const r = rows.find((m) => m.name === payload?.value);
+  return <text x={x} y={y} dx={6} dy={4} fontSize={11} fontWeight={800} fill="#131a26">{r ? `Vận hành ${fmtH(r.run)} h` : ''}</text>;
+}
 
 /** Nhãn trục: tên tổ máy + sản lượng kỳ. */
-function MachineTick({ x, y, payload, rows }: { x?: number; y?: number; payload?: { value: string }; rows: MachineBar[] }) {
+function MachineTick({ x, y, payload, rows, withRun }: { x?: number; y?: number; payload?: { value: string }; rows: MachineBar[]; withRun?: boolean }) {
   const r = rows.find((m) => m.name === payload?.value);
+  const top = withRun ? -9 : -2;
   return (
     <g transform={`translate(${x},${y})`}>
-      <text textAnchor="end" dy={-2} fontSize={12} fontWeight={800} fill="#131a26">{payload?.value}</text>
-      {r && <text textAnchor="end" dy={13} fontSize={11} fontWeight={600} fill="#586476">{fmtH(r.value)} MWh</text>}
+      <text textAnchor="end" dy={top} fontSize={12} fontWeight={800} fill="#131a26">{payload?.value}</text>
+      {r && <text textAnchor="end" dy={top + 14} fontSize={11} fontWeight={600} fill="#586476">{fmtH(r.value)} MWh</text>}
+      {r && withRun && <text textAnchor="end" dy={top + 28} fontSize={11} fontWeight={800} fill="#131a26">VH {fmtH(r.run)} h</text>}
     </g>
   );
 }

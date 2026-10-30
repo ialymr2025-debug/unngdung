@@ -9,7 +9,23 @@ import { normalizeVi } from '../lib/text';
 type Defect = {
   code: string; desc: string; unit: string; occurredAt: string | null; status: string;
   creator: string; detectedAt: string | null; updatedAt: string | null; doneAt: string | null;
+  severity?: string;
 };
+
+// Mức độ: "Đặc biệt nghiêm trọng" tô đỏ, "Nghiêm trọng" tô vàng (cả dòng và nhãn); mức khác chỉ hiện nhãn xám.
+type Sev = 'dbnt' | 'nt';
+const SEV_LABEL: Record<Sev, string> = { dbnt: 'Đặc biệt nghiêm trọng', nt: 'Nghiêm trọng' };
+function sevLevel(sev?: string): Sev | null {
+  const v = (sev || '').normalize('NFC').toLowerCase();
+  return v.includes('đặc biệt') ? 'dbnt' : v.includes('nghiêm trọng') ? 'nt' : null;
+}
+function severityStyle(sev?: string): { row: string; chip: string } | null {
+  const v = (sev || '').normalize('NFC').toLowerCase();
+  if (!v) return null;
+  if (v.includes('đặc biệt')) return { row: 'bg-red-50 border-l-4 border-l-red-500', chip: 'bg-red-600 text-white border-red-600' };
+  if (v.includes('nghiêm trọng')) return { row: 'bg-amber-50 border-l-4 border-l-amber-400', chip: 'bg-amber-300 text-amber-950 border-amber-400' };
+  return { row: '', chip: 'bg-ink-100 text-ink-700 border-ink-200' };
+}
 
 // Màu theo trạng thái (chữ luôn kèm nhãn, không chỉ dựa vào màu)
 const STATUS_STYLE: Record<string, { dot: string; chip: string }> = {
@@ -57,6 +73,7 @@ export function PmisDefectsBoard() {
   const [status, setStatus] = useState<string | null>(null);
   const [unit, setUnit] = useState<string | null>(null);
   const [area, setArea] = useState<Area | null>(null);
+  const [sev, setSev] = useState<Sev | null>(null);
 
   const load = () => {
     setLoading(true); setError('');
@@ -82,6 +99,12 @@ export function PmisDefectsBoard() {
     open.forEach((d) => m.set(d.status, (m.get(d.status) || 0) + 1));
     return [...m].sort((a, b) => (STATUS_ORDER.indexOf(a[0]) + 99) % 99 - (STATUS_ORDER.indexOf(b[0]) + 99) % 99);
   }, [open]);
+  // Ô mức độ: đếm khiếm khuyết CHƯA hoàn thành theo mức độ (khu vực đang chọn)
+  const sevCount = useMemo(() => {
+    const c: Record<Sev, number> = { dbnt: 0, nt: 0 };
+    open.forEach((d) => { const l = sevLevel(d.severity); if (l) c[l]++; });
+    return c;
+  }, [open]);
   const byUnit = useMemo(() => {
     const m = new Map<string, number>();
     open.forEach((d) => m.set(d.unit, (m.get(d.unit) || 0) + 1));
@@ -91,11 +114,11 @@ export function PmisDefectsBoard() {
   const list = useMemo(() => {
     const n = normalizeVi(q);
     return (items || [])
-      .filter((d) => (!area || areaOf(d.unit) === area) && (!status || (status === DONE ? isDone(d) : d.status === status && !isDone(d))) && (!unit || d.unit === unit))
+      .filter((d) => (!area || areaOf(d.unit) === area) && (!status || (status === DONE ? isDone(d) : d.status === status && !isDone(d))) && (!unit || d.unit === unit) && (!sev || (sevLevel(d.severity) === sev && (status === DONE || !isDone(d)))))
       .filter((d) => !n || normalizeVi(`${d.code} ${d.desc} ${d.creator}`).includes(n))
       // Trạng thái "Mới" luôn lên đầu, sau đó mới nhất trước
       .sort((a, b) => Number(b.status === 'Mới') - Number(a.status === 'Mới') || (b.occurredAt || '').localeCompare(a.occurredAt || ''));
-  }, [items, q, status, unit, area]);
+  }, [items, q, status, unit, area, sev]);
   // Chia danh sách theo khu vực (Ialy trước, Ialy mở rộng sau)
   const groups = useMemo(() => AREAS.map((a) => ({ ...a, rows: list.filter((d) => areaOf(d.unit) === a.id) })).filter((g) => g.rows.length), [list]);
 
@@ -139,7 +162,7 @@ export function PmisDefectsBoard() {
       </div>
 
       {/* Ô đếm theo trạng thái — bấm để lọc bảng */}
-      <div className="grid grid-cols-2 @2xl:grid-cols-3 @4xl:grid-cols-5 gap-3">
+      <div className="grid grid-cols-2 @2xl:grid-cols-3 @4xl:grid-cols-4 gap-3">
         {byStatus.map(([s, n]) => (
           <button
             key={s}
@@ -150,7 +173,6 @@ export function PmisDefectsBoard() {
               <span className="w-2.5 h-2.5 rounded-full" style={{ background: styleOf(s).dot }} />{s}
             </span>
             <span className="mt-1 block text-[30px] font-extrabold text-ink-900 tabular-nums leading-tight">{n}</span>
-            <span className="block text-[12px] text-slate-400">{total ? Math.round((n / total) * 100) : 0}% chưa hoàn thành</span>
           </button>
         ))}
         {/* Đã hoàn thành: vẫn đếm, bấm để xem danh sách đã xong */}
@@ -162,8 +184,23 @@ export function PmisDefectsBoard() {
             <span className="w-2.5 h-2.5 rounded-full bg-emerald-600" />Đã hoàn thành
           </span>
           <span className="mt-1 block text-[30px] font-extrabold text-emerald-800 tabular-nums leading-tight">{doneCount}</span>
-          <span className="block text-[12px] text-emerald-700/70">{doneCount + total ? Math.round((doneCount / (doneCount + total)) * 100) : 0}% tổng số khiếm khuyết</span>
         </button>
+        {/* Mức độ: Nghiêm trọng (vàng) · Đặc biệt nghiêm trọng (đỏ) — bấm để lọc */}
+        {(['nt', 'dbnt'] as const).map((k) => {
+          const red = k === 'dbnt';
+          const on = sev === k;
+          return (
+            <button key={k} onClick={() => setSev(on ? null : k)}
+              className={cn('text-left rounded-lg border px-4 py-3 transition-colors',
+                red ? (on ? 'border-red-500 ring-2 ring-red-500/20 bg-red-100' : 'border-red-200 bg-red-50 hover:border-red-400')
+                    : (on ? 'border-amber-500 ring-2 ring-amber-500/20 bg-amber-100' : 'border-amber-200 bg-amber-50 hover:border-amber-400'))}>
+              <span className={cn('flex items-center gap-2 text-[12px] font-bold uppercase tracking-wider', red ? 'text-red-700' : 'text-amber-800')}>
+                <span className={cn('w-2.5 h-2.5 rounded-full', red ? 'bg-red-600' : 'bg-amber-400')} />{SEV_LABEL[k]}
+              </span>
+              <span className={cn('mt-1 block text-[30px] font-extrabold tabular-nums leading-tight', red ? 'text-red-700' : 'text-amber-900')}>{sevCount[k]}</span>
+            </button>
+          );
+        })}
       </div>
 
       {/* Theo thiết bị / khu vực */}
@@ -196,6 +233,7 @@ export function PmisDefectsBoard() {
               className="w-full pl-9 pr-3 py-2 rounded-md border border-ink-200 text-[14px] outline-none focus:border-brand-500" />
           </div>
           <div className="flex flex-wrap items-center gap-2 text-[12.5px]">
+            {sev && <button onClick={() => setSev(null)} className={cn('flex items-center gap-1 px-2.5 py-1 rounded-full border font-semibold', sev === 'dbnt' ? 'border-red-300 bg-red-50 text-red-700' : 'border-amber-300 bg-amber-50 text-amber-800')}>{SEV_LABEL[sev]} <X size={12} /></button>}
             {status && <button onClick={() => setStatus(null)} className="flex items-center gap-1 px-2.5 py-1 rounded-full border border-brand-300 bg-brand-50 text-brand-700 font-semibold">{status === DONE ? 'Đã hoàn thành' : status} <X size={12} /></button>}
             {unit && <button onClick={() => setUnit(null)} className="flex items-center gap-1 px-2.5 py-1 rounded-full border border-brand-300 bg-brand-50 text-brand-700 font-semibold">{unit} <X size={12} /></button>}
             <span className="text-slate-500">{list.length} dòng</span>
@@ -210,13 +248,15 @@ export function PmisDefectsBoard() {
             <ul className="divide-y divide-ink-100 border-b border-ink-100">
               {g.rows.map((d) => {
                 const age = ageDays(d.occurredAt);
+                const sev = severityStyle(d.severity);
                 return (
-                  <li key={d.code + d.occurredAt} className="px-4 py-3 flex flex-col @3xl:flex-row @3xl:items-start gap-2 @3xl:gap-4">
+                  <li key={d.code + d.occurredAt} className={cn('px-4 py-3 flex flex-col @3xl:flex-row @3xl:items-start gap-2 @3xl:gap-4', sev?.row)}>
                     <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-center gap-2 mb-1">
                         <span className="text-[12px] font-bold text-brand-700 tabular-nums">{d.code}</span>
                         <span className="px-1.5 py-0.5 rounded bg-ink-100 text-[11px] font-bold text-ink-700">{d.unit}</span>
                         <span className={cn('px-2 py-0.5 rounded-full border text-[11.5px] font-semibold', styleOf(d.status).chip)}>{d.status}</span>
+                        {sev && <span className={cn('px-2 py-0.5 rounded-full border text-[11.5px] font-bold', sev.chip)}>{d.severity}</span>}
                       </div>
                       <p className="text-[14px] text-ink-800 leading-snug break-words">{d.desc}</p>
                     </div>
