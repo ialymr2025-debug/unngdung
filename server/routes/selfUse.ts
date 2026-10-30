@@ -87,4 +87,24 @@ export function registerSelfUseRoutes(app: Express) {
       res.status(502).json({ error: 'Không đọc được file điện tự dùng: ' + (e instanceof Error ? e.message : '') });
     }
   });
+
+  // GET /api/production-month?month=2026-10 → sản lượng phát từng ngày của tháng (mặc định: tháng có số liệu mới nhất)
+  app.get('/api/production-month', async (req, res) => {
+    res.set('Cache-Control', 'no-store');
+    try {
+      const days = await loadDays();
+      const want = String(req.query.month || '');
+      const month = /^\d{4}-\d{2}$/.test(want) ? want : (days[days.length - 1]?.date.slice(0, 7) || vnToday().toISOString().slice(0, 7));
+      const inMonth = days.filter((d) => d.date.startsWith(month));
+      res.json({
+        month,
+        months: [...new Set(days.map((d) => d.date.slice(0, 7)))],
+        days: inMonth.map((d) => ({ day: +d.date.slice(8, 10), ialy: r1(d.genIaly), mr: r1(d.genMR) })),
+        latestDay: inMonth.length ? +inMonth[inMonth.length - 1].date.slice(8, 10) : 0,
+      });
+    } catch (e) {
+      console.error('[production-month]', e);
+      res.status(502).json({ error: 'Không đọc được file Sản lượng.xlsx' });
+    }
+  });
 }

@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import { SelfUseChart } from './SelfUseChart';
 import { OutsidePowerChart } from './OutsidePowerChart';
+import { MonthTargetChart } from './MonthTargetChart';
 import { fetchProductionData, IalyProductionData } from '../services/productionService';
 
 /** Ngày cuối của kỳ (yyyy-mm hoặc yyyy), không vượt quá hôm qua — dùng làm mốc lũy kế khi chọn tháng/năm. */
@@ -321,60 +322,8 @@ export function DashboardCharts({ idPrefix = '' }: DashboardChartsProps) {
         </div>
       )}
 
-      {/* Sản lượng tháng 2 nhà máy: cột đôi Ialy + Ialy mở rộng */}
-      {(() => {
-        const data = Array.from({ length: 12 }, (_, i) => ({
-          month: i + 1,
-          ialy: monthlyData.find((m) => m.month === i + 1)?.value || 0,
-          ialyMR: monthlyMRData.find((m) => m.month === i + 1)?.value || 0,
-        }));
-        const sumIaly = data.reduce((a, d) => a + d.ialy, 0);
-        const sumMR = data.reduce((a, d) => a + d.ialyMR, 0);
-        const fmt = (v: number) => v.toLocaleString('vi-VN', { maximumFractionDigits: 1 });
-        return (
-          <motion.div
-            id={`${idPrefix}chart-bar-monthly`}
-            initial={{ opacity: 0, y: 26, scale: 0.985 }}
-            whileInView={{ opacity: 1, y: 0, scale: 1 }}
-            viewport={{ once: true, margin: '0px 0px -60px 0px' }}
-            transition={{ duration: 0.52, ease: [0.16, 1, 0.3, 1], delay: 0.1 }}
-            className="p-6 sm:p-8 bg-white rounded-lg border border-ink-200 shadow-sm flex flex-col col-span-1 @4xl:col-span-2 overflow-hidden hover-card"
-          >
-            <div className="flex flex-col @xl:flex-row @xl:items-end justify-between gap-3 mb-6">
-              <div>
-                <h3 className="text-xl font-black text-slate-900 tracking-tighter leading-none">Sản lượng tháng</h3>
-                <p className="text-sm text-slate-500 font-medium mt-1">Đơn vị: MWh</p>
-              </div>
-              <div className="flex items-center gap-4 text-[13px] font-bold text-slate-600">
-                <span className="flex items-center gap-1.5"><span className="w-3 h-3 rounded-sm bg-[#1566b8]" />Ialy</span>
-                <span className="flex items-center gap-1.5"><span className="w-3 h-3 rounded-sm bg-[#e07d00]" />Ialy MR</span>
-              </div>
-            </div>
-            <div className="h-[350px] w-full">
-              <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={data} id={`${idPrefix}bar-chart-monthly-2plants`} barGap={1} barCategoryGap="14%">
-                  <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e3e9f1" />
-                  <XAxis dataKey="month" axisLine={false} tickLine={false} interval={0} tick={{ fontSize: 10, fontWeight: 700, fill: '#586476' }} tickFormatter={(v) => `T${v}`} />
-                  <YAxis axisLine={false} tickLine={false} tick={{ fontSize: 11, fontWeight: 500, fill: '#586476' }} tickFormatter={(v) => Number(v).toLocaleString('vi-VN')} width={70} />
-                  <Tooltip
-                    cursor={{ fill: '#f3f6fa' }}
-                    labelFormatter={(v) => `Tháng ${v}`}
-                    formatter={(v: number, name: string) => [`${fmt(Number(v))} MWh`, name]}
-                    contentStyle={{ borderRadius: '12px', border: '1px solid #e3e9f1', boxShadow: '0 8px 24px rgb(4 33 31 / 0.12)' }}
-                  />
-                  <Bar dataKey="ialy" name="Ialy" fill="url(#gTeal)" radius={[6, 6, 0, 0]} maxBarSize={28} />
-                  <Bar dataKey="ialyMR" name="Ialy MR" fill="url(#gAmber)" radius={[6, 6, 0, 0]} maxBarSize={28} />
-                </BarChart>
-              </ResponsiveContainer>
-            </div>
-            <div className="mt-6 pt-5 border-t border-slate-100 grid grid-cols-1 @xl:grid-cols-3 gap-2 text-center text-[13px] font-bold text-slate-600">
-              <p>Ialy: <span className="text-ink-900 font-black">{fmt(sumIaly)}</span> MWh</p>
-              <p>Ialy MR: <span className="text-ink-900 font-black">{fmt(sumMR)}</span> MWh</p>
-              <p>Tổng: <span className="text-ink-900 font-black">{fmt(sumIaly + sumMR)}</span> MWh</p>
-            </div>
-          </motion.div>
-        );
-      })()}
+      {/* Sản lượng tháng hiện tại so với chỉ tiêu tháng (admin nhập tay) */}
+      <MonthTargetChart idPrefix={idPrefix} />
 
       {/* Daily Machine Production Bar Chart */}
       <motion.div 
