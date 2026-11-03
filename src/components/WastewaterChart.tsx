@@ -1,10 +1,98 @@
 import React, { useState, useEffect } from 'react';
 import {
-  BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer, LabelList
+  BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, LabelList, Cell, ReferenceLine
 } from 'recharts';
-import { RefreshCw, Activity, Droplets } from 'lucide-react';
-import { fetchWastewaterData, WastewaterData } from '../services/wastewaterService';
+import { RefreshCw, Activity, Droplets, AlertTriangle, CheckCircle2 } from 'lucide-react';
+import { fetchWastewaterData, WastewaterData, WastewaterKey, WastewaterLimits } from '../services/wastewaterService';
 import { cn } from '../lib/utils';
+
+// Giới hạn xả thải cho phép (m³/ngày) — máy chủ gửi kèm trong `limits`, đây là giá trị dự phòng.
+const DEFAULT_LIMITS: WastewaterLimits = { production: 600, productionMR: 270, domestic: 3 };
+const SERIES: { key: WastewaterKey; name: string; color: string }[] = [
+  { key: 'production', name: 'Sản xuất Ialy', color: '#0b4f9c' },
+  { key: 'productionMR', name: 'Sản xuất Ialy MR', color: '#2f86cf' },
+  { key: 'domestic', name: 'Sinh hoạt Ialy MR', color: '#d97400' },
+];
+const C_OVER = '#d92d20';
+// Làm tròn đỉnh trục lên bội số chẵn của bậc 10 (660 → 800, 4,2 → 6) để vạch chia trục là số tròn.
+const niceCeil = (x: number) => { const p = 10 ** Math.floor(Math.log10(x)); return Math.ceil(x / (2 * p)) * 2 * p; };
+const num = (v: number) => v.toLocaleString('vi-VN', { maximumFractionDigits: 2 });
+
+type Row = Record<string, unknown> & { over?: WastewaterLimits };
+type Series = (typeof SERIES)[number];
+
+/** Xem Ngày: mỗi hệ thống một thanh mức so với giới hạn ngày. */
+function DayGauge({ s, value, limit }: { s: Series; value: number; limit: number }) {
+  const over = value > limit;
+  const pct = limit > 0 ? (value / limit) * 100 : 0;
+  return (
+    <div className={cn('p-4 rounded-2xl border', over ? 'bg-rose-50 border-rose-200' : 'bg-slate-50 border-slate-100')}>
+      <p className="flex items-center gap-2 text-[13px] font-bold text-slate-600">
+        <span className="w-2.5 h-2.5 rounded-full" style={{ background: s.color }} />{s.name}
+      </p>
+      <p className={cn('mt-1 text-2xl font-black tracking-tight', over ? 'text-rose-700' : 'text-slate-900')}>
+        {num(value)}<span className="ml-1 text-[13px] font-bold text-slate-500">m³</span>
+      </p>
+      <div className="mt-3 h-2.5 rounded-full bg-slate-200/70 overflow-hidden">
+        <div className="h-full rounded-full transition-[width] duration-700" style={{ width: `${Math.min(pct, 100)}%`, background: over ? C_OVER : s.color }} />
+      </div>
+      <p className={cn('mt-2 text-[12px] font-semibold', over ? 'text-rose-700' : 'text-slate-500')}>
+        {over
+          ? <>⚠ Vượt {num(value - limit)} m³ ({Math.round(pct)}% giới hạn {num(limit)})</>
+          : <>{Math.round(pct)}% giới hạn {num(limit)} m³/ngày</>}
+      </p>
+    </div>
+  );
+}
+
+/** Xem Tháng / Năm: mỗi hệ thống một biểu đồ riêng, một trục, một vạch giới hạn (không dùng 2 trục). */
+function SeriesPanel({ s, rows, yearly, limit }: { s: Series; rows: Row[]; yearly: boolean; limit: number }) {
+  const val = (r: Row) => Number(r[s.key] || 0);
+  const isOver = (r: Row) => (yearly ? (r.over?.[s.key] || 0) > 0 : val(r) > limit);
+  const overCount = yearly ? rows.reduce((a, r) => a + (r.over?.[s.key] || 0), 0) : rows.filter(isOver).length;
+  const peak = rows.reduce<Row | null>((m, r) => (!m || val(r) > val(m) ? r : m), null);
+  const max = peak ? val(peak) : 0;
+  return (
+    <div>
+      <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 mb-1">
+        <p className="flex items-center gap-2 text-[13px] font-black text-slate-800">
+          <span className="w-2.5 h-2.5 rounded-full" style={{ background: s.color }} />{s.name}
+          <span className="font-semibold text-slate-400">· giới hạn {num(limit)} m³/ngày</span>
+        </p>
+        <p className={cn('text-[12px] font-bold', overCount ? 'text-rose-600' : 'text-emerald-700')}>
+          {overCount ? `⚠ ${overCount} ngày vượt` : 'Trong giới hạn'}
+          {!yearly && peak && max > 0 && <span className="ml-2 font-semibold text-slate-500">cao nhất {num(max)} m³ ({String(peak.date)})</span>}
+        </p>
+      </div>
+      <div className="h-[140px]">
+        <ResponsiveContainer width="100%" height="100%">
+          <BarChart data={rows} margin={{ top: yearly ? 16 : 8, right: 8, left: 0, bottom: 0 }}>
+            <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e3e9f1" />
+            <XAxis dataKey={yearly ? 'name' : 'date'} interval={yearly ? 0 : 'preserveStartEnd'} axisLine={false} tickLine={false} tick={{ fill: '#586476', fontSize: 10, fontWeight: 700 }} />
+            <YAxis width={44} axisLine={false} tickLine={false} tick={{ fill: '#586476', fontSize: 10, fontWeight: 700 }} tickFormatter={(v) => num(Number(v))}
+              domain={yearly ? [0, 'auto'] : [0, niceCeil(Math.max(max, limit) * 1.1)]} />
+            <Tooltip cursor={{ fill: '#f3f6fa' }}
+              contentStyle={{ borderRadius: 12, border: '1px solid #e3e9f1', boxShadow: '0 8px 24px rgb(4 33 31 / 0.12)', fontSize: 12 }}
+              labelFormatter={(l) => (yearly ? String(l).replace('T', 'Tháng ') : `Ngày ${l}`)}
+              formatter={(v, _n, item) => {
+                const r = item.payload as Row;
+                const extra = isOver(r) ? (yearly ? ` · ⚠ ${r.over?.[s.key]} ngày vượt` : ` · ⚠ vượt ${num(limit)}`) : '';
+                return [`${num(Number(v || 0))} m³${extra}`, s.name];
+              }} />
+            {!yearly && (
+              <ReferenceLine y={limit} stroke={C_OVER} strokeDasharray="6 4" strokeWidth={1.5}
+                label={{ value: `Giới hạn ${num(limit)}`, position: 'insideTopRight', fill: C_OVER, fontSize: 10, fontWeight: 700 }} />
+            )}
+            <Bar dataKey={s.key} fill={s.color} radius={[3, 3, 0, 0]} maxBarSize={yearly ? 28 : 14} animationDuration={600}>
+              {rows.map((r, i) => <Cell key={i} fill={isOver(r) ? C_OVER : s.color} />)}
+              {yearly && <LabelList dataKey={s.key} position="top" formatter={(v: unknown) => (Number(v) > 0 ? num(Math.round(Number(v))) : '')} style={{ fill: '#131a26', fontSize: 9, fontWeight: 700 }} />}
+            </Bar>
+          </BarChart>
+        </ResponsiveContainer>
+      </div>
+    </div>
+  );
+}
 
 export function WastewaterChart() {
   const [data, setData] = useState<WastewaterData | null>(null);
@@ -66,7 +154,7 @@ export function WastewaterChart() {
   }, [selectedDate, selectedMonth, selectedYear]);
 
   // Ngày: đúng ngày đang chọn · Tháng: từng ngày của tháng · Năm: tổng từng tháng của năm.
-  const chartData = filterType === 'daily'
+  const chartData: Row[] = filterType === 'daily'
     ? (data?.daily.filter(d => {
         const [day, month] = d.date.split('/');
         const sel = new Date(selectedDate);
@@ -74,12 +162,20 @@ export function WastewaterChart() {
       }) || [])
     : filterType === 'monthly' ? (data?.daily || [])
     : (data?.monthly || []).map((m) => ({ ...m, name: m.name.replace('Tháng ', 'T') }));
-  const barSize = filterType === 'daily' ? 40 : filterType === 'monthly' ? 8 : 18;
-  // Số liệu trên cột: xem Ngày và Năm. Xem Tháng (31 ngày × 3 cột) quá dày nên chỉ hiện khi rê chuột.
-  const showLabels = filterType !== 'monthly';
-  // Xem Ngày: ghi cả số 0 và giữ một vạch mỏng để vẫn thấy cột (vd sinh hoạt = 0); xem Năm bỏ số 0 cho gọn.
-  const labelFmt = (v: unknown) => (filterType === 'daily' || Number(v) > 0 ? Number(v || 0).toLocaleString('vi-VN', { maximumFractionDigits: filterType === 'daily' ? 2 : 0 }) : '');
-  const minPoint = filterType === 'daily' ? 3 : 0;
+
+  // Cảnh báo vượt giới hạn: Ngày/Tháng so từng ngày; Năm cộng số ngày vượt của từng tháng (máy chủ tính sẵn).
+  const limits = data?.limits || DEFAULT_LIMITS;
+  const byDay = filterType !== 'yearly';
+  const warnings = SERIES.flatMap((s) => {
+    if (byDay) {
+      const days = chartData.filter((r) => Number(r[s.key] || 0) > limits[s.key]);
+      if (!days.length) return [];
+      const list = days.map((r) => `${r.date}: ${num(Number(r[s.key]))} m³`).join(' · ');
+      return [`${s.name} vượt ${num(limits[s.key])} m³/ngày — ${filterType === 'daily' ? list : `${days.length} ngày (${list})`}`];
+    }
+    const n = chartData.reduce((a, m) => a + (m.over?.[s.key] || 0), 0);
+    return n ? [`${s.name}: ${n} ngày vượt ${num(limits[s.key])} m³/ngày trong năm ${selectedYear}`] : [];
+  });
 
   return (
     <div className="bg-white rounded-[40px] border border-slate-100 shadow-sm overflow-hidden p-5 @xl:p-8 col-span-1 @4xl:col-span-2">
@@ -171,70 +267,41 @@ export function WastewaterChart() {
         </div>
       ) : (
         <div className="flex flex-col gap-8">
-           <div className="h-[400px]">
-             {chartData.length > 0 ? (
-                <ResponsiveContainer width="100%" height="100%">
-                  <BarChart data={chartData} margin={{ top: 20, right: 30, left: 10, bottom: 20 }}>
-                    <defs>
-                      <linearGradient id="gwTeal" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="0%" stopColor="#1ba3e0" /><stop offset="100%" stopColor="#0b4f9c" />
-                      </linearGradient>
-                      <linearGradient id="gwTealSoft" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="0%" stopColor="#8fcdf0" /><stop offset="100%" stopColor="#2f86cf" />
-                      </linearGradient>
-                      <linearGradient id="gwAmber" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="0%" stopColor="#ffbe55" /><stop offset="100%" stopColor="#d97400" />
-                      </linearGradient>
-                    </defs>
-                    <CartesianGrid strokeDasharray="5 5" vertical={false} stroke="#e3e9f1" />
-                    <XAxis
-                      dataKey={filterType === 'yearly' ? 'name' : 'date'}
-                      interval={filterType === 'monthly' ? 'preserveStartEnd' : 0}
-                      axisLine={false}
-                      tickLine={false}
-                      tick={{ fill: '#586476', fontSize: 10, fontWeight: 700 }}
-                      dy={10}
-                    />
-                    <YAxis 
-                      yAxisId="left"
-                      axisLine={false} 
-                      tickLine={false} 
-                      tick={{ fill: '#131a26', fontSize: 10, fontWeight: 700 }}
-                    />
-                    <YAxis 
-                      yAxisId="right"
-                      orientation="right"
-                      axisLine={false} 
-                      tickLine={false} 
-                      tick={{ fill: '#1566b8', fontSize: 10, fontWeight: 700 }}
-                    />
-                    <Tooltip 
-                      contentStyle={{ backgroundColor: '#fff', borderRadius: '20px', border: 'none', boxShadow: '0 20px 25px -5px rgb(0 0 0 / 0.1)', padding: '16px' }}
-                      cursor={{ fill: '#f3f6fa' }}
-                      itemStyle={{ fontSize: '12px', fontWeight: 900, textTransform: '' }}
-                    />
-                    <Legend iconType="circle" wrapperStyle={{ paddingTop: '30px', fontSize: '10px', fontWeight: 800, textTransform: '', color: '#586476' }} />
-                    <Bar yAxisId="left" name="Ialy (m³)" dataKey="production" fill="url(#gwTeal)" radius={[8, 8, 0, 0]} barSize={barSize} minPointSize={minPoint}>
-                      {showLabels && <LabelList dataKey="production" position="top" formatter={labelFmt} style={{ fill: '#131a26', fontSize: filterType === 'daily' ? 12 : 10, fontWeight: 700 }} />}
-                    </Bar>
-                    <Bar yAxisId="left" name="Ialy MR (m³)" dataKey="productionMR" fill="url(#gwTealSoft)" radius={[8, 8, 0, 0]} barSize={barSize} minPointSize={minPoint}>
-                      {showLabels && <LabelList dataKey="productionMR" position="top" formatter={labelFmt} style={{ fill: '#131a26', fontSize: filterType === 'daily' ? 12 : 10, fontWeight: 700 }} />}
-                    </Bar>
-                    <Bar yAxisId="right" name="Sinh hoạt IMR (m³)" dataKey="domestic" fill="url(#gwAmber)" radius={[8, 8, 0, 0]} barSize={barSize} minPointSize={minPoint}>
-                      {showLabels && <LabelList dataKey="domestic" position="top" formatter={labelFmt} style={{ fill: '#131a26', fontSize: filterType === 'daily' ? 12 : 10, fontWeight: 700 }} />}
-                    </Bar>
-                  </BarChart>
-                </ResponsiveContainer>
-             ) : (
-               <div className="h-full flex flex-col items-center justify-center p-10 bg-slate-50/50 rounded-[32px] border border-slate-100 border-dashed">
-                  <div className="w-16 h-16 bg-white rounded-[22px] shadow-sm flex items-center justify-center mb-6">
-                    <Droplets className="w-8 h-8 text-slate-200" />
+          {chartData.length === 0 ? (
+            <div className="h-[240px] flex flex-col items-center justify-center p-10 bg-slate-50/50 rounded-[32px] border border-slate-100 border-dashed">
+              <div className="w-16 h-16 bg-white rounded-[22px] shadow-sm flex items-center justify-center mb-6">
+                <Droplets className="w-8 h-8 text-slate-200" />
+              </div>
+              <p className="text-xs font-black text-slate-400 text-center leading-relaxed">Chưa có số liệu cho kỳ này.</p>
+            </div>
+          ) : (
+            <div className="flex flex-col gap-5">
+              {warnings.length > 0 ? (
+                <div role="alert" className="flex gap-3 px-4 py-3 rounded-2xl bg-rose-50 border border-rose-200 text-rose-800">
+                  <AlertTriangle className="w-5 h-5 shrink-0 mt-0.5 text-rose-600" />
+                  <div className="text-[13px] leading-relaxed">
+                    <p className="font-black">Cảnh báo vượt giới hạn xả thải</p>
+                    {warnings.map((w) => <p key={w} className="font-semibold">{w}</p>)}
                   </div>
-                  <p className="text-xs font-black text-slate-400 text-center leading-relaxed">Chưa có số liệu cho kỳ này.</p>
-               </div>
-             )}
-          </div>
-          
+                </div>
+              ) : (
+                <p className="flex items-center gap-2 text-[13px] font-bold text-emerald-700">
+                  <CheckCircle2 className="w-4 h-4" /> Tất cả trong giới hạn cho phép
+                </p>
+              )}
+              {filterType === 'daily' ? (
+                <div className="grid grid-cols-1 @xl:grid-cols-3 gap-3">
+                  {SERIES.map((s) => <React.Fragment key={s.key}><DayGauge s={s} value={Number(chartData[0]?.[s.key] || 0)} limit={limits[s.key]} /></React.Fragment>)}
+                </div>
+              ) : (
+                <div className="flex flex-col gap-6">
+                  {SERIES.map((s) => <React.Fragment key={s.key}><SeriesPanel s={s} rows={chartData} yearly={!byDay} limit={limits[s.key]} /></React.Fragment>)}
+                  {!byDay && <p className="-mt-3 text-[12px] font-semibold text-slate-500">Cột là tổng lưu lượng cả tháng; cột đỏ: tháng có ngày vượt giới hạn.</p>}
+                </div>
+              )}
+            </div>
+          )}
+
           {/* Tổng hợp năm: 3 ô ngang dưới biểu đồ (thẻ chỉ rộng nửa màn hình nên không đặt cột bên cạnh). */}
           <div>
             <p className="flex items-center gap-2 mb-3 text-[13px] font-bold text-slate-500">

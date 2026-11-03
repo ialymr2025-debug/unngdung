@@ -1,7 +1,13 @@
+export type WastewaterKey = 'production' | 'productionMR' | 'domestic';
+export type WastewaterLimits = Record<WastewaterKey, number>;
+
 export interface WastewaterData {
   latestDate?: string;
+  /** Giới hạn xả thải cho phép (m³/ngày). */
+  limits?: WastewaterLimits;
   daily: { date: string; production: number; productionMR: number; domestic: number }[];
-  monthly: { name: string; production: number; productionMR: number; domestic: number }[];
+  /** over: số ngày trong tháng vượt giới hạn. */
+  monthly: { name: string; production: number; productionMR: number; domestic: number; over?: WastewaterLimits }[];
   yearlyTotal: {
     production: number;
     productionMR: number;

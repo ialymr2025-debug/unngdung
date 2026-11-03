@@ -13,6 +13,9 @@ const IALY_ONEDRIVE_FILE = {
   folderPath: '41. Dung Chung VHIALY/0. Thu muc App dung chung/3. An toàn/2. Công tác môi trường/1. Ialy/4. Sổ theo dõi',
 };
 
+// Giới hạn lưu lượng xả thải cho phép (m³/ngày); vượt thì cảnh báo trên biểu đồ.
+export const WASTEWATER_LIMITS = { production: 600, productionMR: 270, domestic: 3 };
+
 export function registerWastewaterRoutes(app: Express) {
   app.get("/api/wastewater-data", async (req, res) => {
     res.set('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
@@ -241,6 +244,19 @@ export function registerWastewaterRoutes(app: Express) {
         });
       }
 
+      // Số ngày vượt giới hạn của từng tháng trong năm (cho chế độ xem Năm).
+      const overDays = (m: number) => {
+        const over = { production: 0, productionMR: 0, domestic: 0 };
+        const dim = new Date(queryYear, m, 0).getDate();
+        for (let d = 1; d <= dim; d++) {
+          const cur = new Date(queryYear, m - 1, d);
+          if ((dataSX.find(i => isSameDay(i.date, cur))?.value || 0) > WASTEWATER_LIMITS.production) over.production++;
+          if ((dataSXMR.find(i => isSameDay(i.date, cur))?.value || 0) > WASTEWATER_LIMITS.productionMR) over.productionMR++;
+          if ((dataSH.find(i => isSameDay(i.date, cur))?.value || 0) > WASTEWATER_LIMITS.domestic) over.domestic++;
+        }
+        return over;
+      };
+
       // Months of target year
       const monthly: any[] = [];
       for (let m = 1; m <= 12; m++) {
@@ -251,7 +267,8 @@ export function registerWastewaterRoutes(app: Express) {
           name: `Tháng ${m}`, 
           production: Math.round(sxM * 100) / 100, 
           domestic: Math.round(shM * 100) / 100, 
-          productionMR: Math.round(sxmrM * 100) / 100 
+          productionMR: Math.round(sxmrM * 100) / 100,
+          over: overDays(m),
         });
       }
 
@@ -270,7 +287,7 @@ export function registerWastewaterRoutes(app: Express) {
         date: `${finalTargetDate.getDate()}/${finalTargetDate.getMonth() + 1}/${finalTargetDate.getFullYear()}`
       };
 
-      res.json({ daily, monthly, yearlyTotal, selectedDateData, latestDate: finalTargetDate.toISOString().split('T')[0], ialySource, ...(ialyError ? { ialyError } : {}) });
+      res.json({ daily, monthly, yearlyTotal, selectedDateData, limits: WASTEWATER_LIMITS, latestDate: finalTargetDate.toISOString().split('T')[0], ialySource, ...(ialyError ? { ialyError } : {}) });
     } catch (error) {
       console.error('Wastewater API Error:', error);
       res.status(500).json({ error: error instanceof Error ? error.message : "Lỗi dữ liệu nước thải" });
