@@ -440,7 +440,7 @@ function MachineHoursChart({ src, machinePeriod, selectedDate, idPrefix }: { src
             <YAxis yAxisId="l" dataKey="name" type="category" axisLine={false} tickLine={false} width={narrow ? 78 : 92} tick={<MachineTick rows={rows} withRun={narrow} />} />
             {/* Tổng thời gian vận hành: trục phải riêng nên luôn hiện, kể cả khi thanh đầy 24 h */}
             {!narrow && <YAxis yAxisId="r" orientation="right" dataKey="name" type="category" axisLine={false} tickLine={false} width={118} tick={<RunTick rows={rows} />} />}
-            <Tooltip cursor={{ fill: '#f3f6fa' }} content={<MachineTooltip />} />
+            <Tooltip axisId="l" cursor={{ fill: '#f3f6fa' }} content={<MachineTooltip />} />
             <Bar yAxisId="l" dataKey="gen" stackId="t" name="Giờ phát" fill={C_GEN} radius={[4, 0, 0, 4]}>
               <LabelList dataKey="gen" position="insideRight" formatter={(v: unknown) => (Number(v) >= period * (narrow ? 0.16 : 0.05) ? `${fmtH(Number(v))} h` : '')} style={{ fill: '#fff', fontSize: 11, fontWeight: 700 }} />
             </Bar>
