@@ -1,6 +1,6 @@
 // Tự dùng 35kV mua ngoài (trạm F4 Ialy MR) — đọc /api/outside-power (file "Tự dùng mua ngoài.xlsx" trên OneDrive EVN).
 // Cột điện theo hoá đơn từng tháng; tháng đang chạy (chưa có hoá đơn) là cột lũy kế mới nhất (số đọc công tơ về 0 đầu tháng).
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { motion } from 'motion/react';
 import {
   BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Cell, LabelList,
@@ -42,6 +42,16 @@ export function OutsidePowerChart() {
   const [month, setMonth] = useState('');
   const [data, setData] = useState<Data | null>(null);
   const [loading, setLoading] = useState(true);
+  // Khung hẹp (điện thoại): 13 cột tháng quá sát nên số trên cột ghi gọn theo nghìn kWh (11,5k).
+  const monthRef = useRef<HTMLDivElement>(null);
+  const [narrow, setNarrow] = useState(false);
+  useEffect(() => {
+    const el = monthRef.current;
+    if (!el) return;
+    const ro = new ResizeObserver(([e]) => setNarrow(e.contentRect.width < 560));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [data?.error]);
 
   useEffect(() => {
     let off = false;
@@ -129,9 +139,9 @@ export function OutsidePowerChart() {
           </div>
 
           <p className="text-sm font-bold text-slate-700 mt-6 mb-2">Điện mua ngoài theo tháng</p>
-          <div className="h-[220px] w-full">
+          <div className="h-[220px] w-full" ref={monthRef}>
             <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={bars} margin={{ top: 8, right: 8, bottom: 0, left: 0 }}>
+              <BarChart data={bars} margin={{ top: 20, right: 8, bottom: 0, left: 0 }}>
                 <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e3e9f1" />
                 <XAxis dataKey="month" tickFormatter={short} tickLine={false} axisLine={false} interval={0} tick={{ fontSize: 10, fill: '#586476' }} />
                 <YAxis tickLine={false} axisLine={false} width={48} tick={{ fontSize: 11, fill: '#586476' }} tickFormatter={(v) => fmt(v)} />
@@ -139,6 +149,7 @@ export function OutsidePowerChart() {
                   formatter={(v, _n, p) => { const b = p.payload as Bar; return b.running ? [`${fmt(Number(v))} kWh (đến ngày ${b.upTo})`, 'Lũy kế tháng'] : [`${fmt(Number(v))} kWh · ${fmt(b.cost)} đ`, 'Hoá đơn']; }} />
                 <Bar dataKey="kwh" radius={[4, 4, 0, 0]} maxBarSize={36} animationDuration={800}>
                   {bars.map((m) => <Cell key={m.month} fill={m.running ? C_PREV : C_MAIN} />)}
+                  <LabelList dataKey="kwh" position="top" formatter={(v: unknown) => (Number(v) > 0 ? (narrow ? `${fmt(Math.round(Number(v) / 100) / 10)}k` : fmt(Math.round(Number(v)))) : '')} style={{ fill: '#131a26', fontSize: narrow ? 9 : 10, fontWeight: 700 }} />
                 </Bar>
               </BarChart>
             </ResponsiveContainer>
