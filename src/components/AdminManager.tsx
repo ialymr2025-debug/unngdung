@@ -6,6 +6,9 @@ import { cn } from '../lib/utils';
 const LOGIN_DOMAIN = 'ialy.local';
 const toEmail = (u: string) => `${u.trim().toLowerCase()}@${LOGIN_DOMAIN}`;
 const toUsername = (email: string) => (email || '').replace(new RegExp(`@${LOGIN_DOMAIN}$`), '');
+// Lỗi bị RLS chặn (bảng admins chưa mở quyền ghi cho admin) -> báo rõ cách xử lý.
+const RLS_HINT = 'Cơ sở dữ liệu chưa cho phép ghi bảng admins — cần chạy supabase/sql/admins-write-by-admin.sql trong Supabase SQL Editor.';
+const errText = (e: { code?: string; message: string }) => (e.code === '42501' || /row-level security/i.test(e.message) ? RLS_HINT : e.message);
 
 interface AdminManagerProps {
   currentEmail: string | null;
@@ -42,7 +45,7 @@ export function AdminManager({ currentEmail }: AdminManagerProps) {
     setBusy(true);
     const { error } = await supabase.from('admins').insert({ email });
     setBusy(false);
-    if (error) { flash('Cấp quyền thất bại: ' + error.message, 'err'); return; }
+    if (error) { flash('Cấp quyền thất bại: ' + errText(error), 'err'); return; }
     setInput('');
     flash(`Đã cấp quyền admin cho "${uname}".`, 'ok');
     load();
@@ -55,9 +58,11 @@ export function AdminManager({ currentEmail }: AdminManagerProps) {
     }
     if (admins.length <= 1) { flash('Phải còn ít nhất 1 admin.', 'err'); return; }
     setBusy(true);
-    const { error } = await supabase.from('admins').delete().eq('email', email);
+    // RLS chặn xoá thì không báo lỗi mà chỉ xoá 0 dòng -> lấy lại dòng đã xoá để biết chắc.
+    const { data, error } = await supabase.from('admins').delete().eq('email', email).select('email');
     setBusy(false);
-    if (error) { flash('Thu hồi thất bại: ' + error.message, 'err'); return; }
+    if (error) { flash('Thu hồi thất bại: ' + errText(error), 'err'); return; }
+    if (!data?.length) { flash('Thu hồi thất bại: ' + RLS_HINT, 'err'); return; }
     flash(`Đã thu hồi quyền admin của "${toUsername(email)}".`, 'ok');
     load();
   };

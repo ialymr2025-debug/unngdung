@@ -117,8 +117,9 @@ export function SelfUseChart({ idPrefix = '' }: { idPrefix?: string }) {
   const dayRow = (data?.daily || []).find((r) => r.day === day) || null;
 
   const warnDays = daily.filter((d) => d.pct !== null) as (typeof daily[number] & { pct: number })[];
-  const overDays = warnDays.filter((d) => d.pct > RATE_LIMIT);
-  const maxOver = overDays.reduce<{ day: number; pct: number } | null>((a, d) => (!a || d.pct > a.pct ? d : a), null);
+  // Cảnh báo chỉ theo ngày có số liệu mới nhất: hôm đó vượt thì cảnh báo, hôm sau về bình thường thì thôi.
+  const latest = warnDays[warnDays.length - 1] || null;
+  const latestOver = !!latest && latest.pct > RATE_LIMIT;
 
   const tooltipFmt = (v: number, n: string) => (n === 'Tỷ lệ tự dùng' ? [fmtPct(Number(v)), n] : [`${fmt(Number(v))} MWh`, n]);
   const anim = !reduce;
@@ -287,13 +288,13 @@ export function SelfUseChart({ idPrefix = '' }: { idPrefix?: string }) {
       )}
 
       {/* Cảnh báo tỷ lệ tự dùng 2 nhà máy trong tháng */}
-      {!error && data && (
+      {!error && data && latest && (
         <motion.div key={`warn-${month}`}
           initial={reduce ? false : { opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.45, ease: EASE, delay: reduce ? 0 : 0.5 }}
-          className={'mt-4 rounded-md border px-3 py-2 text-[13px] ' + (overDays.length ? 'border-red-200 bg-red-50 text-red-800' : 'border-emerald-200 bg-emerald-50 text-emerald-800')}>
-          {overDays.length
-            ? <>⚠ Tháng {month}: <b>{overDays.length}/{warnDays.length} ngày</b> tỷ lệ tự dùng 2 nhà máy vượt {fmtPct(RATE_LIMIT)}{maxOver ? <> · cao nhất <b>{fmtPct(maxOver.pct)}</b> ngày {maxOver.day}/{month}</> : null}</>
-            : <>✓ Tháng {month}: không ngày nào tỷ lệ tự dùng 2 nhà máy vượt {fmtPct(RATE_LIMIT)}</>}
+          className={'mt-4 rounded-md border px-3 py-2 text-[13px] ' + (latestOver ? 'border-red-200 bg-red-50 text-red-800' : 'border-emerald-200 bg-emerald-50 text-emerald-800')}>
+          {latestOver
+            ? <>⚠ Ngày {latest.day}/{month}: tỷ lệ tự dùng 2 nhà máy <b>{fmtPct(latest.pct)}</b>, vượt ngưỡng {fmtPct(RATE_LIMIT)}</>
+            : <>✓ Ngày {latest.day}/{month}: tỷ lệ tự dùng 2 nhà máy {fmtPct(latest.pct)}, trong ngưỡng {fmtPct(RATE_LIMIT)}</>}
         </motion.div>
       )}
     </motion.div>
