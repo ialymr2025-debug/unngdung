@@ -73,8 +73,7 @@ async function load(): Promise<PmisDefect[]> {
     const code = str(at(r, c.code));
     const desc = str(at(r, c.desc));
     if (!code && !desc) continue;
-    // Thiết bị/khu vực ở đầu mô tả: "H6: …", "IMR: …", "OPY: …"
-    const unit = desc.match(/^([^:]{1,14}):/)?.[1].trim() || 'Khác';
+    const unit = unitOf(desc);
     data.push({
       code: code.slice(0, 40), desc: desc.slice(0, 1000), unit: unit.slice(0, 20),
       occurredAt: toIso(at(r, c.occurred)), status: str(at(r, c.status)).slice(0, 40) || 'Không rõ', creator: str(at(r, c.creator)).slice(0, 60),
@@ -84,6 +83,16 @@ async function load(): Promise<PmisDefect[]> {
   }
   cache = { at: Date.now(), data };
   return data;
+}
+
+// Thiết bị/khu vực ở đầu mô tả. Mã đã biết đứng đầu, sau là ":" "." "-" hoặc khoảng trắng: "H6: …", "IMR. …", "H2. …", "CNN MR: …".
+// Không phải mã đã biết thì lấy phần trước dấu ":" nếu ngắn ("Kho vật tư: …"); không có thì xếp "Khác".
+const KNOWN_RE = /^\s*(H[1-6]|GM|TTĐK|TCT|GBA|IMR|CNN|OPY)(\s+MR)?(?=\s*[:.,\-–]|\s|$)/i;
+export function unitOf(desc: string) {
+  const d = desc.normalize('NFC');
+  const k = d.match(KNOWN_RE);
+  if (k) return (k[1] + (k[2] ? ' MR' : '')).toUpperCase();
+  return d.match(/^([^:]{1,14}):/)?.[1].trim() || 'Khác';
 }
 
 export function registerPmisDefectRoutes(app: Express) {

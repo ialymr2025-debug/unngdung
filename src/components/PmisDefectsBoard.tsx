@@ -55,6 +55,9 @@ const fmtDate = (iso: string | null, time = false) => {
   const [y, m, dd] = d.split('-');
   return `${dd}/${m}/${y}${time && t && t !== '00:00:00' ? ' ' + t.slice(0, 5) : ''}`;
 };
+// Tháng phát sinh (yyyy-mm) theo ngày xảy ra; thiếu thì lấy ngày phát hiện.
+const monthOf = (d: { occurredAt: string | null; detectedAt: string | null }) => (d.occurredAt || d.detectedAt || '').slice(0, 7);
+const monthLabel = (ym: string) => `Tháng ${+ym.slice(5, 7)}/${ym.slice(0, 4)}`;
 const ageDays = (iso: string | null) => (iso ? Math.max(0, Math.floor((Date.now() - new Date(iso).getTime()) / 86400000)) : null);
 
 // Thứ tự cố định của biểu đồ theo thiết bị / khu vực; mục không có trong danh sách xếp trước "Khác".
@@ -103,6 +106,7 @@ export function PmisDefectsBoard() {
   const [unit, setUnit] = useState<string | null>(null);
   const [area, setArea] = useState<Area | null>(null);
   const [sev, setSev] = useState<Sev | null>(null);
+  const [month, setMonth] = useState<string | null>(null); // null = tất cả các tháng
 
   const load = () => {
     setLoading(true); setError('');
@@ -114,8 +118,16 @@ export function PmisDefectsBoard() {
   };
   useEffect(load, []);
 
-  const allOpen = useMemo(() => (items || []).filter((d) => !isDone(d)), [items]);
-  const doneCount = useMemo(() => (items || []).filter((d) => isDone(d) && (!area || areaOf(d.unit) === area)).length, [items, area]);
+  // Các tháng có khiếm khuyết phát sinh (mới nhất trước) và số lượng mỗi tháng
+  const months = useMemo(() => {
+    const m = new Map<string, number>();
+    (items || []).forEach((d) => { const k = monthOf(d); if (/^\d{4}-\d{2}$/.test(k)) m.set(k, (m.get(k) || 0) + 1); });
+    return [...m].sort((a, b) => b[0].localeCompare(a[0]));
+  }, [items]);
+  // Mọi số liệu bên dưới (ô đếm, biểu đồ, danh sách) theo tháng đang chọn
+  const scoped = useMemo(() => (items || []).filter((d) => !month || monthOf(d) === month), [items, month]);
+  const allOpen = useMemo(() => scoped.filter((d) => !isDone(d)), [scoped]);
+  const doneCount = useMemo(() => scoped.filter((d) => isDone(d) && (!area || areaOf(d.unit) === area)).length, [scoped, area]);
   const areaCount = useMemo(() => {
     const c: Record<Area, number> = { ialy: 0, mr: 0 };
     allOpen.forEach((d) => { c[areaOf(d.unit)]++; });
@@ -149,12 +161,12 @@ export function PmisDefectsBoard() {
 
   const list = useMemo(() => {
     const n = normalizeVi(q);
-    return (items || [])
+    return scoped
       .filter((d) => (!area || areaOf(d.unit) === area) && (!status || (status === DONE ? isDone(d) : d.status === status && !isDone(d))) && (!unit || d.unit === unit) && (!sev || (sevLevel(d.severity) === sev && (status === DONE || !isDone(d)))))
       .filter((d) => !n || normalizeVi(`${d.code} ${d.desc} ${d.creator}`).includes(n))
-      // Trạng thái "Mới" luôn lên đầu, sau đó mới nhất trước
-      .sort((a, b) => Number(b.status === 'Mới') - Number(a.status === 'Mới') || (b.occurredAt || '').localeCompare(a.occurredAt || ''));
-  }, [items, q, status, unit, area, sev]);
+      // Chưa hoàn thành lên trước, đã hoàn thành xuống cuối; trong mỗi nhóm "Mới" lên đầu, sau đó mới nhất trước
+      .sort((a, b) => Number(isDone(a)) - Number(isDone(b)) || Number(b.status === 'Mới') - Number(a.status === 'Mới') || (b.occurredAt || '').localeCompare(a.occurredAt || ''));
+  }, [scoped, q, status, unit, area, sev]);
   // Chia danh sách theo khu vực (Ialy trước, Ialy mở rộng sau)
   const groups = useMemo(() => AREAS.map((a) => ({ ...a, rows: list.filter((d) => areaOf(d.unit) === a.id) })).filter((g) => g.rows.length), [list]);
 
@@ -177,12 +189,20 @@ export function PmisDefectsBoard() {
         <div>
           <h2 className="text-xl font-black text-slate-900 tracking-tighter">Khiếm khuyết thiết bị (PMIS)</h2>
           <p className="text-sm text-slate-500 mt-1">
+            {month && <b className="text-ink-700">{monthLabel(month)}: phát sinh {total + doneCount} · </b>}
             {total} chưa hoàn thành · {doneCount} đã hoàn thành{updatedAt ? ` · cập nhật ${fmtDate(updatedAt)}` : ''}
           </p>
         </div>
-        <button onClick={load} className="self-start flex items-center gap-2 px-3 py-2 rounded-md border border-ink-200 bg-white text-[13px] font-semibold text-ink-600 hover:bg-ink-50">
-          <RefreshCw size={14} className={loading ? 'animate-spin' : ''} /> Làm mới
-        </button>
+        <div className="self-start flex flex-wrap items-center gap-2">
+          <select value={month || ''} onChange={(e) => { setMonth(e.target.value || null); setUnit(null); }} aria-label="Xem khiếm khuyết theo tháng phát sinh"
+            className="px-3 py-2 rounded-md border border-ink-200 bg-white text-[13px] font-semibold text-ink-700 focus:outline-none focus:ring-2 focus:ring-brand-500/20 cursor-pointer">
+            <option value="">Tất cả các tháng</option>
+            {months.map(([m, n]) => <option key={m} value={m}>{monthLabel(m)} ({n})</option>)}
+          </select>
+          <button onClick={load} className="flex items-center gap-2 px-3 py-2 rounded-md border border-ink-200 bg-white text-[13px] font-semibold text-ink-600 hover:bg-ink-50">
+            <RefreshCw size={14} className={loading ? 'animate-spin' : ''} /> Làm mới
+          </button>
+        </div>
       </div>
 
       {/* Chọn khu vực */}
@@ -278,6 +298,7 @@ export function PmisDefectsBoard() {
               className="w-full pl-9 pr-3 py-2 rounded-md border border-ink-200 text-[14px] outline-none focus:border-brand-500" />
           </div>
           <div className="flex flex-wrap items-center gap-2 text-[12.5px]">
+            {month && <button onClick={() => setMonth(null)} className="flex items-center gap-1 px-2.5 py-1 rounded-full border border-brand-300 bg-brand-50 text-brand-700 font-semibold">{monthLabel(month)} <X size={12} /></button>}
             {sev && <button onClick={() => setSev(null)} className={cn('flex items-center gap-1 px-2.5 py-1 rounded-full border font-semibold', sev === 'dbnt' ? 'border-red-300 bg-red-50 text-red-700' : 'border-amber-300 bg-amber-50 text-amber-800')}>{SEV_LABEL[sev]} <X size={12} /></button>}
             {status && <button onClick={() => setStatus(null)} className="flex items-center gap-1 px-2.5 py-1 rounded-full border border-brand-300 bg-brand-50 text-brand-700 font-semibold">{status === DONE ? 'Đã hoàn thành' : status} <X size={12} /></button>}
             {unit && <button onClick={() => setUnit(null)} className="flex items-center gap-1 px-2.5 py-1 rounded-full border border-brand-300 bg-brand-50 text-brand-700 font-semibold">{unit} <X size={12} /></button>}
