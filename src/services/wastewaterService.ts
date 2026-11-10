@@ -15,8 +15,10 @@ export interface WastewaterData {
   };
 }
 
-export async function fetchWastewaterData(date?: string, month?: number, year?: number): Promise<WastewaterData> {
+export async function fetchWastewaterData(date?: string, month?: number, year?: number, limits?: WastewaterLimits): Promise<WastewaterData> {
   const params = new URLSearchParams();
+  // Ngưỡng do admin nhập ở trang Quản trị — máy chủ dùng để đếm số ngày vượt của từng tháng.
+  if (limits) params.append('lim', [limits.production, limits.productionMR, limits.domestic].join(','));
   if (date) params.append('date', date);
   if (month) params.append('month', month.toString());
   if (year) params.append('year', year.toString());

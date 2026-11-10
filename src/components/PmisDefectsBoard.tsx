@@ -59,6 +59,35 @@ const ageDays = (iso: string | null) => (iso ? Math.max(0, Math.floor((Date.now(
 
 // Thứ tự cố định của biểu đồ theo thiết bị / khu vực; mục không có trong danh sách xếp trước "Khác".
 const UNIT_ORDER = ['H1', 'H2', 'H3', 'H4', 'H5', 'H6', 'GM', 'TTĐK', 'TCT', 'GBA', 'IMR', 'CNN', 'OPY'];
+// Màu đoạn trên thanh theo mức độ (khớp với ô đếm và màu dòng trong bảng)
+type UnitRow = { name: string; normal: number; nt: number; dbnt: number; value: number };
+const SEG: { key: 'normal' | 'nt' | 'dbnt'; label: string; color: string; text: string }[] = [
+  { key: 'normal', label: 'Bình thường', color: '#1566b8', text: '#fff' },
+  { key: 'nt', label: 'Nghiêm trọng', color: '#f5b31c', text: '#3d2a00' },
+  { key: 'dbnt', label: 'Đặc biệt nghiêm trọng', color: '#d92d20', text: '#fff' },
+];
+
+/** Tổng số ghi ở trục phải (đoạn cuối có thể rộng 0 nên không gắn nhãn vào thanh được). */
+function TotalTick({ x, y, payload, rows }: { x?: number; y?: number; payload?: { value: string }; rows: UnitRow[] }) {
+  const r = rows.find((u) => u.name === payload?.value);
+  return <text x={(x || 0) + 4} y={y} dy={4} fontSize={12} fontWeight={700} fill="#131a26">{r?.value ?? ''}</text>;
+}
+
+function UnitTooltip({ active, payload }: { active?: boolean; payload?: { payload: UnitRow }[] }) {
+  const r = active && payload?.[0]?.payload;
+  if (!r) return null;
+  return (
+    <div className="rounded-lg border border-ink-200 bg-white px-3 py-2 text-[13px] shadow-lg">
+      <p className="font-bold text-slate-900">{r.name} · {r.value} chưa hoàn thành</p>
+      {SEG.map((g) => (
+        <p key={g.key} className="flex items-center gap-1.5 text-slate-600">
+          <i className="w-2.5 h-2.5 rounded-sm" style={{ background: g.color }} />{g.label}: <b className="text-slate-900">{r[g.key]}</b>
+        </p>
+      ))}
+    </div>
+  );
+}
+
 const unitRank = (name: string) => {
   const k = UNIT_ORDER.indexOf(name.toUpperCase());
   return k >= 0 ? k : name === 'Khác' ? UNIT_ORDER.length + 1 : UNIT_ORDER.length;
@@ -105,10 +134,17 @@ export function PmisDefectsBoard() {
     open.forEach((d) => { const l = sevLevel(d.severity); if (l) c[l]++; });
     return c;
   }, [open]);
+  // Mỗi thiết bị / khu vực: số chưa hoàn thành chia theo mức độ (bình thường · nghiêm trọng · đặc biệt nghiêm trọng)
   const byUnit = useMemo(() => {
-    const m = new Map<string, number>();
-    open.forEach((d) => m.set(d.unit, (m.get(d.unit) || 0) + 1));
-    return [...m].map(([name, value]) => ({ name, value })).sort((a, b) => unitRank(a.name) - unitRank(b.name) || a.name.localeCompare(b.name, 'vi'));
+    const m = new Map<string, UnitRow>();
+    open.forEach((d) => {
+      const r = m.get(d.unit) || { name: d.unit, normal: 0, nt: 0, dbnt: 0, value: 0 };
+      const l = sevLevel(d.severity);
+      if (l) r[l]++; else r.normal++;
+      r.value++;
+      m.set(d.unit, r);
+    });
+    return [...m.values()].sort((a, b) => unitRank(a.name) - unitRank(b.name) || a.name.localeCompare(b.name, 'vi'));
   }, [open]);
 
   const list = useMemo(() => {
@@ -206,19 +242,28 @@ export function PmisDefectsBoard() {
       {/* Theo thiết bị / khu vực */}
       <div className="p-5 bg-white rounded-lg border border-ink-200">
         <h3 className="text-[15px] font-bold text-slate-800">Theo thiết bị / khu vực</h3>
-        <p className="text-[12.5px] text-slate-500 mb-3">Số khiếm khuyết chưa hoàn thành</p>
+        <p className="text-[12.5px] text-slate-500 mb-2">Số khiếm khuyết chưa hoàn thành, chia theo mức độ</p>
+        <div className="flex flex-wrap gap-x-4 gap-y-1 mb-3 text-[12px] font-semibold text-slate-600">
+          {SEG.map((g) => <span key={g.key} className="flex items-center gap-1.5"><i className="w-3 h-3 rounded-sm" style={{ background: g.color }} />{g.label}</span>)}
+        </div>
         <div style={{ height: Math.max(180, byUnit.length * 30 + 30) }}>
           <ResponsiveContainer width="100%" height="100%">
-            <BarChart data={byUnit} layout="vertical" margin={{ top: 0, right: 24, bottom: 0, left: 0 }} barCategoryGap={6}>
+            <BarChart data={byUnit} layout="vertical" margin={{ top: 0, right: 4, bottom: 0, left: 0 }} barCategoryGap={6}>
               <CartesianGrid horizontal={false} stroke="#e3e9f1" />
               <XAxis type="number" allowDecimals={false} tick={{ fontSize: 11, fill: '#7a8696' }} axisLine={false} tickLine={false} />
-              <YAxis type="category" dataKey="name" width={70} tick={{ fontSize: 12, fill: '#222c3a', fontWeight: 600 }} axisLine={false} tickLine={false} />
-              <Tooltip cursor={{ fill: '#f3f6fa' }} formatter={(v: number) => [`${v} khiếm khuyết`, 'Chưa hoàn thành']} />
-              <Bar dataKey="value" radius={[0, 4, 4, 0]} maxBarSize={20} cursor="pointer"
-                onClick={(d: any) => { const n = d?.name ?? d?.payload?.name; if (n) setUnit(unit === n ? null : n); }}>
-                {byUnit.map((u) => <Cell key={u.name} fill={unit === u.name ? '#0b4f9c' : '#1566b8'} />)}
-                <LabelList dataKey="value" position="right" style={{ fill: '#131a26', fontSize: 12, fontWeight: 700 }} />
-              </Bar>
+              <YAxis yAxisId="l" type="category" dataKey="name" width={70} interval={0} tick={{ fontSize: 12, fill: '#222c3a', fontWeight: 600 }} axisLine={false} tickLine={false} />
+              <YAxis yAxisId="r" orientation="right" type="category" dataKey="name" width={32} interval={0} tick={<TotalTick rows={byUnit} />} axisLine={false} tickLine={false} />
+              {/* Có 2 trục tên nên chú thích phải bám trục "l", nếu không sẽ trỏ sai dòng */}
+              <Tooltip axisId="l" cursor={{ fill: '#f3f6fa' }} content={<UnitTooltip />} />
+              {SEG.map((g, i) => (
+                <Bar key={g.key} yAxisId="l" dataKey={g.key} stackId="sev" fill={g.color} maxBarSize={20} cursor="pointer"
+                  radius={i === 0 ? [4, 0, 0, 4] : i === SEG.length - 1 ? [0, 4, 4, 0] : 0}
+                  onClick={(d: any) => { const n = d?.name ?? d?.payload?.name; if (n) setUnit(unit === n ? null : n); }}>
+                  {/* Đang lọc một thiết bị thì làm mờ các dòng khác */}
+                  {byUnit.map((u) => <Cell key={u.name} fillOpacity={unit && unit !== u.name ? 0.35 : 1} />)}
+                  <LabelList dataKey={g.key} position="center" formatter={(v: unknown) => (Number(v) > 0 ? String(v) : '')} style={{ fill: g.text, fontSize: 11, fontWeight: 700 }} />
+                </Bar>
+              ))}
             </BarChart>
           </ResponsiveContainer>
         </div>

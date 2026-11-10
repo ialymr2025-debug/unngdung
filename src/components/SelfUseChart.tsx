@@ -7,6 +7,7 @@ import { motion, useReducedMotion, AnimatePresence } from 'motion/react';
 import {
   BarChart, Bar, ComposedChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, LabelList, ReferenceLine,
 } from 'recharts';
+import { useSelfUseLimit } from '../lib/thresholds';
 
 type Row = { ialy: number; ialyMR: number; genIaly: number; genMR: number };
 type Data = { year: number; month: number; monthly: (Row & { month: number })[]; daily: (Row & { day: number })[]; latestDate: string | null; error?: string };
@@ -18,7 +19,7 @@ const C_WARN = '#d92d20';
 const EASE = [0.16, 1, 0.3, 1] as const;
 
 // Tỷ lệ tự dùng 2 nhà máy = (tự dùng Ialy + Ialy MR) / (sản lượng Ialy + Ialy MR), %. Vượt ngưỡng thì cảnh báo.
-export const RATE_LIMIT = 1.01;
+// Ngưỡng do admin nhập ở trang Quản trị (useSelfUseLimit, mặc định 1,01%).
 const rate = (use: number, gen: number) => (gen > 0 ? (use / gen) * 100 : null);
 const rateAll = (t: Row) => rate(t.ialy + t.ialyMR, (t.genIaly || 0) + (t.genMR || 0));
 const fmt = (v: number) => v.toLocaleString('vi-VN', { maximumFractionDigits: 2 });
@@ -73,6 +74,7 @@ export function SelfUseChart({ idPrefix = '' }: { idPrefix?: string }) {
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [boxRef, width] = useWidth<HTMLDivElement>();
+  const RATE_LIMIT = useSelfUseLimit();
 
   useEffect(() => {
     let off = false;
@@ -191,7 +193,7 @@ export function SelfUseChart({ idPrefix = '' }: { idPrefix?: string }) {
             viewport={{ once: true }}
             transition={{ duration: 0.5, ease: EASE, delay: 0.08 + i * 0.09 }}
             className={b.key === 'd' ? '@lg:col-span-2 @3xl:col-span-1' : ''}>
-            <TotalBox title={b.title} t={b.t} picker={b.picker} />
+            <TotalBox title={b.title} t={b.t} picker={b.picker} limit={RATE_LIMIT} />
           </motion.div>
         ))}
       </div>
@@ -305,7 +307,7 @@ function Legend({ swatch, label, muted }: { swatch: React.ReactNode; label: stri
   return <span className={'flex items-center gap-1.5 ' + (muted ? 'text-slate-500 font-semibold' : '')}>{swatch}{label}</span>;
 }
 
-function TotalBox({ title, t, picker }: { title: string; t: Row | null; picker?: React.ReactNode }) {
+function TotalBox({ title, t, picker, limit: RATE_LIMIT }: { title: string; t: Row | null; picker?: React.ReactNode; limit: number }) {
   const pct = t ? rateAll(t) : null;
   const bad = pct !== null && pct > RATE_LIMIT;
   return (

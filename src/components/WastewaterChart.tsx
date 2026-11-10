@@ -5,9 +5,9 @@ import {
 import { RefreshCw, Activity, Droplets, AlertTriangle, CheckCircle2 } from 'lucide-react';
 import { fetchWastewaterData, WastewaterData, WastewaterKey, WastewaterLimits } from '../services/wastewaterService';
 import { cn } from '../lib/utils';
+import { useWastewaterLimits } from '../lib/thresholds';
 
-// Giới hạn xả thải cho phép (m³/ngày) — máy chủ gửi kèm trong `limits`, đây là giá trị dự phòng.
-const DEFAULT_LIMITS: WastewaterLimits = { production: 600, productionMR: 270, domestic: 3 };
+// Giới hạn xả thải cho phép (m³/ngày) do admin nhập ở trang Quản trị (useWastewaterLimits).
 const SERIES: { key: WastewaterKey; name: string; color: string }[] = [
   { key: 'production', name: 'Sản xuất Ialy', color: '#0b4f9c' },
   { key: 'productionMR', name: 'Sản xuất Ialy MR', color: '#2f86cf' },
@@ -107,6 +107,8 @@ export function WastewaterChart() {
   });
   const [selectedMonth, setSelectedMonth] = useState(new Date().getMonth() + 1);
   const [selectedYear, setSelectedYear] = useState(new Date().getFullYear());
+  const limits = useWastewaterLimits();
+  const limKey = `${limits.production},${limits.productionMR},${limits.domestic}`;
 
   const loadData = async (isInitial = false) => {
     setLoading(true);
@@ -115,7 +117,8 @@ export function WastewaterChart() {
       const result = await fetchWastewaterData(
         isInitial ? undefined : selectedDate,
         selectedMonth,
-        selectedYear
+        selectedYear,
+        limits
       );
       setData(result);
       if (isInitial && result.latestDate) {
@@ -141,7 +144,7 @@ export function WastewaterChart() {
       const run = async () => {
         setLoading(true);
         try {
-          const result = await fetchWastewaterData(selectedDate, selectedMonth, selectedYear);
+          const result = await fetchWastewaterData(selectedDate, selectedMonth, selectedYear, limits);
           setData(result);
         } catch (err: any) {
           setError(err.message || 'Lỗi tải dữ liệu nước thải');
@@ -151,7 +154,7 @@ export function WastewaterChart() {
       };
       run();
     }
-  }, [selectedDate, selectedMonth, selectedYear]);
+  }, [selectedDate, selectedMonth, selectedYear, limKey]); // đổi ngưỡng thì tải lại để đếm lại ngày vượt
 
   // Ngày: đúng ngày đang chọn · Tháng: từng ngày của tháng · Năm: tổng từng tháng của năm.
   const chartData: Row[] = filterType === 'daily'
@@ -164,7 +167,6 @@ export function WastewaterChart() {
     : (data?.monthly || []).map((m) => ({ ...m, name: m.name.replace('Tháng ', 'T') }));
 
   // Cảnh báo vượt giới hạn: Ngày/Tháng so từng ngày; Năm cộng số ngày vượt của từng tháng (máy chủ tính sẵn).
-  const limits = data?.limits || DEFAULT_LIMITS;
   const byDay = filterType !== 'yearly';
   const warnings = SERIES.flatMap((s) => {
     if (byDay) {

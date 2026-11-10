@@ -219,7 +219,7 @@ function ViolationCard({ month, violations }: { month: number; violations: Viola
               <BarChart data={violations} layout="vertical" margin={{ top: 0, right: 16, bottom: 0, left: 0 }} barCategoryGap={8} maxBarSize={22}>
                 <CartesianGrid horizontal={false} stroke="#e3e9f1" />
                 <XAxis type="number" allowDecimals={false} tick={{ fontSize: 11, fill: '#7a8696' }} axisLine={false} tickLine={false} />
-                <YAxis type="category" dataKey="name" width={140} tick={{ fontSize: 12, fill: '#222c3a' }} axisLine={false} tickLine={false} />
+                <YAxis type="category" dataKey="name" width={140} interval={0} tick={{ fontSize: 12, fill: '#222c3a' }} axisLine={false} tickLine={false} />
                 <Tooltip cursor={{ fill: '#f3f6fa' }} formatter={(v: number, n: string) => [v, n === 'pct' ? 'Phiếu công tác' : 'Lệnh công tác']} />
                 <Bar dataKey="pct" stackId="v" fill={PCT_COLOR} isAnimationActive={false} />
                 <Bar dataKey="lct" stackId="v" fill={LCT_COLOR} radius={[0, 4, 4, 0]} isAnimationActive={false} />

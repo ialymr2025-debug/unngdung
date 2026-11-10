@@ -13,6 +13,7 @@ import {
 import { SelfUseChart } from './SelfUseChart';
 import { OutsidePowerChart } from './OutsidePowerChart';
 import { MonthTargetChart } from './MonthTargetChart';
+import { useYearTarget } from '../lib/thresholds';
 import { fetchProductionData, IalyProductionData } from '../services/productionService';
 
 /** Ngày cuối của kỳ (yyyy-mm hoặc yyyy), không vượt quá hôm qua — dùng làm mốc lũy kế khi chọn tháng/năm. */
@@ -39,9 +40,6 @@ const DEFAULT_YEARLY_DATA = [
   { name: 'Chưa thực hiện', value: 74.8, color: '#1566b8' },
 ];
 
-// Tổng chỉ tiêu sản lượng năm của 2 nhà máy Ialy + Ialy mở rộng (MWh)
-const TOTAL_PLAN_2_PLANTS = 3367000;
-
 interface DashboardChartsProps {
   idPrefix?: string;
 }
@@ -61,6 +59,9 @@ export function DashboardCharts({ idPrefix = '' }: DashboardChartsProps) {
   const [statusMessage, setStatusMessage] = useState<string>('');
   const [dataSource, setDataSource] = useState<'sync' | 'local' | null>(null);
   const [showTechnicalDetails, setShowTechnicalDetails] = useState(false);
+  // Tổng chỉ tiêu sản lượng năm của 2 nhà máy (MWh) — admin nhập tay, theo năm của ngày đang xem.
+  const planYear = +selectedDate.slice(0, 4);
+  const PLAN = useYearTarget(planYear);
 
   const processExcelData = (data: Uint8Array) => {
     try {
@@ -231,8 +232,8 @@ export function DashboardCharts({ idPrefix = '' }: DashboardChartsProps) {
         const a1 = liveData?.actual || 0;
         const a2 = liveData?.ialyMR?.actual || 0;
         const total = a1 + a2;
-        const pct = TOTAL_PLAN_2_PLANTS > 0 ? (total / TOTAL_PLAN_2_PLANTS) * 100 : 0;
-        const remain = Math.max(0, TOTAL_PLAN_2_PLANTS - total);
+        const pct = PLAN > 0 ? (total / PLAN) * 100 : 0;
+        const remain = Math.max(0, PLAN - total);
         const fmt = (v: number) => v.toLocaleString('vi-VN', { maximumFractionDigits: 1 });
         const pieData = [
           { name: 'Ialy', value: a1, fill: 'url(#gTeal)' },
@@ -264,14 +265,14 @@ export function DashboardCharts({ idPrefix = '' }: DashboardChartsProps) {
                 </ResponsiveContainer>
               </div>
               <div className="flex-1 min-w-0">
-                <h3 className="text-xl font-black text-slate-900 tracking-tighter leading-none">Sản lượng năm</h3>
-                <p className="text-[13px] font-bold text-slate-400 mt-2">Ialy + Ialy MR · Tổng chỉ tiêu {fmt(TOTAL_PLAN_2_PLANTS)} MWh</p>
+                <h3 className="text-xl font-black text-slate-900 tracking-tighter leading-none">Sản lượng năm {planYear || ''}</h3>
+                <p className="text-[13px] font-bold text-slate-400 mt-2">Ialy + Ialy MR · {PLAN ? `Tổng chỉ tiêu ${fmt(PLAN)} MWh` : 'Chưa có chỉ tiêu năm (admin nhập ở trang Quản trị)'}</p>
                 <p className="mt-5 font-display font-extrabold text-[34px] sm:text-[40px] leading-none text-ink-900 tabular-nums">
-                  {fmt(total)} <span className="text-[16px] font-semibold text-ink-400">/ {fmt(TOTAL_PLAN_2_PLANTS)} MWh</span>
+                  {fmt(total)} <span className="text-[16px] font-semibold text-ink-400">{PLAN ? `/ ${fmt(PLAN)} ` : ''}MWh</span>
                 </p>
                 <div className="mt-4 h-3 w-full rounded-full bg-ink-100 overflow-hidden flex">
-                  <div className="h-full bg-gradient-to-r from-[#1ba3e0] to-[#0b4f9c]" style={{ width: `${Math.min(100, (a1 / TOTAL_PLAN_2_PLANTS) * 100)}%` }} />
-                  <div className="h-full bg-gradient-to-r from-[#ffbe55] to-[#d97400]" style={{ width: `${Math.min(100, (a2 / TOTAL_PLAN_2_PLANTS) * 100)}%` }} />
+                  <div className="h-full bg-gradient-to-r from-[#1ba3e0] to-[#0b4f9c]" style={{ width: `${Math.min(100, (a1 / Math.max(PLAN, total, 1)) * 100)}%` }} />
+                  <div className="h-full bg-gradient-to-r from-[#ffbe55] to-[#d97400]" style={{ width: `${Math.min(100, (a2 / Math.max(PLAN, total, 1)) * 100)}%` }} />
                 </div>
                 <div className="mt-5 grid grid-cols-1 @lg:grid-cols-3 @3xl:grid-cols-1 @5xl:grid-cols-3 gap-3">
                   {[
@@ -437,9 +438,9 @@ function MachineHoursChart({ src, machinePeriod, selectedDate, idPrefix }: { src
           <BarChart data={rows} layout="vertical" id={`${idPrefix}bar-chart-daily`} margin={{ top: 5, right: 8, bottom: 5, left: 0 }} barCategoryGap="28%">
             <CartesianGrid strokeDasharray="3 3" horizontal={false} stroke="#e3e9f1" />
             <XAxis type="number" domain={[0, period]} allowDataOverflow ticks={[0, 1, 2, 3, 4].map((k) => Math.round((period * k) / 4))} axisLine={false} tickLine={false} tick={{ fontSize: 11, fontWeight: 500, fill: '#586476' }} tickFormatter={(v) => `${fmtH(Number(v))} h`} />
-            <YAxis yAxisId="l" dataKey="name" type="category" axisLine={false} tickLine={false} width={narrow ? 78 : 92} tick={<MachineTick rows={rows} withRun={narrow} />} />
+            <YAxis yAxisId="l" dataKey="name" type="category" interval={0} axisLine={false} tickLine={false} width={narrow ? 78 : 92} tick={<MachineTick rows={rows} withRun={narrow} />} />
             {/* Tổng thời gian vận hành: trục phải riêng nên luôn hiện, kể cả khi thanh đầy 24 h */}
-            {!narrow && <YAxis yAxisId="r" orientation="right" dataKey="name" type="category" axisLine={false} tickLine={false} width={118} tick={<RunTick rows={rows} />} />}
+            {!narrow && <YAxis yAxisId="r" orientation="right" dataKey="name" type="category" interval={0} axisLine={false} tickLine={false} width={118} tick={<RunTick rows={rows} />} />}
             <Tooltip axisId="l" cursor={{ fill: '#f3f6fa' }} content={<MachineTooltip />} />
             <Bar yAxisId="l" dataKey="gen" stackId="t" name="Giờ phát" fill={C_GEN} radius={[4, 0, 0, 4]}>
               <LabelList dataKey="gen" position="insideRight" formatter={(v: unknown) => (Number(v) >= period * (narrow ? 0.16 : 0.05) ? `${fmtH(Number(v))} h` : '')} style={{ fill: '#fff', fontSize: 11, fontWeight: 700 }} />

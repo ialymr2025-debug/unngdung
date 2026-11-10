@@ -24,6 +24,7 @@ import { displayUsername } from './lib/auth';
 const DashboardView = lazy(() => import('./components/dashboard/DashboardView').then((m) => ({ default: m.DashboardView })));
 const ForumChat = lazy(() => import('./components/ForumChat').then((m) => ({ default: m.ForumChat })));
 const AdminManager = lazy(() => import('./components/AdminManager').then((m) => ({ default: m.AdminManager })));
+const TargetsManager = lazy(() => import('./components/TargetsManager').then((m) => ({ default: m.TargetsManager })));
 const AdminMonitor = lazy(() => import('./components/AdminMonitor').then((m) => ({ default: m.AdminMonitor })));
 
 const Spinner = () => (
@@ -145,6 +146,7 @@ export default function App() {
             ) : view === 'admin' && isAdmin ? (
               <>
                 <AdminManager currentEmail={user.email} />
+                <TargetsManager />
                 <AdminMonitor currentEmail={user.email} logActivity={logActivity} />
               </>
             ) : dashboardTab === 'equipment-defects' ? (
@@ -211,6 +213,7 @@ export default function App() {
             <div className="max-w-7xl mx-auto pb-16">
               <Suspense fallback={<Spinner />}>
                 <AdminManager currentEmail={user.email} />
+                <TargetsManager />
                 <AdminMonitor currentEmail={user.email} logActivity={logActivity} />
               </Suspense>
             </div>

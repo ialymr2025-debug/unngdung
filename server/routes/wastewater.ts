@@ -25,6 +25,14 @@ export function registerWastewaterRoutes(app: Express) {
     const queryDateStr = req.query.date as string;
     const queryMonth = parseInt(req.query.month as string) || (vnToday().getMonth() + 1);
     const queryYear = parseInt(req.query.year as string) || vnToday().getFullYear();
+    // Ngưỡng từ trang Quản trị (?lim=sx,sxMR,sh); giá trị không hợp lệ thì dùng mặc định.
+    const limParts = String(req.query.lim || '').split(',').map(Number);
+    const okLim = (v: number) => Number.isFinite(v) && v > 0 && v < 1e7;
+    const LIMITS = {
+      production: okLim(limParts[0]) ? limParts[0] : WASTEWATER_LIMITS.production,
+      productionMR: okLim(limParts[1]) ? limParts[1] : WASTEWATER_LIMITS.productionMR,
+      domestic: okLim(limParts[2]) ? limParts[2] : WASTEWATER_LIMITS.domestic,
+    };
 
     let targetDate = vnYesterday();
     if (queryDateStr) {
@@ -250,9 +258,9 @@ export function registerWastewaterRoutes(app: Express) {
         const dim = new Date(queryYear, m, 0).getDate();
         for (let d = 1; d <= dim; d++) {
           const cur = new Date(queryYear, m - 1, d);
-          if ((dataSX.find(i => isSameDay(i.date, cur))?.value || 0) > WASTEWATER_LIMITS.production) over.production++;
-          if ((dataSXMR.find(i => isSameDay(i.date, cur))?.value || 0) > WASTEWATER_LIMITS.productionMR) over.productionMR++;
-          if ((dataSH.find(i => isSameDay(i.date, cur))?.value || 0) > WASTEWATER_LIMITS.domestic) over.domestic++;
+          if ((dataSX.find(i => isSameDay(i.date, cur))?.value || 0) > LIMITS.production) over.production++;
+          if ((dataSXMR.find(i => isSameDay(i.date, cur))?.value || 0) > LIMITS.productionMR) over.productionMR++;
+          if ((dataSH.find(i => isSameDay(i.date, cur))?.value || 0) > LIMITS.domestic) over.domestic++;
         }
         return over;
       };
@@ -287,7 +295,7 @@ export function registerWastewaterRoutes(app: Express) {
         date: `${finalTargetDate.getDate()}/${finalTargetDate.getMonth() + 1}/${finalTargetDate.getFullYear()}`
       };
 
-      res.json({ daily, monthly, yearlyTotal, selectedDateData, limits: WASTEWATER_LIMITS, latestDate: finalTargetDate.toISOString().split('T')[0], ialySource, ...(ialyError ? { ialyError } : {}) });
+      res.json({ daily, monthly, yearlyTotal, selectedDateData, limits: LIMITS, latestDate: finalTargetDate.toISOString().split('T')[0], ialySource, ...(ialyError ? { ialyError } : {}) });
     } catch (error) {
       console.error('Wastewater API Error:', error);
       res.status(500).json({ error: error instanceof Error ? error.message : "Lỗi dữ liệu nước thải" });
