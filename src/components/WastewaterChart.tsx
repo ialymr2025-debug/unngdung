@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, LabelList, Cell, ReferenceLine
 } from 'recharts';
@@ -22,7 +22,18 @@ type Row = Record<string, unknown> & { over?: WastewaterLimits };
 type Series = (typeof SERIES)[number];
 
 /** Xem Ngày: mỗi hệ thống một thanh mức so với giới hạn ngày. */
-function DayGauge({ s, value, limit }: { s: Series; value: number; limit: number }) {
+function DayGauge({ s, value: raw, limit }: { s: Series; value: number | null; limit: number }) {
+  if (raw === null) {
+    return (
+      <div className="p-4 rounded-2xl border bg-slate-50 border-slate-100">
+        <p className="flex items-center gap-2 text-[13px] font-bold text-slate-600">
+          <span className="w-2.5 h-2.5 rounded-full" style={{ background: s.color }} />{s.name}
+        </p>
+        <p className="mt-1 text-[15px] font-bold text-slate-400">Chưa có số liệu</p>
+      </div>
+    );
+  }
+  const value = raw;
   const over = value > limit;
   const pct = limit > 0 ? (value / limit) * 100 : 0;
   return (
@@ -52,8 +63,18 @@ function SeriesPanel({ s, rows, yearly, limit }: { s: Series; rows: Row[]; yearl
   const overCount = yearly ? rows.reduce((a, r) => a + (r.over?.[s.key] || 0), 0) : rows.filter(isOver).length;
   const peak = rows.reduce<Row | null>((m, r) => (!m || val(r) > val(m) ? r : m), null);
   const max = peak ? val(peak) : 0;
+  // Xem Tháng: ghi số trên cột khi khung đủ rộng (kể cả số 0); ngày chưa có số liệu (null) để trống.
+  const boxRef = useRef<HTMLDivElement>(null);
+  const [wide, setWide] = useState(false);
+  useEffect(() => {
+    const el = boxRef.current;
+    if (!el) return;
+    const ro = new ResizeObserver(([e]) => setWide(e.contentRect.width >= 700));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
   return (
-    <div>
+    <div ref={boxRef}>
       <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 mb-1">
         <p className="flex items-center gap-2 text-[13px] font-black text-slate-800">
           <span className="w-2.5 h-2.5 rounded-full" style={{ background: s.color }} />{s.name}
@@ -66,7 +87,7 @@ function SeriesPanel({ s, rows, yearly, limit }: { s: Series; rows: Row[]; yearl
       </div>
       <div className="h-[140px]">
         <ResponsiveContainer width="100%" height="100%">
-          <BarChart data={rows} margin={{ top: yearly ? 16 : 8, right: 8, left: 0, bottom: 0 }}>
+          <BarChart data={rows} margin={{ top: yearly || wide ? 16 : 8, right: 8, left: 0, bottom: 0 }}>
             <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e3e9f1" />
             <XAxis dataKey={yearly ? 'name' : 'date'} interval={yearly ? 0 : 'preserveStartEnd'} axisLine={false} tickLine={false} tick={{ fill: '#586476', fontSize: 10, fontWeight: 700 }} />
             <YAxis width={44} axisLine={false} tickLine={false} tick={{ fill: '#586476', fontSize: 10, fontWeight: 700 }} tickFormatter={(v) => num(Number(v))}
@@ -77,14 +98,17 @@ function SeriesPanel({ s, rows, yearly, limit }: { s: Series; rows: Row[]; yearl
               formatter={(v, _n, item) => {
                 const r = item.payload as Row;
                 const extra = isOver(r) ? (yearly ? ` · ⚠ ${r.over?.[s.key]} ngày vượt` : ` · ⚠ vượt ${num(limit)}`) : '';
-                return [`${num(Number(v || 0))} m³${extra}`, s.name];
+                if (v == null) return ['Chưa có số liệu', s.name];
+                return [`${num(Number(v))} m³${extra}`, s.name];
               }} />
             {!yearly && (
               <ReferenceLine y={limit} stroke={C_OVER} strokeDasharray="6 4" strokeWidth={1.5}
                 label={{ value: `Giới hạn ${num(limit)}`, position: 'insideTopRight', fill: C_OVER, fontSize: 10, fontWeight: 700 }} />
             )}
-            <Bar dataKey={s.key} fill={s.color} radius={[3, 3, 0, 0]} maxBarSize={yearly ? 28 : 14} animationDuration={600}>
+            {/* minPointSize: ngày ghi số 0 vẫn có vạch mỏng để phân biệt với ngày chưa có số liệu */}
+            <Bar dataKey={s.key} fill={s.color} radius={[3, 3, 0, 0]} maxBarSize={yearly ? 28 : 14} animationDuration={600} minPointSize={yearly ? 0 : 2}>
               {rows.map((r, i) => <Cell key={i} fill={isOver(r) ? C_OVER : s.color} />)}
+              {!yearly && wide && <LabelList dataKey={s.key} position="top" formatter={(v: unknown) => (v == null ? '' : Number(v).toLocaleString('vi-VN', { maximumFractionDigits: 1 }))} style={{ fill: '#131a26', fontSize: 9, fontWeight: 700 }} />}
               {yearly && <LabelList dataKey={s.key} position="top" formatter={(v: unknown) => (Number(v) > 0 ? num(Math.round(Number(v))) : '')} style={{ fill: '#131a26', fontSize: 9, fontWeight: 700 }} />}
             </Bar>
           </BarChart>
@@ -293,7 +317,7 @@ export function WastewaterChart() {
               )}
               {filterType === 'daily' ? (
                 <div className="grid grid-cols-1 @xl:grid-cols-3 gap-3">
-                  {SERIES.map((s) => <React.Fragment key={s.key}><DayGauge s={s} value={Number(chartData[0]?.[s.key] || 0)} limit={limits[s.key]} /></React.Fragment>)}
+                  {SERIES.map((s) => <React.Fragment key={s.key}><DayGauge s={s} value={chartData[0]?.[s.key] == null ? null : Number(chartData[0][s.key])} limit={limits[s.key]} /></React.Fragment>)}
                 </div>
               ) : (
                 <div className="flex flex-col gap-6">

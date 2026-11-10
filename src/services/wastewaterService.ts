@@ -5,7 +5,8 @@ export interface WastewaterData {
   latestDate?: string;
   /** Giới hạn xả thải cho phép (m³/ngày). */
   limits?: WastewaterLimits;
-  daily: { date: string; production: number; productionMR: number; domestic: number }[];
+  /** null = ngày đó chưa ghi số liệu (hoặc chưa tới); 0 = có ghi, lưu lượng bằng 0. */
+  daily: { date: string; production: number | null; productionMR: number | null; domestic: number | null }[];
   /** over: số ngày trong tháng vượt giới hạn. */
   monthly: { name: string; production: number; productionMR: number; domestic: number; over?: WastewaterLimits }[];
   yearlyTotal: {

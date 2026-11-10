@@ -296,7 +296,7 @@ export function SelfUseChart({ idPrefix = '' }: { idPrefix?: string }) {
           className={'mt-4 rounded-md border px-3 py-2 text-[13px] ' + (latestOver ? 'border-red-200 bg-red-50 text-red-800' : 'border-emerald-200 bg-emerald-50 text-emerald-800')}>
           {latestOver
             ? <>⚠ Ngày {latest.day}/{month}: tỷ lệ tự dùng 2 nhà máy <b>{fmtPct(latest.pct)}</b>, vượt ngưỡng {fmtPct(RATE_LIMIT)}</>
-            : <>✓ Ngày {latest.day}/{month}: tỷ lệ tự dùng 2 nhà máy {fmtPct(latest.pct)}, trong ngưỡng {fmtPct(RATE_LIMIT)}</>}
+            : <>✓ Ngày {latest.day}/{month}: tỷ lệ tự dùng 2 nhà máy {fmtPct(latest.pct)}, đảm bảo yêu cầu.</>}
         </motion.div>
       )}
     </motion.div>

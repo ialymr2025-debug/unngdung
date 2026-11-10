@@ -153,7 +153,7 @@ export function registerWastewaterRoutes(app: Express) {
 
       const extractData = (sheet: XLSX.WorkSheet, valueColIndex: number) => {
         const range = XLSX.utils.decode_range(sheet["!ref"] || "A1:Z2000");
-        const results: { date: Date; value: number }[] = [];
+        const results: { date: Date; value: number | null }[] = [];
         for (let r = 2; r <= range.e.r; r++) {
           const dateCell = sheet[XLSX.utils.encode_cell({ r, c: 1 })];
           const valCell = sheet[XLSX.utils.encode_cell({ r, c: valueColIndex })];
@@ -161,16 +161,17 @@ export function registerWastewaterRoutes(app: Express) {
           if (dateCell && dateCell.v !== undefined && dateCell.v !== null && dateCell.v !== '') {
             const d = cellToDate(dateCell.v);
             if (d && !isNaN(d.getTime())) {
-              let val = 0;
+              // Ô lưu lượng trống = chưa ghi số liệu (null), khác với ghi số 0.
+              let val: number | null = null;
               if (valCell && valCell.v !== undefined && valCell.v !== null && valCell.v !== '') {
                 if (typeof valCell.v === "number") {
                   val = valCell.v;
                 } else {
                   const cleaned = String(valCell.v).replace(/,/g, '.').replace(/[^\d.-]/g, '');
-                  val = parseFloat(cleaned);
+                  val = cleaned ? parseFloat(cleaned) : null;
                 }
               }
-              results.push({ date: d, value: isNaN(val) ? 0 : val });
+              results.push({ date: d, value: val === null || isNaN(val) ? null : val });
             }
           }
         }
@@ -198,21 +199,24 @@ export function registerWastewaterRoutes(app: Express) {
           }
           if (!d || isNaN(d.getTime())) continue;
           const valV = sheet[XLSX.utils.encode_cell({ r, c: valueCol })]?.v;
-          const val = typeof valV === 'number' ? valV : parseFloat(String(valV ?? '').replace(/,/g, '.').replace(/[^\d.-]/g, ''));
-          byDay.set(d.getTime(), (byDay.get(d.getTime()) || 0) + (isNaN(val) ? 0 : val));
+          if (valV == null || String(valV).trim() === '') continue; // chưa ghi số liệu
+          const val = typeof valV === 'number' ? valV : parseFloat(String(valV).replace(/,/g, '.').replace(/[^\d.-]/g, ''));
+          if (isNaN(val)) continue;
+          byDay.set(d.getTime(), (byDay.get(d.getTime()) || 0) + val);
         }
         return [...byDay].map(([t, value]) => ({ date: new Date(t), value }));
       };
 
       // Sổ cũ ghi ngày hôm sau (25/04 là lượng của 24/04) nên lùi 1 ngày.
-      const extractOld = (sheet: XLSX.WorkSheet | null, col: number) =>
+      type Rec = { date: Date; value: number | null };
+      const extractOld = (sheet: XLSX.WorkSheet | null, col: number): Rec[] =>
         (sheet ? extractData(sheet, col) : []).map((i) => ({
           date: new Date(i.date.getFullYear(), i.date.getMonth(), i.date.getDate() - 1),
           value: i.value,
         }));
 
       // Ghép: trước ngày đầu tiên của sổ TNMT dùng sổ cũ, từ đó trở đi dùng sổ TNMT.
-      const combine = (oldData: { date: Date; value: number }[], tnmtSheet: XLSX.WorkSheet | undefined, valueCol: number) => {
+      const combine = (oldData: Rec[], tnmtSheet: XLSX.WorkSheet | undefined, valueCol: number) => {
         if (!tnmtSheet) return oldData;
         const tnmt = extractTnmt(tnmtSheet, valueCol);
         if (!tnmt.length) return oldData;
@@ -227,7 +231,7 @@ export function registerWastewaterRoutes(app: Express) {
 
       const today = vnToday(); // ngày theo giờ Việt Nam, không phải giờ UTC của Vercel
 
-      const allDates = [...dataSX.map(i => i.date), ...dataSXMR.map(i => i.date), ...dataSH.map(i => i.date)]
+      const allDates = [...dataSX, ...dataSXMR, ...dataSH].filter((i) => i.value !== null).map((i) => i.date)
         .filter(d => !isNaN(d.getTime()) && d < today) // Cap at today - 1
         .sort((a, b) => b.getTime() - a.getTime());
       
@@ -236,20 +240,17 @@ export function registerWastewaterRoutes(app: Express) {
       const isSameDay = (d1: Date, d2: Date) => 
         d1.getFullYear() === d2.getFullYear() && d1.getMonth() === d2.getMonth() && d1.getDate() === d2.getDate();
 
-      // Days of target month
-      const daily: any[] = [];
+      // Từng ngày của tháng: có ghi số (kể cả 0) -> số; chưa ghi / ngày chưa tới -> null (biểu đồ để trống).
+      const pick = (arr: Rec[], cur: Date) => {
+        if (cur >= today) return null;
+        const r = arr.find((i) => isSameDay(i.date, cur) && i.value !== null);
+        return r ? Math.round((r.value as number) * 100) / 100 : null;
+      };
+      const daily: { date: string; production: number | null; domestic: number | null; productionMR: number | null }[] = [];
       const daysInMonth = new Date(queryYear, queryMonth, 0).getDate();
       for (let d = 1; d <= daysInMonth; d++) {
         const curDate = new Date(queryYear, queryMonth - 1, d);
-        const sx = dataSX.find(i => isSameDay(i.date, curDate))?.value || 0;
-        const sh = dataSH.find(i => isSameDay(i.date, curDate))?.value || 0;
-        const sxmr = dataSXMR.find(i => isSameDay(i.date, curDate))?.value || 0;
-        daily.push({ 
-          date: `${d}/${queryMonth}`, 
-          production: Math.round(sx * 100) / 100, 
-          domestic: Math.round(sh * 100) / 100, 
-          productionMR: Math.round(sxmr * 100) / 100 
-        });
+        daily.push({ date: `${d}/${queryMonth}`, production: pick(dataSX, curDate), domestic: pick(dataSH, curDate), productionMR: pick(dataSXMR, curDate) });
       }
 
       // Số ngày vượt giới hạn của từng tháng trong năm (cho chế độ xem Năm).
@@ -268,9 +269,9 @@ export function registerWastewaterRoutes(app: Express) {
       // Months of target year
       const monthly: any[] = [];
       for (let m = 1; m <= 12; m++) {
-        const sxM = dataSX.filter(i => i.date.getFullYear() === queryYear && (i.date.getMonth() + 1) === m).reduce((a, c) => a + c.value, 0);
-        const shM = dataSH.filter(i => i.date.getFullYear() === queryYear && (i.date.getMonth() + 1) === m).reduce((a, c) => a + c.value, 0);
-        const sxmrM = dataSXMR.filter(i => i.date.getFullYear() === queryYear && (i.date.getMonth() + 1) === m).reduce((a, c) => a + c.value, 0);
+        const sxM = dataSX.filter(i => i.date.getFullYear() === queryYear && (i.date.getMonth() + 1) === m).reduce((a, c) => a + (c.value || 0), 0);
+        const shM = dataSH.filter(i => i.date.getFullYear() === queryYear && (i.date.getMonth() + 1) === m).reduce((a, c) => a + (c.value || 0), 0);
+        const sxmrM = dataSXMR.filter(i => i.date.getFullYear() === queryYear && (i.date.getMonth() + 1) === m).reduce((a, c) => a + (c.value || 0), 0);
         monthly.push({ 
           name: `Tháng ${m}`, 
           production: Math.round(sxM * 100) / 100, 
@@ -281,9 +282,9 @@ export function registerWastewaterRoutes(app: Express) {
       }
 
       const yearlyTotal = {
-        production: Math.round(dataSX.filter(i => i.date.getFullYear() === queryYear).reduce((a, c) => a + c.value, 0) * 100) / 100,
-        domestic: Math.round(dataSH.filter(i => i.date.getFullYear() === queryYear).reduce((a, c) => a + c.value, 0) * 100) / 100,
-        productionMR: Math.round(dataSXMR.filter(i => i.date.getFullYear() === queryYear).reduce((a, c) => a + c.value, 0) * 100) / 100
+        production: Math.round(dataSX.filter(i => i.date.getFullYear() === queryYear).reduce((a, c) => a + (c.value || 0), 0) * 100) / 100,
+        domestic: Math.round(dataSH.filter(i => i.date.getFullYear() === queryYear).reduce((a, c) => a + (c.value || 0), 0) * 100) / 100,
+        productionMR: Math.round(dataSXMR.filter(i => i.date.getFullYear() === queryYear).reduce((a, c) => a + (c.value || 0), 0) * 100) / 100
       };
 
       const finalTargetDate = queryDateStr ? targetDate : latestDateObserved;
