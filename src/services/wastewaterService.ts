@@ -7,6 +7,8 @@ export interface WastewaterData {
   limits?: WastewaterLimits;
   /** null = ngày đó chưa ghi số liệu (hoặc chưa tới); 0 = có ghi, lưu lượng bằng 0. */
   daily: { date: string; production: number | null; productionMR: number | null; domestic: number | null }[];
+  /** Nước thải sinh hoạt Ialy MR bằng 0 liên tiếp, tính lùi từ ngày có số liệu mới nhất (from/to dạng d/m/yyyy). */
+  domesticZero?: { days: number; from: string | null; to: string | null };
   /** over: số ngày trong tháng vượt giới hạn. */
   monthly: { name: string; production: number; productionMR: number; domestic: number; over?: WastewaterLimits }[];
   yearlyTotal: {

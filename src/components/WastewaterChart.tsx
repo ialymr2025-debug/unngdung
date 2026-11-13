@@ -14,6 +14,8 @@ const SERIES: { key: WastewaterKey; name: string; color: string }[] = [
   { key: 'domestic', name: 'Sinh hoạt Ialy MR', color: '#d97400' },
 ];
 const C_OVER = '#d92d20';
+// Nước thải sinh hoạt bằng 0 từ chừng này ngày liền trở lên thì nhắc kiểm tra (đồng hồ đo / hệ thống có thể không hoạt động).
+const ZERO_ALERT_DAYS = 3;
 // Làm tròn đỉnh trục lên bội số chẵn của bậc 10 (660 → 800, 4,2 → 6) để vạch chia trục là số tròn.
 const niceCeil = (x: number) => { const p = 10 ** Math.floor(Math.log10(x)); return Math.ceil(x / (2 * p)) * 2 * p; };
 const num = (v: number) => v.toLocaleString('vi-VN', { maximumFractionDigits: 2 });
@@ -302,6 +304,17 @@ export function WastewaterChart() {
             </div>
           ) : (
             <div className="flex flex-col gap-5">
+              {(data?.domesticZero?.days || 0) >= ZERO_ALERT_DAYS && (
+                <div role="alert" className="flex gap-3 px-4 py-3 rounded-2xl bg-amber-50 border border-amber-300 text-amber-900">
+                  <AlertTriangle className="w-5 h-5 shrink-0 mt-0.5 text-amber-600" />
+                  <div className="text-[13px] leading-relaxed">
+                    <p className="font-black">Cần kiểm tra nước thải sinh hoạt Ialy MR</p>
+                    <p className="font-semibold">
+                      Lưu lượng bằng 0 liên tục {data!.domesticZero!.days} ngày ({data!.domesticZero!.from} – {data!.domesticZero!.to}). Đề nghị kiểm tra đồng hồ đo và hệ thống xử lý.
+                    </p>
+                  </div>
+                </div>
+              )}
               {warnings.length > 0 ? (
                 <div role="alert" className="flex gap-3 px-4 py-3 rounded-2xl bg-rose-50 border border-rose-200 text-rose-800">
                   <AlertTriangle className="w-5 h-5 shrink-0 mt-0.5 text-rose-600" />

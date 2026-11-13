@@ -296,7 +296,21 @@ export function registerWastewaterRoutes(app: Express) {
         date: `${finalTargetDate.getDate()}/${finalTargetDate.getMonth() + 1}/${finalTargetDate.getFullYear()}`
       };
 
-      res.json({ daily, monthly, yearlyTotal, selectedDateData, limits: LIMITS, latestDate: finalTargetDate.toISOString().split('T')[0], ialySource, ...(ialyError ? { ialyError } : {}) });
+      // Nước thải sinh hoạt Ialy MR bằng 0 nhiều ngày liền (tính lùi từ ngày có số liệu mới nhất) -> cần kiểm tra đồng hồ/hệ thống.
+      // Chuỗi đứt khi gặp ngày khác 0 hoặc ngày chưa ghi số liệu.
+      const domesticZero = (() => {
+        const byDay = new Map<number, number>();
+        for (const r of dataSH) if (r.value !== null && r.date < today) byDay.set(new Date(r.date.getFullYear(), r.date.getMonth(), r.date.getDate()).getTime(), r.value);
+        if (!byDay.size) return { days: 0, from: null as string | null, to: null as string | null };
+        const fmtD = (t: number) => { const d = new Date(t); return `${d.getDate()}/${d.getMonth() + 1}/${d.getFullYear()}`; };
+        const last = Math.max(...byDay.keys());
+        let n = 0, t = last;
+        while (byDay.get(t) === 0) { n++; const d = new Date(t); t = new Date(d.getFullYear(), d.getMonth(), d.getDate() - 1).getTime(); }
+        const fromT = new Date(new Date(last).getFullYear(), new Date(last).getMonth(), new Date(last).getDate() - n + 1).getTime();
+        return { days: n, from: n ? fmtD(fromT) : null, to: n ? fmtD(last) : null };
+      })();
+
+      res.json({ daily, monthly, yearlyTotal, selectedDateData, limits: LIMITS, domesticZero, latestDate: finalTargetDate.toISOString().split('T')[0], ialySource, ...(ialyError ? { ialyError } : {}) });
     } catch (error) {
       console.error('Wastewater API Error:', error);
       res.status(500).json({ error: error instanceof Error ? error.message : "Lỗi dữ liệu nước thải" });
