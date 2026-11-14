@@ -50,10 +50,14 @@ export async function loadDays(): Promise<Day[]> {
   const wb = XLSX.read(new Uint8Array(buf), { type: 'array' });
   const rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1, defval: '' }) as unknown[][];
   const byDate = new Map<string, Day>();
+  const t = vnToday();
+  const todayStr = `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}`;
   for (const r of rows.slice(1, 5000)) {
     const p = parseDate(r[COL_DATE]);
     if (!p) continue;
     const date = `${p.y}-${String(p.m).padStart(2, '0')}-${String(p.d).padStart(2, '0')}`;
+    // Ngày chưa tới (gõ nhầm năm, đảo ngày/tháng) thì bỏ qua để tháng/ngày mới nhất không bị lệch.
+    if (date > todayStr) { console.warn('[self-use] bỏ qua dòng có ngày chưa tới:', date); continue; }
     byDate.set(date, { date, ialy: num(r[COL_IALY]), ialyMR: num(r[COL_MR]), genIaly: num(r[COL_GEN_IALY]), genMR: num(r[COL_GEN_MR]), units: COL_UNITS.map((c) => num(r[c])) }); // dòng sau ghi đè (bản cập nhật mới hơn)
   }
   const days = [...byDate.values()].sort((a, b) => a.date.localeCompare(b.date));

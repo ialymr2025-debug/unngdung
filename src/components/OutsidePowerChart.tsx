@@ -9,7 +9,8 @@ import {
 type Day = { date: string; day: number; kwh: number; cum: number; bt: number; cd: number; td: number };
 type Month = { month: string; kwh: number; cost: number };
 type Bar = Month & { running: boolean; upTo?: string };
-type Data = { month: string | null; months: string[]; daily: Day[]; monthly: Month[]; error?: string };
+// ignored: các dòng trong file có ngày chưa tới (gõ nhầm) mà máy chủ đã bỏ qua — báo để sửa file.
+type Data = { month: string | null; months: string[]; daily: Day[]; monthly: Month[]; error?: string; ignored?: string[] };
 
 const C_MAIN = '#1566b8';
 const C_PREV = '#e07d00';
@@ -59,7 +60,7 @@ export function OutsidePowerChart() {
     fetch(`/api/outside-power${month ? `?month=${month}` : ''}`)
       .then((r) => r.json())
       // Lỗi (401/502…) trả về { error } không có mảng — chuẩn hoá để không làm sập cả trang.
-      .then((d: Partial<Data>) => { if (!off) setData({ month: d.month ?? null, months: d.months || [], daily: d.daily || [], monthly: d.monthly || [], error: d.error }); })
+      .then((d: Partial<Data>) => { if (!off) setData({ month: d.month ?? null, months: d.months || [], daily: d.daily || [], monthly: d.monthly || [], error: d.error, ignored: d.ignored || [] }); })
       .catch(() => { if (!off) setData({ month: null, months: [], daily: [], monthly: [], error: 'Không tải được dữ liệu' }); })
       .finally(() => { if (!off) setLoading(false); });
     return () => { off = true; };
@@ -110,6 +111,11 @@ export function OutsidePowerChart() {
         </div>
       </div>
 
+      {!!data?.ignored?.length && (
+        <p className="mb-4 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-[12.5px] text-amber-900">
+          ⚠ File “Tự dùng mua ngoài.xlsx” có dòng ghi ngày chưa tới nên đã bỏ qua: {data.ignored.join('; ')}. Đề nghị kiểm tra, sửa lại ngày trong file.
+        </p>
+      )}
       {data?.error ? (
         <p className="text-sm text-red-600 py-10 text-center">{data.error}</p>
       ) : (

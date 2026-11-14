@@ -6,6 +6,7 @@ import * as XLSX from 'xlsx';
 import { readFile } from 'fs/promises';
 import path from 'path';
 import { downloadOneDriveFile } from './onedrive.js';
+import { vnToday } from '../time.js';
 
 const FILE = {
   name: 'Tự dùng mua ngoài.xlsx',
@@ -16,7 +17,7 @@ const CACHE_MS = 2 * 60_000;
 
 export type OutsideDay = { date: string; day: number; kwh: number; cum: number; bt: number; cd: number; td: number };
 export type OutsideMonth = { month: string; kwh: number; cost: number };
-type Data = { daily: OutsideDay[]; monthly: OutsideMonth[] };
+type Data = { daily: OutsideDay[]; monthly: OutsideMonth[]; ignored: string[] };
 let cache: { at: number; data: Data } | null = null;
 
 const num = (v: unknown) => {
@@ -63,20 +64,27 @@ async function load(): Promise<Data> {
   }
   const wb = XLSX.read(new Uint8Array(buf), { type: 'array' });
   const byDate = new Map<string, OutsideDay>();
-  for (const r of sheetRows(wb, 'Theo_ngay', 0).slice(1, 2000)) {
+  // Ngày chưa tới (gõ nhầm năm, đảo ngày/tháng…) thì bỏ qua, nếu không tháng mặc định sẽ nhảy sang tháng đó.
+  const t = vnToday();
+  const todayStr = `${t.getFullYear()}-${pad(t.getMonth() + 1)}-${pad(t.getDate())}`;
+  const ignored: string[] = [];
+  sheetRows(wb, 'Theo_ngay', 0).slice(1, 2000).forEach((r, i) => {
     const date = toDate(r[1]);
-    if (!date) continue;
+    if (!date) return;
+    if (date > todayStr) { ignored.push(`ngày ${+date.slice(8, 10)}/${+date.slice(5, 7)}/${date.slice(0, 4)} (dòng ${i + 2})`); return; }
     byDate.set(date, { date, day: +date.slice(8, 10), kwh: num(r[4]), cum: num(r[5]), bt: num(r[6]), cd: num(r[7]), td: num(r[8]) });
-  }
+  });
+  if (ignored.length) console.warn('[outside-power] bỏ qua dòng có ngày chưa tới:', ignored.join('; '));
   const byMonth = new Map<string, OutsideMonth>();
   for (const r of sheetRows(wb, 'Theo_thang', 1).slice(1, 500)) {
     const month = toMonth(r[1]);
-    if (!month) continue;
+    if (!month || month > todayStr.slice(0, 7)) continue;
     byMonth.set(month, { month, kwh: num(r[2]), cost: num(r[3]) });
   }
   const data = {
     daily: [...byDate.values()].sort((a, b) => a.date.localeCompare(b.date)),
     monthly: [...byMonth.values()].sort((a, b) => a.month.localeCompare(b.month)),
+    ignored,
   };
   cache = { at: Date.now(), data };
   return data;
@@ -87,11 +95,11 @@ export function registerOutsidePowerRoutes(app: Express) {
   app.get('/api/outside-power', async (req, res) => {
     res.set('Cache-Control', 'no-store');
     try {
-      const { daily, monthly } = await load();
+      const { daily, monthly, ignored } = await load();
       const months = [...new Set(daily.map((d) => d.date.slice(0, 7)))];
       const want = String(req.query.month || '');
       const month = months.includes(want) ? want : months[months.length - 1] || null;
-      res.json({ month, months, daily: month ? daily.filter((d) => d.date.startsWith(month)) : [], monthly: monthly.slice(-13) });
+      res.json({ month, months, daily: month ? daily.filter((d) => d.date.startsWith(month)) : [], monthly: monthly.slice(-13), ignored });
     } catch (e) {
       console.error('[outside-power]', e);
       res.status(502).json({ error: 'Không đọc được file Tự dùng mua ngoài' });
