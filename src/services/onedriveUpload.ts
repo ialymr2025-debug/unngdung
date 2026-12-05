@@ -84,6 +84,13 @@ export async function uploadToOneDrive(
     signal,
   });
 
+  await putChunks(uploadUrl, file, onProgress, signal);
+  return name;
+}
+
+/** Gửi tệp tới phiên tải lên của OneDrive theo từng phần 5 MiB; trả về thông tin tệp OneDrive tạo xong (phần cuối). */
+async function putChunks(uploadUrl: string, file: File, onProgress: (fraction: number) => void, signal?: AbortSignal): Promise<{ id?: string; name?: string }> {
+  let last: { id?: string; name?: string } = {};
   try {
     for (let start = 0; start < file.size; start += CHUNK_BYTES) {
       const end = Math.min(start + CHUNK_BYTES, file.size);
@@ -104,6 +111,7 @@ export async function uploadToOneDrive(
         await new Promise((r) => setTimeout(r, 1000 * (attempt + 1)));
       }
       if (!res || !res.ok) throw new Error(`OneDrive từ chối phần tệp (${res?.status ?? 'mạng'})`);
+      if (end >= file.size) last = await res.json().catch(() => ({}));
       onProgress(end / file.size);
     }
   } catch (e) {
@@ -111,8 +119,24 @@ export async function uploadToOneDrive(
     fetch(uploadUrl, { method: 'DELETE' }).catch(() => {});
     throw e;
   }
-  return name;
+  return last;
 }
+
+/** Tệp gửi trong Nhóm thảo luận: lưu vào OneDrive (thư mục Thảo luận của nhóm). Trả id tệp OneDrive. */
+export async function uploadDiscussionFile(groupId: string, file: File, onProgress: (fraction: number) => void): Promise<{ itemId: string; name: string }> {
+  const { uploadUrl, name } = await api<{ uploadUrl: string; name: string }>('/api/discussion/upload-session', {
+    method: 'POST',
+    body: JSON.stringify({ groupId, fileName: file.name, size: file.size }),
+  });
+  const item = await putChunks(uploadUrl, file, onProgress);
+  if (!item.id) throw new Error('OneDrive không trả về tệp đã lưu');
+  return { itemId: item.id, name: item.name || name };
+}
+
+/** Link xem / tải tạm thời của tệp nhóm (máy chủ kiểm tra thành viên). */
+export const discussionFileUrl = (messageId: string) => api<{ url: string; name: string }>(`/api/discussion/file/${messageId}`);
+/** Xoá tin nhắn kèm tệp trên OneDrive (người gửi hoặc admin). */
+export const deleteDiscussionMessage = (messageId: string) => api<{ ok: true }>(`/api/discussion/message/${messageId}`, { method: 'DELETE' });
 
 // ---- Tìm file trong thư mục dùng chung trên OneDrive ---------------------------
 

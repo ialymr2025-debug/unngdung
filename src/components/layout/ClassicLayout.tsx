@@ -1,13 +1,15 @@
 // Giao diện "cổng EVN" (kiểu trang nội bộ Công ty): banner, thanh menu xanh, hai cột danh mục
 // Cổng thông tin hai bên, nội dung (mặc định Dashboard) ở giữa. Chuyển về giao diện cũ bằng nút trên menu.
 import React, { useState, type ReactNode } from 'react';
-import { ChevronDown, ChevronRight, CloudUpload, Home, LogOut, Menu, Settings, ShieldCheck, Undo2, X } from 'lucide-react';
+import { ChevronDown, ChevronRight, CloudUpload, Home, Lock, LogOut, Menu, MessagesSquare, Settings, ShieldCheck, Undo2, X } from 'lucide-react';
 import { cn } from '../../lib/utils';
 import { PORTAL_TABS, type PortalCat, type PortalItem, type PortalNode } from '../portal/config';
 import { pushRecent } from '../portal/recentStore';
 import type { MainView } from './AppHeader';
 import { HeroVideo } from '../HeroVideo';
 import { PortalItemCard } from '../portal/PortalTree';
+import { DiscussionPanel } from '../portal/DiscussionPanel';
+import { slotKey, useDiscussionSlots, useDiscussionUnread } from '../../lib/discussion';
 import { PortalSearch } from '../portal/PortalView';
 import { UploadDialog } from '../portal/UploadDialog';
 import { isUploadableFolder, useOneDriveStatus } from '../../services/onedriveUpload';
@@ -262,20 +264,21 @@ function CatItem({ item }: { item: PortalItem; key?: string }) {
         <Bullet /> <span className="flex-1">{item.title}</span>
         {open ? <ChevronDown size={15} className="mt-0.5 shrink-0" /> : <ChevronRight size={15} className="mt-0.5 shrink-0" />}
       </button>
-      {open && <NodeList nodes={subs} cardId={item.id} depth={1} />}
+      {open && <NodeList nodes={subs} cardId={item.id} depth={1} path={[]} />}
     </li>
   );
 }
 
-function NodeList({ nodes, cardId, depth }: { nodes: PortalNode[]; cardId: string; depth: number }) {
+// path: tên các mục cha (để khớp vị trí Nhóm thảo luận giống cây mục ở giữa trang)
+function NodeList({ nodes, cardId, depth, path }: { nodes: PortalNode[]; cardId: string; depth: number; path: string[] }) {
   return (
     <ul className="pb-1">
-      {nodes.map((n, i) => <NodeRow key={`${n.label}-${i}`} node={n} cardId={cardId} depth={depth} />)}
+      {nodes.map((n, i) => <NodeRow key={`${n.label}-${i}`} node={n} cardId={cardId} depth={depth} path={[...path, n.label]} />)}
     </ul>
   );
 }
 
-function NodeRow({ node, cardId, depth }: { node: PortalNode; cardId: string; depth: number; key?: string }) {
+function NodeRow({ node, cardId, depth, path }: { node: PortalNode; cardId: string; depth: number; path: string[]; key?: string }) {
   const [open, setOpen] = useState(false);
   const kids = depth === 1 ? node.childItems : depth === 2 ? node.grandChildItems : undefined;
   const pad = { paddingLeft: 12 + depth * 14 };
@@ -288,7 +291,7 @@ function NodeRow({ node, cardId, depth }: { node: PortalNode; cardId: string; de
             {open ? <ChevronDown size={13} className="mt-0.5 shrink-0" /> : <ChevronRight size={13} className="mt-0.5 shrink-0" />}
             <span>{node.label}</span>
           </button>
-          {open && <NodeList nodes={kids} cardId={cardId} depth={depth + 1} />}
+          {open && <NodeList nodes={kids} cardId={cardId} depth={depth + 1} path={path} />}
         </>
       ) : node.href ? (
         <div className="flex items-start">
@@ -298,9 +301,37 @@ function NodeRow({ node, cardId, depth }: { node: PortalNode; cardId: string; de
           <SideUpload href={node.href} label={node.label} cardId={cardId} />
         </div>
       ) : (
-        <ToolOrText label={node.label} className={cls} style={pad} icon={<SubBullet />} />
+        <SideDiscussion slot={slotKey(cardId, path)} fallback={<ToolOrText label={node.label} className={cls} style={pad} icon={<SubBullet />} />}
+          label={node.label} className={cls} style={pad} />
       )}
     </li>
+  );
+}
+
+/** Mục có Nhóm thảo luận ở thanh bên: thành viên (và admin) bấm là mở nhóm; người ngoài thấy "Nhóm kín". */
+function SideDiscussion({ slot, label, className, style, fallback }: { slot: string; label: string; className: string; style: React.CSSProperties; fallback: React.ReactNode }) {
+  const { slots, isAdmin } = useDiscussionSlots();
+  const info = slots.get(slot);
+  const unread = useDiscussionUnread().list.find((u) => u.slot === slot)?.unread || 0;
+  const [open, setOpen] = useState(false);
+  if (!info) return <>{fallback}</>;
+  if (!info.isMember && !isAdmin) {
+    return (
+      <div className={cn(className, 'cursor-default hover:bg-transparent hover:text-ink-700')} style={style} title="Chỉ thành viên của nhóm mới xem được">
+        <SubBullet /><span className="flex-1">{label}</span><Lock size={12} className="mt-0.5 shrink-0 text-ink-400" />
+      </div>
+    );
+  }
+  return (
+    <>
+      <button type="button" onClick={() => setOpen(true)} className={cn(className, 'font-semibold text-[#0b4f9c]')} style={style}>
+        <SubBullet /><span className="flex-1">{label}</span>
+        {unread > 0
+          ? <span className="shrink-0 min-w-5 h-5 px-1.5 rounded-full bg-red-600 text-white text-[11px] font-bold flex items-center justify-center">{unread}</span>
+          : <MessagesSquare size={14} className="mt-0.5 shrink-0" />}
+      </button>
+      {open && <DiscussionPanel groupId={info.groupId} title={info.name} isAdmin={isAdmin} isMember={info.isMember} onClose={() => setOpen(false)} />}
+    </>
   );
 }
 

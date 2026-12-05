@@ -15,7 +15,8 @@ const FILE = {
 };
 const CACHE_MS = 2 * 60_000;
 
-export type OutsideDay = { date: string; day: number; kwh: number; cum: number; bt: number; cd: number; td: number };
+// kwh = điện trong ngày (ô trống thì tính từ lũy kế). from = có ngày thiếu số liệu ngay trước: kwh gộp từ ngày `from` tới ngày này.
+export type OutsideDay = { date: string; day: number; kwh: number | null; cum: number; bt: number; cd: number; td: number; from?: number };
 export type OutsideMonth = { month: string; kwh: number; cost: number };
 type Data = { daily: OutsideDay[]; monthly: OutsideMonth[]; ignored: string[] };
 let cache: { at: number; data: Data } | null = null;
@@ -24,6 +25,8 @@ const num = (v: unknown) => {
   const n = typeof v === 'number' ? v : parseFloat(String(v ?? '').replace(/,/g, ''));
   return Number.isFinite(n) ? n : 0;
 };
+// Ô trống -> null (khác với ghi số 0)
+const numOrNull = (v: unknown) => (v === '' || v == null ? null : Number.isFinite(typeof v === 'number' ? v : parseFloat(String(v).replace(/,/g, ''))) ? num(v) : null);
 // raw: true — ô ngày có thể là số ngày Excel hoặc chuỗi tuỳ bản file (bản online và bản đồng bộ có lúc khác nhau).
 const sheetRows = (wb: XLSX.WorkBook, name: string, i: number) =>
   XLSX.utils.sheet_to_json(wb.Sheets[name] || wb.Sheets[wb.SheetNames[i]], { header: 1, defval: '', raw: true }) as unknown[][];
@@ -72,9 +75,20 @@ async function load(): Promise<Data> {
     const date = toDate(r[1]);
     if (!date) return;
     if (date > todayStr) { ignored.push(`ngày ${+date.slice(8, 10)}/${+date.slice(5, 7)}/${date.slice(0, 4)} (dòng ${i + 2})`); return; }
-    byDate.set(date, { date, day: +date.slice(8, 10), kwh: num(r[4]), cum: num(r[5]), bt: num(r[6]), cd: num(r[7]), td: num(r[8]) });
+    byDate.set(date, { date, day: +date.slice(8, 10), kwh: numOrNull(r[4]), cum: num(r[5]), bt: num(r[6]), cd: num(r[7]), td: num(r[8]) });
   });
-  if (ignored.length) console.warn('[outside-power] bỏ qua dòng có ngày chưa tới:', ignored.join('; '));
+  // Ô "trong ngày" trống (chương trình lấy số chỉ tính được khi có lũy kế hôm trước): tự tính từ lũy kế tháng.
+  //  - Ngày 1: bằng lũy kế (công tơ về 0 đầu tháng).
+  //  - Có hôm qua: lũy kế hôm nay − lũy kế hôm qua.
+  //  - Hôm qua thiếu: lũy kế hôm nay − lũy kế ngày có số liệu gần nhất trước đó trong tháng (gộp các ngày thiếu, ghi from).
+  const sorted = [...byDate.values()].sort((a, b) => a.date.localeCompare(b.date));
+  sorted.forEach((d, i) => {
+    const before = sorted[i - 1] && sorted[i - 1].date.slice(0, 7) === d.date.slice(0, 7) ? sorted[i - 1] : null;
+    const from = before ? before.day + 1 : 1; // ngày đầu của khoảng mà lũy kế hôm nay bao trùm
+    if (d.kwh !== null) return; // file đã có số trong ngày (chương trình lấy số đọc thẳng lũy kế hôm trước) -> giữ nguyên
+    d.kwh = Math.max(0, d.cum - (before ? before.cum : 0));
+    if (from < d.day) d.from = from;
+  });
   const byMonth = new Map<string, OutsideMonth>();
   for (const r of sheetRows(wb, 'Theo_thang', 1).slice(1, 500)) {
     const month = toMonth(r[1]);

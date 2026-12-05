@@ -6,7 +6,8 @@ import {
   BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Cell, LabelList,
 } from 'recharts';
 
-type Day = { date: string; day: number; kwh: number; cum: number; bt: number; cd: number; td: number };
+// kwh null = không biết; from = ngày trước thiếu số liệu nên kwh gộp từ ngày `from` tới ngày này (máy chủ tính từ lũy kế).
+type Day = { date: string; day: number; kwh: number | null; cum: number; bt: number; cd: number; td: number; from?: number };
 type Month = { month: string; kwh: number; cost: number };
 type Bar = Month & { running: boolean; upTo?: string };
 // ignored: các dòng trong file có ngày chưa tới (gõ nhầm) mà máy chủ đã bỏ qua — báo để sửa file.
@@ -22,15 +23,16 @@ const prevOf = (ym: string) => {
   return m === 1 ? `${y - 1}-12` : `${y}-${String(m - 1).padStart(2, '0')}`;
 };
 
-type DayRow = { day: number; kwh: number | null; cum: number | null };
+type DayRow = { day: number; kwh: number | null; cum: number | null; from?: number; missing?: boolean };
 function DayTooltip({ active, payload, month }: { active?: boolean; payload?: { payload: DayRow }[]; month: string }) {
   const d = active && payload?.[0]?.payload;
   if (!d) return null;
   return (
     <div className="rounded-xl border border-ink-200 bg-white px-3 py-2 text-sm shadow-lg">
       <p className="font-bold text-slate-900">Ngày {d.day}/{+month.slice(5, 7)}</p>
-      {d.kwh === null ? <p className="text-slate-500">Chưa có số liệu</p> : <>
-        <p className="text-slate-600">Trong ngày: <b className="text-slate-900">{fmt(d.kwh)} kWh</b></p>
+      {d.missing ? <p className="text-slate-500">Chưa có số liệu</p> : d.kwh === null ? <p className="text-slate-500">Chưa tính được số trong ngày</p> : <>
+        <p className="text-slate-600">{d.from ? `Ngày ${d.from}–${d.day}:` : 'Trong ngày:'} <b className="text-slate-900">{fmt(d.kwh)} kWh</b></p>
+        {d.from && <p className="text-amber-700 text-xs">Gồm cả ngày thiếu số liệu ({d.from}{d.day - 1 > d.from ? `–${d.day - 1}` : ''}/{+month.slice(5, 7)})</p>}
         <p className="text-slate-600 border-t border-ink-200 mt-1 pt-1">Lũy kế tháng: <b className="text-slate-900">{fmt(d.cum || 0)} kWh</b></p>
       </>}
     </div>
@@ -80,7 +82,7 @@ export function OutsidePowerChart() {
   const daysInMonth = cur ? new Date(+cur.slice(0, 4), +cur.slice(5, 7), 0).getDate() : 0;
   const days: DayRow[] = Array.from({ length: daysInMonth }, (_, i) => {
     const d = daily.find((x) => x.day === i + 1);
-    return { day: i + 1, kwh: d ? d.kwh : null, cum: d ? d.cum : null };
+    return { day: i + 1, kwh: d ? d.kwh : null, cum: d ? d.cum : null, from: d?.from, missing: !d };
   });
 
   const tiles = [
@@ -137,13 +139,18 @@ export function OutsidePowerChart() {
                 <XAxis dataKey="day" tickLine={false} axisLine={false} interval="preserveStartEnd" tick={{ fontSize: 10, fill: '#586476' }} />
                 <YAxis tickLine={false} axisLine={false} width={48} allowDecimals={false} tick={{ fontSize: 11, fill: '#586476' }} tickFormatter={(v) => fmt(v)} />
                 <Tooltip contentStyle={tooltipStyle} cursor={{ fill: '#f3f6fa' }} content={<DayTooltip month={cur} />} />
-                <Bar dataKey="kwh" name="Trong ngày" fill={C_MAIN} maxBarSize={22} radius={[3, 3, 0, 0]} animationDuration={700}>
-                  <LabelList dataKey="kwh" position="top" formatter={(v: unknown) => (Number(v) > 0 ? fmt(Number(v)) : '')} style={{ fill: '#131a26', fontSize: 10, fontWeight: 700 }} />
+                {/* Ngày có số liệu bằng 0 vẫn có vạch mỏng + số 0; ngày chưa có số liệu (null) để trống. Ngày gộp (thiếu ngày trước) tô cam. */}
+                <Bar dataKey="kwh" name="Trong ngày" fill={C_MAIN} maxBarSize={22} radius={[3, 3, 0, 0]} animationDuration={700} minPointSize={2}>
+                  {days.map((d) => <Cell key={d.day} fill={d.from ? C_PREV : C_MAIN} />)}
+                  <LabelList dataKey="kwh" position="top" formatter={(v: unknown) => (v == null ? '' : fmt(Number(v)))} style={{ fill: '#131a26', fontSize: 10, fontWeight: 700 }} />
                 </Bar>
               </BarChart>
             </ResponsiveContainer>
           </div>
 
+          {days.some((d) => d.from) && (
+            <p className="mt-1 text-xs text-slate-500"><i className="inline-block w-2.5 h-2.5 rounded-sm align-middle mr-1" style={{ background: C_PREV }} />Cột cam: gồm cả ngày trước đó bị thiếu số liệu (tính từ lũy kế tháng).</p>
+          )}
           <p className="text-sm font-bold text-slate-700 mt-6 mb-2">Điện mua ngoài theo tháng</p>
           <div className="h-[220px] w-full" ref={monthRef}>
             <ResponsiveContainer width="100%" height="100%">

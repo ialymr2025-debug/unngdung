@@ -550,3 +550,117 @@ export function registerOneDriveRoutes(app: Express) {
     } catch (e) { fail(res, e); }
   });
 }
+
+// ---- Tệp đính kèm của Nhóm thảo luận: lưu trên OneDrive -----------------------
+// Thư mục: 41. Dung Chung VHIALY/Thảo luận/<tên nhóm> (<8 ký tự đầu id nhóm>)/<yyyy-mm>/
+// Người dùng không mở link OneDrive trực tiếp: máy chủ kiểm tra người xem là thành viên nhóm (RLS Supabase
+// với token của chính họ) rồi mới trả link tải tạm thời của Microsoft (hết hạn sau khoảng 1 giờ).
+const DISCUSSION_ROOT = '41. Dung Chung VHIALY/Thảo luận';
+export const DISCUSSION_MAX_BYTES = 100 * 1024 * 1024;
+const UUID_RE = /^[0-9a-f-]{36}$/i;
+
+/** Gọi REST Supabase bằng token của người dùng (RLS áp dụng như trên trình duyệt). */
+async function userRest(user: PortalUser, path: string, init: RequestInit = {}) {
+  const { supaUrl, anonKey } = cfg();
+  return fetch(`${supaUrl}/rest/v1/${path}`, {
+    ...init,
+    headers: { apikey: anonKey, Authorization: `Bearer ${user.token}`, 'Content-Type': 'application/json', ...(init.headers || {}) },
+  });
+}
+
+/** Nhóm mà người dùng là thành viên; không phải thành viên -> 403. */
+async function memberGroup(user: PortalUser, groupId: string) {
+  if (!UUID_RE.test(groupId)) throw new HttpError(400, 'Nhóm không hợp lệ');
+  const ok = await userRest(user, 'rpc/is_group_member', { method: 'POST', body: JSON.stringify({ gid: groupId }) });
+  if (!ok.ok || (await ok.json()) !== true) throw new HttpError(403, 'Bạn không phải thành viên của nhóm này');
+  const r = await userRest(user, `discussion_groups?id=eq.${groupId}&select=id,name&limit=1`);
+  const g = (r.ok ? await r.json() : [])[0] as { id: string; name: string } | undefined;
+  if (!g) throw new HttpError(404, 'Không tìm thấy nhóm');
+  return g;
+}
+
+const groupFolder = (g: { id: string; name: string }) => `${cleanFileName(g.name).slice(0, 80) || 'Nhom'} (${g.id.slice(0, 8)})`;
+
+/** Tin nhắn (đọc bằng token người dùng — chỉ thành viên đọc được) + tệp OneDrive của nó, đã xác minh nằm đúng thư mục nhóm. */
+async function messageFile(user: PortalUser, messageId: string) {
+  if (!UUID_RE.test(messageId)) throw new HttpError(400, 'Tin nhắn không hợp lệ');
+  const r = await userRest(user, `discussion_messages?id=eq.${messageId}&select=id,group_id,sender_id,file_path,file_name&limit=1`);
+  const m = (r.ok ? await r.json() : [])[0] as { id: string; group_id: string; sender_id: string; file_path: string | null; file_name: string | null } | undefined;
+  if (!m) throw new HttpError(404, 'Không tìm thấy tin nhắn (hoặc bạn không phải thành viên nhóm)');
+  if (!m.file_path?.startsWith('od:')) return { m, item: null };
+  const itemId = m.file_path.slice(3);
+  if (!/^[A-Za-z0-9!._-]{5,200}$/.test(itemId)) throw new HttpError(400, 'Tệp không hợp lệ');
+  const item = await graph<{ id: string; name: string; parentReference?: { path?: string }; '@microsoft.graph.downloadUrl'?: string }>(`/me/drive/items/${encodeURIComponent(itemId)}`);
+  // Chặn tin nhắn trỏ tới tệp OneDrive khác: tệp phải nằm trong thư mục Thảo luận của đúng nhóm này.
+  const parent = decodeURIComponent(item.parentReference?.path || '');
+  const segs = parent.split('/');
+  if (!parent.includes('/Thảo luận/') && !parent.normalize('NFC').includes('/Thảo luận/')) throw new HttpError(403, 'Tệp không thuộc thư mục Thảo luận');
+  if (!segs.some((s) => s.endsWith(`(${m.group_id.slice(0, 8)})`))) throw new HttpError(403, 'Tệp không thuộc nhóm này');
+  return { m, item };
+}
+
+export function registerDiscussionFileRoutes(app: Express) {
+  // Phiên tải lên OneDrive cho tệp gửi trong nhóm (trình duyệt gửi thẳng tới Microsoft theo từng phần).
+  app.post('/api/discussion/upload-session', async (req, res) => {
+    try {
+      if (!isConfigured()) throw new HttpError(503, 'OneDrive chưa được cấu hình');
+      const user = await requireUser(req);
+      const { groupId, fileName, size } = req.body || {};
+      if (typeof groupId !== 'string' || typeof fileName !== 'string') throw new HttpError(400, 'Thiếu thông tin tệp');
+      const bytes = Number(size);
+      if (!Number.isFinite(bytes) || bytes <= 0) throw new HttpError(400, 'Tệp rỗng');
+      if (bytes > DISCUSSION_MAX_BYTES) throw new HttpError(400, `Tệp quá lớn (tối đa ${DISCUSSION_MAX_BYTES / 1024 / 1024} MB)`);
+      const name = cleanFileName(fileName);
+      const ext = (name.split('.').pop() || '').toLowerCase();
+      if (!name.includes('.') || !ALLOWED_EXT.has(ext)) throw new HttpError(400, `Không cho phép gửi tệp .${ext || '?'}`);
+      const g = await memberGroup(user, groupId);
+      const vn = new Date(Date.now() + 7 * 3600_000);
+      const month = `${vn.getUTCFullYear()}-${String(vn.getUTCMonth() + 1).padStart(2, '0')}`;
+      const rel = [...DISCUSSION_ROOT.split('/'), groupFolder(g), month, name].map(encodeURIComponent).join('/');
+      // Tải lên theo đường dẫn: OneDrive tự tạo thư mục còn thiếu; trùng tên thì tự đổi tên.
+      const session = await graph<{ uploadUrl: string }>(`/me/drive/root:/${rel}:/createUploadSession`, {
+        method: 'POST', body: JSON.stringify({ item: { '@microsoft.graph.conflictBehavior': 'rename' } }),
+      });
+      await logUpload(user, `[Thảo luận: ${g.name}] ${name} (${(bytes / 1024 / 1024).toFixed(2)} MB)`);
+      res.json({ uploadUrl: session.uploadUrl, name });
+    } catch (e) { fail(res, e); }
+  });
+
+  // Link xem / tải tạm thời (khoảng 1 giờ) — chỉ thành viên nhóm.
+  app.get('/api/discussion/file/:messageId', async (req, res) => {
+    try {
+      if (!isConfigured()) throw new HttpError(503, 'OneDrive chưa được cấu hình');
+      const user = await requireUser(req);
+      const { item } = await messageFile(user, req.params.messageId);
+      const url = item?.['@microsoft.graph.downloadUrl'];
+      if (!url) throw new HttpError(404, 'Tệp không còn trên OneDrive');
+      res.set('Cache-Control', 'no-store');
+      res.json({ url, name: item!.name });
+    } catch (e) { fail(res, e); }
+  });
+
+  // Xoá tin nhắn + tệp trên OneDrive (tệp vào Thùng rác OneDrive, khôi phục được). Người gửi hoặc admin.
+  app.delete('/api/discussion/message/:messageId', async (req, res) => {
+    try {
+      const user = await requireUser(req);
+      const id = req.params.messageId;
+      if (!UUID_RE.test(id)) throw new HttpError(400, 'Tin nhắn không hợp lệ');
+      const r = await userRest(user, `discussion_messages?id=eq.${id}&select=sender_id,file_path&limit=1`);
+      const m = (r.ok ? await r.json() : [])[0] as { sender_id: string; file_path: string | null } | undefined;
+      if (!m) throw new HttpError(404, 'Không tìm thấy tin nhắn');
+      if (m.sender_id !== user.id && !(await checkAdmin(user))) throw new HttpError(403, 'Chỉ người gửi hoặc admin được xoá');
+      // Tệp đã mất / không truy cập được trên OneDrive thì vẫn xoá được tin.
+      const item = m.file_path?.startsWith('od:') && isConfigured() ? (await messageFile(user, id).catch(() => null))?.item ?? null : null;
+      // Xoá tin trước bằng token người dùng (RLS kiểm tra lại quyền); xoá được mới xoá tệp.
+      const del = await userRest(user, `discussion_messages?id=eq.${id}`, { method: 'DELETE', headers: { Prefer: 'return=representation' } });
+      const rows = del.ok ? await del.json() as unknown[] : [];
+      if (!rows.length) throw new HttpError(403, 'Không xoá được tin nhắn này');
+      if (item) {
+        // DELETE của Graph trả 204 không có nội dung nên gọi thẳng, không qua graph() (hàm đó đọc JSON).
+        const dr = await fetch(`${GRAPH}/me/drive/items/${encodeURIComponent(item.id)}`, { method: 'DELETE', headers: { Authorization: `Bearer ${await getAccessToken()}` } });
+        if (!dr.ok && dr.status !== 404) console.warn('[discussion] xoá tệp OneDrive lỗi', dr.status);
+      }
+      res.json({ ok: true });
+    } catch (e) { fail(res, e); }
+  });
+}

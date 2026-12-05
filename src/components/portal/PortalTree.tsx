@@ -1,12 +1,16 @@
 // Thẻ đầu mục cấp 1 và cây mục con (tối đa 3 tầng) của Cổng thông tin.
 import React, { createContext, useCallback, useContext, useMemo, useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { ChevronDown, CloudUpload, ExternalLink, Sparkles } from 'lucide-react';
+import { ChevronDown, CloudUpload, ExternalLink, Lock, MessagesSquare, Plus, Sparkles } from 'lucide-react';
 import { cn } from '../../lib/utils';
 import { collectLinks, type PortalItem, type PortalNode } from './config';
 import { pushRecent, useRecent } from './recentStore';
 import { BuiltinTool, ToolTag, builtinToolFor } from './builtinTools';
 import { UploadDialog } from './UploadDialog';
+import { DiscussionPanel } from './DiscussionPanel';
+import { createGroup, slotKey, useDiscussionSlots, useDiscussionUnread } from '../../lib/discussion';
+import { supabase } from '../../lib/supabase';
+import { displayUsername } from '../../lib/auth';
 import { isUploadableFolder, useOneDriveStatus } from '../../services/onedriveUpload';
 
 // Id của đầu mục đang chứa, để mục con ghi nhận "vừa mở" đúng chỗ.
@@ -51,16 +55,16 @@ export const PortalItemCard: React.FC<{ item: PortalItem }> = ({ item }) => {
               child.grandChildItems?.length ? (
                 <SubSubAccordion key={cIdx} label={child.label} desc={child.desc}>
                   {child.grandChildItems.map((grand, gIdx) => (
-                    <LinkRow key={gIdx} label={grand.label} desc={grand.desc} href={grand.href} level={4} />
+                    <LinkRow key={gIdx} label={grand.label} desc={grand.desc} href={grand.href} level={4} path={[sub.label, child.label, grand.label]} />
                   ))}
                 </SubSubAccordion>
               ) : (
-                <LinkRow key={cIdx} label={child.label} desc={child.desc} href={child.href} level={3} />
+                <LinkRow key={cIdx} label={child.label} desc={child.desc} href={child.href} level={3} path={[sub.label, child.label]} />
               )
             )}
           </SubAccordion>
         ) : (
-          <LinkRow key={sIdx} label={sub.label} desc={sub.desc} href={sub.href} level={2} />
+          <LinkRow key={sIdx} label={sub.label} desc={sub.desc} href={sub.href} level={2} path={[sub.label]} />
         )
       )}
     </AccordionCard>
@@ -242,7 +246,7 @@ const LINK_ROW_STYLE: Record<Level, { box: string; text: string; ext: number }> 
   2: { box: 'gap-3 p-4 rounded-2xl', text: 'text-[16px]', ext: 14 },
 };
 
-const LinkRow: React.FC<{ label: string; href?: string; desc?: string; level: Level }> = ({ label, href, desc, level }) => {
+const LinkRow: React.FC<{ label: string; href?: string; desc?: string; level: Level; path: string[] }> = ({ label, href, desc, level, path }) => {
   const st = LINK_ROW_STYLE[level];
   const cardId = useContext(CardIdCtx);
   const tool = builtinToolFor(label);
@@ -275,14 +279,8 @@ const LinkRow: React.FC<{ label: string; href?: string; desc?: string; level: Le
     );
   }
 
-  if (!href) {
-    return (
-      <div className={cn('flex items-center bg-paper-white border border-dashed border-hairline', st.box)}>
-        {body}
-        <EmptyLinkTag />
-      </div>
-    );
-  }
+  // Mục chưa có liên kết: có thể gắn nhóm thảo luận (admin tạo, chỉ thành viên vào được).
+  if (!href) return <DiscussionRow body={body} label={label} slot={slotKey(cardId, path)} box={st.box} />;
 
   const link = (
     <a
@@ -301,6 +299,67 @@ const LinkRow: React.FC<{ label: string; href?: string; desc?: string; level: Le
   if (!isUploadableFolder(href)) return link;
   return <UploadableLink link={link} label={label} href={href} cardId={cardId} level={level} />;
 };
+
+// Mục chưa có liên kết + nhóm thảo luận gắn tại đây (nếu có).
+function DiscussionRow({ body, label, slot, box }: { body: React.ReactNode; label: string; slot: string; box: string }) {
+  const { slots, isAdmin, unavailable } = useDiscussionSlots();
+  const info = slots.get(slot);
+  const unread = useDiscussionUnread().list.find((u) => u.slot === slot)?.unread || 0;
+  const [open, setOpen] = useState(false);
+  const [creating, setCreating] = useState(false);
+
+  const create = async () => {
+    if (!confirm(`Tạo nhóm thảo luận tại mục "${label}"?
+Sau khi tạo, thêm thành viên trong khung "Thành viên". Chỉ thành viên mới xem được nội dung.`)) return;
+    setCreating(true);
+    try {
+      const { data } = await supabase.auth.getUser();
+      const u = data.user;
+      if (!u?.email) throw new Error('Chưa đăng nhập');
+      const meta = (u.user_metadata || {}) as { full_name?: string };
+      await createGroup(slot, label, { email: u.email.toLowerCase(), name: meta.full_name || displayUsername(u.email) });
+      setOpen(true);
+    } catch (e) {
+      alert('Không tạo được nhóm: ' + (e instanceof Error ? e.message : ''));
+    } finally {
+      setCreating(false);
+    }
+  };
+
+  if (info && (info.isMember || isAdmin)) {
+    return (
+      <>
+        <button type="button" onClick={() => setOpen(true)}
+          className={cn('group w-full text-left flex items-center bg-paper-white border border-hairline hover:border-ink-black transition-colors', box)}>
+          {body}
+          <span className="shrink-0 inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-sky-100 text-sky-800 whitespace-nowrap">
+            <MessagesSquare size={12} />Thảo luận · {info.memberCount}
+          </span>
+          {unread > 0 && <span className="shrink-0 ml-1.5 px-2 py-0.5 rounded-full text-[11px] font-bold bg-red-600 text-white whitespace-nowrap">{unread} mới</span>}
+        </button>
+        {open && <DiscussionPanel groupId={info.groupId} title={info.name} isAdmin={isAdmin} isMember={info.isMember} onClose={() => setOpen(false)} />}
+      </>
+    );
+  }
+  return (
+    <div className={cn('flex items-center bg-paper-white border border-dashed border-hairline', box)}>
+      {body}
+      {info ? (
+        <span title="Chỉ thành viên của nhóm mới xem được. Liên hệ admin để được thêm vào nhóm."
+          className="shrink-0 inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium bg-ink-100 text-ink-500 whitespace-nowrap">
+          <Lock size={11} />Nhóm kín
+        </span>
+      ) : isAdmin && !unavailable ? (
+        <button type="button" onClick={create} disabled={creating}
+          className="shrink-0 inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold border border-sky-300 text-sky-800 hover:bg-sky-50 whitespace-nowrap disabled:opacity-50">
+          <Plus size={12} />{creating ? 'Đang tạo…' : 'Tạo nhóm thảo luận'}
+        </button>
+      ) : (
+        <EmptyLinkTag />
+      )}
+    </div>
+  );
+}
 
 // Link thư mục OneDrive kèm nút "Tải lên" (chỉ hiện khi admin đã kết nối OneDrive).
 function UploadableLink({ link, label, href, cardId, level }: { link: React.ReactNode; label: string; href: string; cardId: string; level: Level }) {
