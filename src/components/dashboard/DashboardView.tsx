@@ -10,6 +10,7 @@ import { AuditCharts } from '../AuditCharts';
 import { WastewaterChart } from '../WastewaterChart';
 import EquipmentDefectsDashboard from '../EquipmentDefectsDashboard';
 import { PmisDefectsBoard } from '../PmisDefectsBoard';
+import { HseDashboard } from '../HseDashboard';
 
 import { DASHBOARD_SUB_TABS, type DashboardSubTab } from './tabs';
 
@@ -120,6 +121,10 @@ export function DashboardView({ subTab, onSubTabChange }: { subTab: DashboardSub
         {isDefects ? (
           <motion.div key="db-defects" initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="flex-1 flex flex-col overflow-hidden w-full h-full min-h-0">
             <EquipmentDefectsDashboard />
+          </motion.div>
+        ) : subTab === 'hse' ? (
+          <motion.div key="db-hse" initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
+            <HseDashboard />
           </motion.div>
         ) : subTab === 'pmis-defects' ? (
           <motion.div key="db-pmis" initial={{ opacity: 0 }} animate={{ opacity: 1 }}>

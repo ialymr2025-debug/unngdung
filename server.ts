@@ -15,6 +15,7 @@ import { registerLeaderShiftRoutes } from "./server/routes/leaderShifts.js";
 import { registerSelfUseRoutes } from "./server/routes/selfUse.js";
 import { registerOutsidePowerRoutes } from "./server/routes/outsidePower.js";
 import { registerPmisDefectRoutes } from "./server/routes/pmisDefects.js";
+import { registerAihseRoutes } from "./server/routes/aihse.js";
 import { requireLogin } from "./server/auth.js";
 
 const app = express();
@@ -49,6 +50,7 @@ registerLeaderShiftRoutes(app);
 registerSelfUseRoutes(app);
 registerOutsidePowerRoutes(app);
 registerPmisDefectRoutes(app);
+registerAihseRoutes(app);
 
 // API không tồn tại → 404 JSON (không rơi xuống trả trang giao diện).
 app.use("/api", (_req, res) => res.status(404).json({ error: "Not found" }));
