@@ -52,6 +52,7 @@ interface Survey {
   id: string;
   title: string;
   description?: string;
+  footer?: string; // mô tả cuối phiếu
   questions: Question[];
   status: 'open' | 'closed';
   createdBy: string;
@@ -121,6 +122,7 @@ export function SurveyBoard({
   const [surveys, setSurveys] = useState<Survey[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
+  const [editing, setEditing] = useState<Survey | null>(null);
 
   useEffect(() => {
     const q = query(collection(db, 'surveys'), orderBy('createdAt', 'desc'), limit(100));
@@ -133,7 +135,7 @@ export function SurveyBoard({
 
   const selected = surveys.find((s) => s.id === selectedId) || null;
   // Trên điện thoại chỉ hiện MỘT khung: danh sách, hoặc chi tiết (kèm nút quay lại).
-  const showDetail = (creating && isAdmin) || !!selected;
+  const showDetail = (creating && isAdmin) || !!editing || !!selected;
 
   return (
     <div className="h-full flex flex-col lg:flex-row min-h-0">
@@ -149,7 +151,7 @@ export function SurveyBoard({
           </div>
           {isAdmin && (
             <button
-              onClick={() => { setCreating(true); setSelectedId(null); }}
+              onClick={() => { setCreating(true); setSelectedId(null); setEditing(null); }}
               className="ui-btn ui-btn-primary h-10 px-3.5"
             >
               <Plus size={16} /> Tạo
@@ -168,7 +170,7 @@ export function SurveyBoard({
               return (
                 <button
                   key={s.id}
-                  onClick={() => { setSelectedId(s.id); setCreating(false); }}
+                  onClick={() => { setSelectedId(s.id); setCreating(false); setEditing(null); }}
                   className={cn(
                     'w-full text-left px-5 py-4 border-b border-hairline transition-colors relative',
                     selectedId === s.id ? 'bg-brand-50' : 'hover:bg-fog-white'
@@ -201,14 +203,23 @@ export function SurveyBoard({
         {/* Nút quay lại danh sách — chỉ trên điện thoại */}
         {showDetail && (
           <button
-            onClick={() => { setCreating(false); setSelectedId(null); }}
+            onClick={() => { setCreating(false); setSelectedId(null); setEditing(null); }}
             className="lg:hidden shrink-0 flex items-center gap-1.5 px-4 py-3 border-b border-hairline bg-white text-body-sm font-medium text-ink-600"
           >
             <ChevronLeft size={18} /> Danh sách khảo sát
           </button>
         )}
         <div className="flex-1 min-h-0">
-        {creating && isAdmin ? (
+        {editing ? (
+          <SurveyCreate
+            key={editing.id}
+            user={user}
+            initial={editing}
+            onDone={() => setEditing(null)}
+            onCancel={() => setEditing(null)}
+            logActivity={logActivity}
+          />
+        ) : creating && isAdmin ? (
           <SurveyCreate
             user={user}
             onDone={(id) => { setCreating(false); if (id) setSelectedId(id); }}
@@ -216,7 +227,7 @@ export function SurveyBoard({
             logActivity={logActivity}
           />
         ) : selected ? (
-          <SurveyDetail survey={selected} user={user} isAdmin={isAdmin} logActivity={logActivity} />
+          <SurveyDetail survey={selected} user={user} isAdmin={isAdmin} logActivity={logActivity} onEdit={() => setEditing(selected)} />
         ) : (
           <div className="h-full flex flex-col items-center justify-center text-center p-8">
             <BarChart3 size={40} className="text-ink-300 mb-3" strokeWidth={1.25} />
@@ -233,20 +244,25 @@ export function SurveyBoard({
 /* ============================ Tạo khảo sát (admin) ============================ */
 function SurveyCreate({
   user,
+  initial,
   onDone,
   onCancel,
   logActivity,
 }: {
   user: any;
+  key?: string;
+  initial?: Survey; // có = sửa khảo sát (chỉ người tạo)
   onDone: (id?: string) => void;
   onCancel: () => void;
   logActivity?: (action: string, details: string) => void;
 }) {
-  const [title, setTitle] = useState('');
-  const [description, setDescription] = useState('');
-  const [questions, setQuestions] = useState<Question[]>([
-    { id: uid(), text: '', type: 'yesno' },
-  ]);
+  const [title, setTitle] = useState(initial?.title || '');
+  const [description, setDescription] = useState(initial?.description || '');
+  const [footer, setFooter] = useState(initial?.footer || '');
+  const [questions, setQuestions] = useState<Question[]>(() =>
+    initial?.questions?.length
+      ? initial.questions.map((q) => ({ ...q, options: q.options?.map((o) => ({ ...o })) }))
+      : [{ id: uid(), text: '', type: 'yesno' }]);
   const [saving, setSaving] = useState(false);
 
   const newOptions = () => [{ id: oid(), text: '' }, { id: oid(), text: '' }];
@@ -267,9 +283,10 @@ function SurveyCreate({
     if (!canSave) return;
     setSaving(true);
     try {
-      const ref = await addDoc(collection(db, 'surveys'), {
+      const content = {
         title: title.trim().slice(0, 200),
         description: description.trim().slice(0, 2000),
+        ...(footer.trim() || initial?.footer ? { footer: footer.trim().slice(0, 2000) || null } : {}),
         questions: validQuestions.map((q) => ({
           id: q.id, text: q.text.trim().slice(0, 500), type: q.type,
           ...(q.type === 'choice' ? {
@@ -278,6 +295,16 @@ function SurveyCreate({
             other: !!q.other,
           } : {}),
         })),
+      };
+      if (initial) {
+        // Giữ nguyên id câu hỏi/đáp án nên câu trả lời đã gửi vẫn khớp
+        await updateDoc(doc(db, 'surveys', initial.id), { ...content, updatedAt: serverTimestamp() });
+        logActivity?.('Sửa khảo sát', `"${title.trim().slice(0, 80)}"`);
+        onDone(initial.id);
+        return;
+      }
+      const ref = await addDoc(collection(db, 'surveys'), {
+        ...content,
         status: 'open',
         createdBy: user.uid,
         createdByName: user.displayName || user.email?.split('@')[0] || 'Admin',
@@ -286,7 +313,8 @@ function SurveyCreate({
       logActivity?.('Tạo khảo sát', `"${title.trim().slice(0, 80)}"`);
       onDone(ref.id);
     } catch (e) {
-      console.error('Create survey failed:', e);
+      console.error('Save survey failed:', e);
+      alert('Không lưu được khảo sát' + (initial ? ' (chỉ người tạo khảo sát mới được sửa)' : '') + '.');
       setSaving(false);
     }
   };
@@ -296,8 +324,8 @@ function SurveyCreate({
       <div className="max-w-2xl mx-auto">
         <div className="flex items-center justify-between mb-6">
           <div>
-            <p className="overline mb-2">Khảo sát mới</p>
-            <h2 className="ui-heading text-h3 text-ink-800">Tạo cuộc khảo sát</h2>
+            <p className="overline mb-2">{initial ? 'Sửa khảo sát' : 'Khảo sát mới'}</p>
+            <h2 className="ui-heading text-h3 text-ink-800">{initial ? 'Sửa nội dung khảo sát' : 'Tạo cuộc khảo sát'}</h2>
           </div>
           <button onClick={onCancel} className="w-9 h-9 flex items-center justify-center rounded-md text-ink-400 hover:bg-ink-50 hover:text-ink-800 transition-colors">
             <X size={18} />
@@ -358,12 +386,12 @@ function SurveyCreate({
                       <Trash2 size={14} />
                     </button>
                   </div>
-                  <input
+                  <textarea
                     value={q.text}
                     onChange={(e) => updateQuestion(q.id, { text: e.target.value })}
                     maxLength={500}
                     placeholder={`Nội dung câu hỏi ${i + 1}…`}
-                    className="w-full h-11 px-3 rounded-md bg-white border border-ink-200 text-body-sm text-ink-800 outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/15"
+                    rows={2} className="w-full min-h-[44px] px-3 py-2.5 resize-y leading-snug rounded-md bg-white border border-ink-200 text-body-sm text-ink-800 outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/15"
                   />
                   {q.type === 'choice' && (
                     <div className="mt-2 pl-2 space-y-2">
@@ -422,10 +450,22 @@ function SurveyCreate({
             </div>
           </div>
 
+          <div>
+            <label className="text-body-sm font-medium text-ink-700 mb-1.5 block">Mô tả cuối phiếu (tuỳ chọn)</label>
+            <textarea
+              value={footer}
+              onChange={(e) => setFooter(e.target.value)}
+              maxLength={2000}
+              rows={2}
+              placeholder="VD: Xin chân thành cảm ơn anh/chị đã tham gia khảo sát…"
+              className="w-full px-4 py-3 rounded-md bg-white border border-ink-200 text-body-sm text-ink-800 outline-none resize-y focus:border-brand-500 focus:ring-2 focus:ring-brand-500/15"
+            />
+          </div>
+
           {badChoice && <p className="text-caption text-danger">Câu chọn đáp án cần ít nhất 2 đáp án.</p>}
           <div className="flex gap-3 pt-1 border-t border-hairline">
             <button onClick={submit} disabled={!canSave} className="ui-btn ui-btn-primary disabled:opacity-40 disabled:cursor-not-allowed mt-4">
-              <Send size={16} /> {saving ? 'Đang tạo…' : 'Tạo & mở khảo sát'}
+              <Send size={16} /> {saving ? 'Đang lưu…' : initial ? 'Lưu thay đổi' : 'Tạo & mở khảo sát'}
             </button>
             <button onClick={onCancel} className="ui-btn ui-btn-ghost mt-4">Huỷ</button>
           </div>
@@ -441,11 +481,13 @@ function SurveyDetail({
   user,
   isAdmin,
   logActivity,
+  onEdit,
 }: {
   survey: Survey;
   user: any;
   isAdmin: boolean;
   logActivity?: (action: string, details: string) => void;
+  onEdit?: () => void;
 }) {
   const [responses, setResponses] = useState<SurveyResponse[]>([]);
   const closed = survey.status === 'closed';
@@ -464,7 +506,7 @@ function SurveyDetail({
 
   return (
     <div className="h-full overflow-y-auto custom-scrollbar">
-      <SurveyHeader survey={survey} isAdmin={isAdmin} responseCount={responses.length} logActivity={logActivity} responses={responses} />
+      <SurveyHeader survey={survey} isAdmin={isAdmin} onEdit={isAdmin && survey.createdBy === user.uid ? onEdit : undefined} responseCount={responses.length} logActivity={logActivity} responses={responses} />
       <div className="max-w-3xl mx-auto px-6 lg:px-8 py-6 space-y-6">
         {/* Khu vực trả lời cho mọi người dùng đã đăng nhập */}
         <AnswerForm survey={survey} user={user} myResponse={myResponse} closed={closed} logActivity={logActivity} />
@@ -482,12 +524,14 @@ function SurveyHeader({
   responseCount,
   responses,
   logActivity,
+  onEdit,
 }: {
   survey: Survey;
   isAdmin: boolean;
   responseCount: number;
   responses: SurveyResponse[];
   logActivity?: (action: string, details: string) => void;
+  onEdit?: () => void; // chỉ có khi người xem là người tạo khảo sát
 }) {
   const closed = survey.status === 'closed';
   const [busy, setBusy] = useState(false);
@@ -542,6 +586,18 @@ function SurveyHeader({
         </div>
         {isAdmin && (
           <div className="w-full flex items-center gap-1.5 flex-wrap justify-start">
+            {onEdit && (
+              <button
+                onClick={() => {
+                  if (responseCount && !window.confirm(`Đã có ${responseCount} người trả lời. Sửa câu hỏi/đáp án có thể làm lệch kết quả đã thu. Tiếp tục sửa?`)) return;
+                  onEdit();
+                }}
+                className="ui-btn ui-btn-quiet h-9 px-3 text-caption"
+                title="Chỉ người tạo khảo sát được sửa"
+              >
+                <Pencil size={15} /> Sửa
+              </button>
+            )}
             <button onClick={exportCsv} className="ui-btn ui-btn-quiet h-9 px-3 text-caption" title="Xuất file tổng hợp (Excel/CSV)">
               <Download size={15} /> Xuất Excel
             </button>
@@ -670,7 +726,7 @@ function AnswerForm({
         <div className="space-y-5">
           {survey.questions.map((q, i) => (
             <div key={q.id}>
-              <p className="text-body-sm font-medium text-ink-800 mb-2">
+              <p className="text-body-sm font-medium text-ink-800 mb-2 whitespace-pre-wrap break-words">
                 <span className="text-ink-400 mr-1">{i + 1}.</span> {q.text}
                 {isRequired(q) && <span className="text-danger ml-1">*</span>}
                 {q.type === 'choice' && q.multi && <span className="text-caption text-ink-400 ml-2">(chọn một hoặc nhiều)</span>}
@@ -761,6 +817,10 @@ function AnswerForm({
             </div>
           ))}
 
+          {survey.footer && (
+            <p className="text-body-sm text-ink-500 whitespace-pre-wrap break-words border-t border-hairline pt-4">{survey.footer}</p>
+          )}
+
           <div className="flex flex-wrap items-center gap-3 pt-1">
               <button onClick={submit} disabled={!canSubmit} className="ui-btn ui-btn-primary disabled:opacity-40 disabled:cursor-not-allowed">
                 <Send size={16} /> {saving ? 'Đang gửi…' : answered ? 'Cập nhật câu trả lời' : 'Gửi câu trả lời'}
@@ -836,7 +896,7 @@ function ResultsPanel({ survey, responses }: { survey: Survey; responses: Survey
         <div className="space-y-6">
           {stats.map((st: any, i) => (
             <div key={st.q.id}>
-              <p className="text-body-sm font-medium text-ink-800 mb-2">
+              <p className="text-body-sm font-medium text-ink-800 mb-2 whitespace-pre-wrap break-words">
                 <span className="text-ink-400 mr-1">{i + 1}.</span> {st.q.text}
               </p>
               {st.q.type === 'choice' ? (
