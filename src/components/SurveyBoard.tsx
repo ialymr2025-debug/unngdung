@@ -185,7 +185,7 @@ export function SurveyBoard({
                       {closed ? <Circle size={12} /> : <CheckCircle2 size={12} />}
                       {closed ? 'Đã đóng' : 'Đang mở'}
                     </span>
-                    <span className="text-[11px] text-ink-400">{fmtDateTime(s.createdAt).slice(0, 10)}</span>
+                    <span className="text-[11px] text-ink-400">{fmtDateTime(s.createdAt)}</span>
                   </div>
                   <div className="text-body-sm font-medium text-ink-800 truncate">{s.title}</div>
                   <div className="text-caption text-ink-400 truncate mt-0.5">
