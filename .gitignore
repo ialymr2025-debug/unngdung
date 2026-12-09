@@ -13,3 +13,17 @@ tools/users.txt
 
 # Video gốc 4K (bản nén nằm ở public/videos)
 DJI_*.MP4
+
+# Chỉ đưa lên GitHub code cần để chạy ứng dụng; các file dưới đây chỉ giữ trên máy
+.claude/
+tools/
+supabase/sql/
+firebase-blueprint.json
+firestore.rules
+metadata.json
+bun.lock
+SUPABASE_SETUP.md
+AGENTS.md
+_m.html
+src/_m.tsx
+public/_mock/
