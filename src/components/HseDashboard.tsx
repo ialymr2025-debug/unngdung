@@ -90,7 +90,9 @@ export function HseDashboard() {
     <div className="space-y-5">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h2 className="text-xl font-black text-slate-900 tracking-tighter flex items-center gap-2"><ShieldAlert size={20} className="text-brand-600" />Giám sát HSE bằng AI</h2>
+          <h2 className="text-xl font-black text-slate-900 tracking-tighter flex flex-wrap items-center gap-x-2 gap-y-0.5"><ShieldAlert size={20} className="text-brand-600 shrink-0" />Giám sát HSE bằng AI
+            <span className="text-[13px] font-medium text-slate-500 tracking-normal">(Địa chỉ máy chủ: https://10.70.248.160)</span>
+          </h2>
         </div>
         <button onClick={() => setTick((t) => t + 1)} className="flex items-center gap-2 px-3 py-2 rounded-md border border-ink-200 bg-white text-[13px] font-semibold text-ink-600 hover:bg-ink-50">
           <RefreshCw size={14} className={loading ? 'animate-spin' : ''} /> Làm mới
