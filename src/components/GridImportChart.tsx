@@ -9,7 +9,7 @@ type Month = { month: string; n575: number; ialy: number; total: number; days: n
 type Data = { month: string | null; months: string[]; daily: Day[]; monthly: Month[]; error?: string };
 
 const C_IALY = '#1566b8';
-const C_575 = '#14a38b';
+const C_575 = '#e07d00'; // SL Ialy MR (cột 575M)
 const fmt = (v: number) => v.toLocaleString('vi-VN', { maximumFractionDigits: 0 });
 const label = (ym: string) => `${+ym.slice(5, 7)}/${ym.slice(0, 4)}`;
 const short = (ym: string) => `T${+ym.slice(5, 7)}`;
@@ -29,7 +29,7 @@ function Tip({ active, payload, title }: { active?: boolean; payload?: { payload
       <p className="font-bold text-slate-900">{title(d)}</p>
       {t == null ? <p className="text-slate-500">Chưa có số liệu</p> : <>
         <p className="text-slate-600"><i className="inline-block w-2.5 h-2.5 rounded-sm mr-1.5 align-middle" style={{ background: C_IALY }} />SL Ialy: <b className="text-slate-900">{d.ialy == null ? '–' : `${fmt(d.ialy)} kWh`}</b></p>
-        <p className="text-slate-600"><i className="inline-block w-2.5 h-2.5 rounded-sm mr-1.5 align-middle" style={{ background: C_575 }} />575M: <b className="text-slate-900">{d.n575 == null ? '–' : `${fmt(d.n575)} kWh`}</b></p>
+        <p className="text-slate-600"><i className="inline-block w-2.5 h-2.5 rounded-sm mr-1.5 align-middle" style={{ background: C_575 }} />SL Ialy MR: <b className="text-slate-900">{d.n575 == null ? '–' : `${fmt(d.n575)} kWh`}</b></p>
         <p className="text-slate-600 border-t border-ink-200 mt-1 pt-1">Tổng: <b className="text-slate-900">{fmt(t)} kWh</b></p>
       </>}
     </div>
@@ -67,7 +67,7 @@ export function GridImportChart() {
 
   const tiles = [
     { k: 'Tổng nhận trong tháng', v: curM?.sum != null ? `${fmt(curM.sum)} kWh` : '–', hint: lastDay ? `đến ngày ${lastDay.day}/${+cur.slice(5, 7)}` : '' },
-    { k: 'SL Ialy / 575M', v: curM ? `${fmt(curM.ialy)} / ${fmt(curM.n575)}` : '–', hint: 'kWh, lũy kế tháng' },
+    { k: 'SL Ialy / SL Ialy MR', v: curM ? `${fmt(curM.ialy)} / ${fmt(curM.n575)}` : '–', hint: 'kWh, lũy kế tháng' },
     { k: 'Tháng trước', v: prevM?.sum != null ? `${fmt(prevM.sum)} kWh` : '–', hint: prevM ? `tháng ${label(prevM.month)}` : '' },
   ];
 
@@ -119,7 +119,7 @@ export function GridImportChart() {
                 <Tooltip cursor={{ fill: '#f3f6fa' }} content={<Tip title={(d) => `Ngày ${d.day}/${+cur.slice(5, 7)}`} />} />
                 <Legend verticalAlign="top" height={26} iconType="square" wrapperStyle={{ fontSize: 12 }} />
                 <Bar dataKey="ialy" name="SL Ialy" stackId="a" fill={C_IALY} maxBarSize={22} animationDuration={700} />
-                <Bar dataKey="n575" name="575M" stackId="a" fill={C_575} maxBarSize={22} radius={[3, 3, 0, 0]} animationDuration={700}>
+                <Bar dataKey="n575" name="SL Ialy MR" stackId="a" fill={C_575} maxBarSize={22} radius={[3, 3, 0, 0]} animationDuration={700}>
                   <LabelList dataKey="sum" position="top" formatter={(v: unknown) => (v == null ? '' : kShort(Number(v)))} style={{ fill: '#131a26', fontSize: 9.5, fontWeight: 700 }} />
                 </Bar>
               </BarChart>
@@ -135,7 +135,7 @@ export function GridImportChart() {
                 <YAxis tickLine={false} axisLine={false} width={52} tick={{ fontSize: 11, fill: '#586476' }} tickFormatter={(v) => kShort(v)} />
                 <Tooltip cursor={{ fill: '#f3f6fa' }} contentStyle={tooltipStyle} content={<Tip title={(m) => `Tháng ${label(m.month)}${m.month === cur && lastDay ? ` (đến ngày ${lastDay.day})` : ''}`} />} />
                 <Bar dataKey="ialy" name="SL Ialy" stackId="m" fill={C_IALY} maxBarSize={36} animationDuration={800} />
-                <Bar dataKey="n575" name="575M" stackId="m" fill={C_575} maxBarSize={36} radius={[4, 4, 0, 0]} animationDuration={800}>
+                <Bar dataKey="n575" name="SL Ialy MR" stackId="m" fill={C_575} maxBarSize={36} radius={[4, 4, 0, 0]} animationDuration={800}>
                   <LabelList dataKey="sum" position="top" formatter={(v: unknown) => (Number(v) > 0 ? kShort(Number(v)) : '')} style={{ fill: '#131a26', fontSize: 10, fontWeight: 700 }} />
                 </Bar>
               </BarChart>
