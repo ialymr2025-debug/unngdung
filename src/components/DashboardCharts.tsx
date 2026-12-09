@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import { SelfUseChart } from './SelfUseChart';
 import { OutsidePowerChart } from './OutsidePowerChart';
+import { GridImportChart } from './GridImportChart';
 import { MonthTargetChart } from './MonthTargetChart';
 import { useYearTarget } from '../lib/thresholds';
 import { fetchProductionData, IalyProductionData } from '../services/productionService';
@@ -394,6 +395,9 @@ export function DashboardCharts({ idPrefix = '' }: DashboardChartsProps) {
 
       {/* Tự dùng 35kV mua ngoài (OneDrive EVN: Tự dùng mua ngoài.xlsx) — cuối tab */}
       <OutsidePowerChart />
+
+      {/* Điện nhận từ lưới 500kV (OneDrive EVN: Sản lượng.xlsx, cột 575M / SL Ialy / Tổng SL kWhNhan) */}
+      <GridImportChart />
 
     </div>
   );

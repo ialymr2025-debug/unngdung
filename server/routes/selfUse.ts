@@ -17,10 +17,23 @@ const COL_GEN_IALY = 6, COL_GEN_MR = 10; // G, K: sản lượng phát cả nhà
 const CACHE_MS = 2 * 60_000;
 
 // units: sản lượng phát từng tổ máy H1..H6 (cột C–F, I–J)
-export type Day = { date: string; ialy: number; ialyMR: number; genIaly: number; genMR: number; units: number[] };
+// recv*: điện nhận từ lưới 500kV (kWh) — cột "575M kWhNhan", "SL Ialy kWhNhan", "Tổng SL kWhNhan"; null = ô trống.
+export type Day = { date: string; ialy: number; ialyMR: number; genIaly: number; genMR: number; units: number[];
+  recv575: number | null; recvIaly: number | null; recvTotal: number | null };
+// Tìm cột theo tiêu đề (dòng 1); không thấy thì dùng vị trí mặc định N, Y, Z.
+const RECV_COLS = [
+  { key: 'recv575', re: /^575M\s*kWh\s*Nhan$/i, def: 13 },
+  { key: 'recvIaly', re: /^SL\s*Ialy\s*kWh\s*Nhan$/i, def: 24 },
+  { key: 'recvTotal', re: /^T[ổo]ng\s*SL\s*kWh\s*Nhan$/i, def: 25 },
+] as const;
 const COL_UNITS = [2, 3, 4, 5, 8, 9];
 let cache: { at: number; days: Day[] } | null = null;
 
+const numOrNull = (v: unknown) => {
+  if (v === '' || v == null) return null;
+  const n = typeof v === 'number' ? v : parseFloat(String(v).replace(/\s/g, '').replace(',', '.'));
+  return Number.isFinite(n) ? n : null;
+};
 const num = (v: unknown) => {
   const n = typeof v === 'number' ? v : parseFloat(String(v ?? '').replace(',', '.'));
   return Number.isFinite(n) ? n : 0;
@@ -49,6 +62,11 @@ export async function loadDays(): Promise<Day[]> {
   }
   const wb = XLSX.read(new Uint8Array(buf), { type: 'array' });
   const rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1, defval: '' }) as unknown[][];
+  const head = (rows[0] || []).map((h) => String(h ?? '').replace(/\s+/g, ' ').trim());
+  const col = Object.fromEntries(RECV_COLS.map((c) => {
+    const i = head.findIndex((h) => c.re.test(h));
+    return [c.key, i >= 0 ? i : c.def];
+  })) as Record<(typeof RECV_COLS)[number]['key'], number>;
   const byDate = new Map<string, Day>();
   const t = vnToday();
   const todayStr = `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}`;
@@ -58,7 +76,8 @@ export async function loadDays(): Promise<Day[]> {
     const date = `${p.y}-${String(p.m).padStart(2, '0')}-${String(p.d).padStart(2, '0')}`;
     // Ngày chưa tới (gõ nhầm năm, đảo ngày/tháng) thì bỏ qua để tháng/ngày mới nhất không bị lệch.
     if (date > todayStr) { console.warn('[self-use] bỏ qua dòng có ngày chưa tới:', date); continue; }
-    byDate.set(date, { date, ialy: num(r[COL_IALY]), ialyMR: num(r[COL_MR]), genIaly: num(r[COL_GEN_IALY]), genMR: num(r[COL_GEN_MR]), units: COL_UNITS.map((c) => num(r[c])) }); // dòng sau ghi đè (bản cập nhật mới hơn)
+    byDate.set(date, { date, ialy: num(r[COL_IALY]), ialyMR: num(r[COL_MR]), genIaly: num(r[COL_GEN_IALY]), genMR: num(r[COL_GEN_MR]), units: COL_UNITS.map((c) => num(r[c])),
+      recv575: numOrNull(r[col.recv575]), recvIaly: numOrNull(r[col.recvIaly]), recvTotal: numOrNull(r[col.recvTotal]) }); // dòng sau ghi đè (bản cập nhật mới hơn)
   }
   const days = [...byDate.values()].sort((a, b) => a.date.localeCompare(b.date));
   cache = { at: Date.now(), days };
@@ -89,6 +108,31 @@ export function registerSelfUseRoutes(app: Express) {
     } catch (e) {
       console.error('[self-use]', e);
       res.status(502).json({ error: 'Không đọc được file điện tự dùng: ' + (e instanceof Error ? e.message : '') });
+    }
+  });
+
+  // GET /api/grid-import?month=2026-10 → điện nhận từ lưới 500kV (kWh): từng ngày của tháng + tổng từng tháng
+  app.get('/api/grid-import', async (req, res) => {
+    res.set('Cache-Control', 'no-store');
+    try {
+      const has = (d: Day) => d.recv575 != null || d.recvIaly != null || d.recvTotal != null;
+      const days = (await loadDays()).filter(has);
+      const months = [...new Set(days.map((d) => d.date.slice(0, 7)))];
+      const want = String(req.query.month || '');
+      const month = months.includes(want) ? want : (months[months.length - 1] || null);
+      const sum = (ds: Day[], k: 'recv575' | 'recvIaly' | 'recvTotal') => ds.reduce((a, d) => a + (d[k] || 0), 0);
+      res.json({
+        month, months,
+        daily: days.filter((d) => month && d.date.startsWith(month))
+          .map((d) => ({ day: +d.date.slice(8, 10), n575: d.recv575, ialy: d.recvIaly, total: d.recvTotal })),
+        monthly: months.slice(-13).map((m) => {
+          const ds = days.filter((d) => d.date.startsWith(m));
+          return { month: m, n575: sum(ds, 'recv575'), ialy: sum(ds, 'recvIaly'), total: sum(ds, 'recvTotal'), days: ds.length };
+        }),
+      });
+    } catch (e) {
+      console.error('[grid-import]', e);
+      res.status(502).json({ error: 'Không đọc được file Sản lượng.xlsx' });
     }
   });
 
