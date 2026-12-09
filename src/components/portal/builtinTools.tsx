@@ -11,6 +11,7 @@ export type BuiltinToolId = 'shift' | 'cnnv' | 'org' | 'repair';
 
 const BY_EXACT_TITLE: Record<string, BuiltinToolId> = {
   'bảng phân ca trực': 'shift',
+  'kế hoạch sửa chữa': 'repair', // 4.1: danh mục thiết bị sửa chữa (thiet_bi_Ialy_IMR.xlsx)
 };
 
 const TAG_LABEL: Record<BuiltinToolId, string> = { shift: 'Xem lịch', cnnv: 'Tra cứu', org: 'Sơ đồ', repair: 'Danh mục' };
