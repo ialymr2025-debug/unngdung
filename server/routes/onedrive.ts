@@ -664,3 +664,20 @@ export function registerDiscussionFileRoutes(app: Express) {
     } catch (e) { fail(res, e); }
   });
 }
+
+/**
+ * Tải file qua link chia sẻ (OneDrive/SharePoint của người khác, tài khoản đã kết nối có quyền xem):
+ * Graph /shares/u!<base64url(link)>/driveItem.
+ */
+export async function downloadSharedFile(shareUrl: string): Promise<ArrayBuffer> {
+  if (!isConfigured()) throw new Error('OneDrive chưa được cấu hình');
+  const id = 'u!' + Buffer.from(shareUrl, 'utf8').toString('base64').replace(/=+$/, '').replace(/\//g, '_').replace(/\+/g, '-');
+  const meta = await graph<{ id: string; file?: unknown; parentReference?: { driveId?: string }; '@microsoft.graph.downloadUrl'?: string }>(`/shares/${id}/driveItem`);
+  if (!meta.file) throw new Error('Link chia sẻ không trỏ tới một file');
+  const dl = meta['@microsoft.graph.downloadUrl'];
+  const r = dl
+    ? await fetch(dl)
+    : await fetch(`${GRAPH}/shares/${id}/driveItem/content`, { headers: { Authorization: `Bearer ${await getAccessToken()}` } });
+  if (!r.ok) throw new Error(`Không tải được file qua link chia sẻ (${r.status})`);
+  return r.arrayBuffer();
+}
