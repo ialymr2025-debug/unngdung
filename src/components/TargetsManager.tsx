@@ -173,9 +173,6 @@ export function TargetsManager() {
 
       {open && (
         <div className="px-6 pb-6">
-          <p className="text-caption text-ink-400 mb-4">
-            Các giá trị dùng cho Dashboard. Lưu xong mọi người thấy ngay, không cần tải lại trang. Bấm từng mục để mở.
-          </p>
           <div className="flex flex-col gap-3">
             <Section title="1. Chỉ tiêu sản lượng năm" open={section === 'year'} onToggle={() => toggle('year')}
               summary={`${thisYear}: ${curTarget ? `${fmt(curTarget)} MWh` : 'chưa nhập'}`}>
