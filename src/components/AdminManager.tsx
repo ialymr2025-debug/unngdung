@@ -1,6 +1,6 @@
 import React, { useEffect, useState, useCallback } from 'react';
 import { supabase } from '../lib/supabase';
-import { ShieldCheck, UserPlus, Trash2, Loader2 } from 'lucide-react';
+import { ShieldCheck, UserPlus, Trash2, Loader2, ChevronDown } from 'lucide-react';
 import { cn } from '../lib/utils';
 
 const LOGIN_DOMAIN = 'ialy.local';
@@ -15,6 +15,7 @@ interface AdminManagerProps {
 }
 
 export function AdminManager({ currentEmail }: AdminManagerProps) {
+  const [open, setOpen] = useState(false);
   const [admins, setAdmins] = useState<string[]>([]);
   const [loading, setLoading] = useState(true);
   const [input, setInput] = useState('');
@@ -68,11 +69,15 @@ export function AdminManager({ currentEmail }: AdminManagerProps) {
   };
 
   return (
-    <div className="ui-card p-6 mb-6">
-      <div className="flex items-center gap-2.5 mb-1">
-        <ShieldCheck size={18} className="text-brand-600" />
+    <div className="ui-card mb-6 overflow-hidden">
+      <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open}
+        className="w-full flex items-center gap-2.5 px-6 py-4 text-left hover:bg-ink-50/50">
+        <ShieldCheck size={18} className="text-brand-600 shrink-0" />
         <h3 className="text-body font-semibold text-ink-800">Quản lý quản trị viên</h3>
-      </div>
+        {!open && !loading && <span className="px-2 py-0.5 rounded-full bg-ink-50 text-[11.5px] text-ink-600">{admins.length} quản trị viên</span>}
+        <ChevronDown size={18} className={cn('ml-auto text-ink-400 transition-transform shrink-0', open && 'rotate-180')} />
+      </button>
+      {open && <div className="px-6 pb-6">
       <p className="text-caption text-ink-400 mb-4">
         Cấp hoặc thu hồi quyền admin theo tên đăng nhập. Người được cấp sẽ có quyền admin ở lần đăng nhập/tải lại kế tiếp.
       </p>
@@ -136,6 +141,7 @@ export function AdminManager({ currentEmail }: AdminManagerProps) {
           })}
         </ul>
       )}
+      </div>}
     </div>
   );
 }
