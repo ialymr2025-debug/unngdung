@@ -67,7 +67,7 @@ function Tween({ value, format = fmt }: { value: number; format?: (v: number) =>
 
 export function SelfUseChart({ idPrefix = '' }: { idPrefix?: string }) {
   const reduce = useReducedMotion();
-  const [mode, setMode] = useState<'month' | 'day'>('day');
+  const [mode, setMode] = useState<'month' | 'day' | 'range'>('day');
   const [month, setMonth] = useState<number | null>(null);
   const [day, setDay] = useState<number | null>(null);
   const [data, setData] = useState<Data | null>(null);
@@ -79,17 +79,18 @@ export function SelfUseChart({ idPrefix = '' }: { idPrefix?: string }) {
   const [rFrom, setRFrom] = useState('');
   const [rTo, setRTo] = useState('');
   const [rTotal, setRTotal] = useState<Row | null>(null);
+  const [rDaily, setRDaily] = useState<(Row & { date: string })[]>([]);
   useEffect(() => {
     if (!rFrom && data?.latestDate) { setRFrom(`${data.latestDate.slice(0, 8)}01`); setRTo(data.latestDate); }
   }, [data?.latestDate]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
-    if (!rFrom || !rTo) return;
+    if (mode !== 'range' || !rFrom || !rTo) return;
     let off = false;
     fetch(`/api/self-use-range?from=${rFrom}&to=${rTo}`).then((r) => r.json())
-      .then((j) => { if (!off) setRTotal(j.total || null); })
-      .catch(() => { if (!off) setRTotal(null); });
+      .then((j) => { if (!off) { setRTotal(j.total || null); setRDaily(j.daily || []); } })
+      .catch(() => { if (!off) { setRTotal(null); setRDaily([]); } });
     return () => { off = true; };
-  }, [rFrom, rTo]);
+  }, [mode, rFrom, rTo]);
 
   useEffect(() => {
     let off = false;
@@ -115,12 +116,16 @@ export function SelfUseChart({ idPrefix = '' }: { idPrefix?: string }) {
   const chartH = narrow ? 300 : compact ? 340 : 390;
 
   const monthly = (data?.monthly || []).map((r) => ({ ...r, label: `T${r.month}`, total: r.ialy + r.ialyMR }));
-  const daily = (data?.daily || []).map((r) => {
+  const range = mode === 'range';
+  const daily = (range
+    ? rDaily.map((r) => ({ ...r, day: +r.date.slice(8, 10), label: `${+r.date.slice(8, 10)}/${+r.date.slice(5, 7)}` }))
+    : (data?.daily || []).map((r) => ({ ...r, label: String(r.day) }))
+  ).map((r) => {
     const pct = rateAll(r);
-    return { ...r, label: String(r.day), total: r.ialy + r.ialyMR, pct: pct === null ? null : Math.round(pct * 100) / 100 };
+    return { ...r, total: r.ialy + r.ialyMR, pct: pct === null ? null : Math.round(pct * 100) / 100 };
   });
   // Ghi số tỷ lệ cách ngày khi khung hẹp để chữ không chồng nhau (ngày vượt ngưỡng luôn ghi)
-  const labelEvery = narrow ? 3 : compact ? 2 : 1;
+  const labelEvery = Math.max(narrow ? 3 : compact ? 2 : 1, Math.ceil(daily.length / 31));
 
   // Dải tỷ lệ nằm ở ~22% phía trên biểu đồ; cột và đường tự dùng chừa khoảng trống phía trên.
   const pcts = daily.map((d) => d.pct).filter((v): v is number => v !== null);
@@ -142,7 +147,7 @@ export function SelfUseChart({ idPrefix = '' }: { idPrefix?: string }) {
   const anim = !reduce;
   const tick = { fontSize: narrow ? 10 : 11, fill: '#586476' };
   // Đổi tháng / chế độ thì vẽ lại từ đầu để thấy hiệu ứng
-  const chartKey = `${mode}-${month}-${data?.daily.length ?? 0}`;
+  const chartKey = `${mode}-${month}-${range ? `${rFrom}-${rTo}-${rDaily.length}` : data?.daily.length ?? 0}`;
 
   const dot = (color: string) => (p: { cx?: number; cy?: number; payload?: Row; index?: number }) => {
     if (p.cx == null || p.cy == null) return <g key={p.index} />;
@@ -172,23 +177,23 @@ export function SelfUseChart({ idPrefix = '' }: { idPrefix?: string }) {
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <div className="relative flex rounded-lg border border-ink-200 bg-white p-0.5 text-[13px] font-bold" role="tablist">
-            {(['day', 'month'] as const).map((m) => (
+            {(['day', 'month', 'range'] as const).map((m) => (
               <button key={m} role="tab" aria-selected={mode === m} onClick={() => setMode(m)}
                 className={'relative z-10 px-3 py-1.5 rounded-md transition-colors ' + (mode === m ? 'text-white' : 'text-slate-600 hover:text-slate-900')}>
                 {mode === m && <motion.span layoutId={`${idPrefix}su-tab`} className="absolute inset-0 -z-10 rounded-md bg-brand-600" transition={{ duration: 0.35, ease: EASE }} />}
-                {m === 'month' ? 'Theo tháng' : 'Theo ngày'}
+                {m === 'month' ? 'Tháng' : m === 'day' ? 'Ngày' : 'Tuỳ chọn'}
               </button>
             ))}
           </div>
-          <select value={month ?? ''} onChange={(e) => setMonth(+e.target.value)} aria-label="Chọn tháng"
+          {!range && <select value={month ?? ''} onChange={(e) => setMonth(+e.target.value)} aria-label="Chọn tháng"
             className="px-2 py-1.5 rounded-lg border border-ink-200 text-[13px] font-bold text-slate-700 bg-white">
             {Array.from({ length: 12 }, (_, i) => <option key={i + 1} value={i + 1}>Tháng {i + 1}</option>)}
-          </select>
+          </select>}
         </div>
       </div>
 
       {/* 3 ô tổng — hiện lần lượt */}
-      <div className="grid grid-cols-1 @lg:grid-cols-2 @5xl:grid-cols-4 gap-3 mb-6">
+      <div className={range ? 'grid grid-cols-1 gap-3 mb-6' : 'grid grid-cols-1 @lg:grid-cols-2 @3xl:grid-cols-3 gap-3 mb-6'}>
         {[
           { key: 'y', title: `Năm ${data?.year ?? ''}`, t: data ? yearT : null },
           { key: 'm', title: `Tháng ${month ?? ''}/${data?.year ?? ''}`, t: data?.daily.length ? monthT : null },
@@ -213,13 +218,13 @@ export function SelfUseChart({ idPrefix = '' }: { idPrefix?: string }) {
               </span>
             ),
           },
-        ].map((b, i) => (
+        ].filter((b) => (range ? b.key === 'r' : b.key !== 'r')).map((b, i) => (
           <motion.div key={b.key}
             initial={reduce ? false : { opacity: 0, y: 14 }}
             whileInView={{ opacity: 1, y: 0 }}
             viewport={{ once: true }}
             transition={{ duration: 0.5, ease: EASE, delay: 0.08 + i * 0.09 }}
-            >
+            className={!range && b.key === 'd' ? '@lg:col-span-2 @3xl:col-span-1' : ''}>
             <TotalBox title={b.title} t={b.t} picker={b.picker} limit={RATE_LIMIT} />
           </motion.div>
         ))}
@@ -229,7 +234,7 @@ export function SelfUseChart({ idPrefix = '' }: { idPrefix?: string }) {
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 mb-2 text-[12.5px] font-bold text-slate-600">
         <Legend swatch={<span className="w-3 h-3 rounded-sm" style={{ background: C_IALY }} />} label="Ialy" />
         <Legend swatch={<span className="w-3 h-3 rounded-sm" style={{ background: C_MR }} />} label="Ialy MR" />
-        {mode === 'day' && <>
+        {mode !== 'month' && <>
           <Legend swatch={<span className="w-4 border-t-2 border-dashed" style={{ borderColor: C_RATE }} />} label={narrow ? 'Tỷ lệ tự dùng' : 'Tỷ lệ tự dùng 2 nhà máy (%)'} muted />
           <Legend swatch={<span className="w-4 border-t-2 border-dashed" style={{ borderColor: C_WARN }} />} label={`Ngưỡng ${fmtPct(RATE_LIMIT)}`} muted />
           <Legend swatch={<span className="w-3 h-3 rounded-full" style={{ background: C_WARN }} />} label="Ngày vượt ngưỡng" muted />
@@ -275,7 +280,7 @@ export function SelfUseChart({ idPrefix = '' }: { idPrefix?: string }) {
                       <Tooltip contentStyle={tooltipStyle} formatter={tooltipFmt}
                         labelFormatter={(l, p) => {
                           const pct = p?.[0]?.payload ? rateAll(p[0].payload as Row) : null;
-                          return `Ngày ${l}/${month} · tỷ lệ tự dùng ${fmtPct(pct)}${pct !== null && pct > RATE_LIMIT ? ' ⚠' : ''}`;
+                          return `Ngày ${range ? l : `${l}/${month}`} · tỷ lệ tự dùng ${fmtPct(pct)}${pct !== null && pct > RATE_LIMIT ? ' ⚠' : ''}`;
                         }} />
                       <Bar yAxisId="gen" dataKey="genIaly" name="Sản lượng Ialy" fill={C_IALY} fillOpacity={0.28} radius={[4, 4, 0, 0]} maxBarSize={22}
                         isAnimationActive={anim} animationBegin={80} animationDuration={750} animationEasing="ease-out" />

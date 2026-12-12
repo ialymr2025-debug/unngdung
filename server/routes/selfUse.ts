@@ -121,7 +121,11 @@ export function registerSelfUseRoutes(app: Express) {
     try {
       const ds = (await loadDays()).filter((d) => d.date >= from && d.date <= to);
       const s = (k: 'ialy' | 'ialyMR' | 'genIaly' | 'genMR') => r1(ds.reduce((a, d) => a + d[k], 0));
-      res.json({ from, to, days: ds.length, total: ds.length ? { ialy: s('ialy'), ialyMR: s('ialyMR'), genIaly: s('genIaly'), genMR: s('genMR') } : null });
+      res.json({
+        from, to, days: ds.length,
+        total: ds.length ? { ialy: s('ialy'), ialyMR: s('ialyMR'), genIaly: s('genIaly'), genMR: s('genMR') } : null,
+        daily: ds.slice(-400).map((d) => ({ date: d.date, ialy: r1(d.ialy), ialyMR: r1(d.ialyMR), genIaly: r1(d.genIaly), genMR: r1(d.genMR) })),
+      });
     } catch (e) {
       console.error('[self-use-range]', e);
       res.status(502).json({ error: 'Không đọc được file điện tự dùng' });
