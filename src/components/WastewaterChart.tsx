@@ -3,7 +3,7 @@ import {
   BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, LabelList, Cell, ReferenceLine
 } from 'recharts';
 import { RefreshCw, Activity, Droplets, AlertTriangle, CheckCircle2 } from 'lucide-react';
-import { fetchWastewaterData, WastewaterData, WastewaterKey, WastewaterLimits } from '../services/wastewaterService';
+import { fetchWastewaterData, fetchWastewaterRange, RangeDay, WastewaterData, WastewaterKey, WastewaterLimits } from '../services/wastewaterService';
 import { cn } from '../lib/utils';
 import { useWastewaterLimits } from '../lib/thresholds';
 
@@ -59,7 +59,7 @@ function DayGauge({ s, value: raw, limit }: { s: Series; value: number | null; l
 }
 
 /** Xem Tháng / Năm: mỗi hệ thống một biểu đồ riêng, một trục, một vạch giới hạn (không dùng 2 trục). */
-function SeriesPanel({ s, rows, yearly, limit }: { s: Series; rows: Row[]; yearly: boolean; limit: number }) {
+function SeriesPanel({ s, rows, yearly, limit, noLabels }: { s: Series; rows: Row[]; yearly: boolean; limit: number; noLabels?: boolean }) {
   const val = (r: Row) => Number(r[s.key] || 0);
   const isOver = (r: Row) => (yearly ? (r.over?.[s.key] || 0) > 0 : val(r) > limit);
   const overCount = yearly ? rows.reduce((a, r) => a + (r.over?.[s.key] || 0), 0) : rows.filter(isOver).length;
@@ -110,7 +110,7 @@ function SeriesPanel({ s, rows, yearly, limit }: { s: Series; rows: Row[]; yearl
             {/* minPointSize: ngày ghi số 0 vẫn có vạch mỏng để phân biệt với ngày chưa có số liệu */}
             <Bar dataKey={s.key} fill={s.color} radius={[3, 3, 0, 0]} maxBarSize={yearly ? 28 : 14} animationDuration={600} minPointSize={yearly ? 0 : 2}>
               {rows.map((r, i) => <Cell key={i} fill={isOver(r) ? C_OVER : s.color} />)}
-              {!yearly && wide && <LabelList dataKey={s.key} position="top" formatter={(v: unknown) => (v == null ? '' : Number(v).toLocaleString('vi-VN', { maximumFractionDigits: 1 }))} style={{ fill: '#131a26', fontSize: 9, fontWeight: 700 }} />}
+              {!yearly && wide && !noLabels && <LabelList dataKey={s.key} position="top" formatter={(v: unknown) => (v == null ? '' : Number(v).toLocaleString('vi-VN', { maximumFractionDigits: 1 }))} style={{ fill: '#131a26', fontSize: 9, fontWeight: 700 }} />}
               {yearly && <LabelList dataKey={s.key} position="top" formatter={(v: unknown) => (Number(v) > 0 ? num(Math.round(Number(v))) : '')} style={{ fill: '#131a26', fontSize: 9, fontWeight: 700 }} />}
             </Bar>
           </BarChart>
@@ -120,11 +120,106 @@ function SeriesPanel({ s, rows, yearly, limit }: { s: Series; rows: Row[]; yearl
   );
 }
 
+const isoOf = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+const vnDate = (iso: string) => `${+iso.slice(8, 10)}/${+iso.slice(5, 7)}/${iso.slice(0, 4)}`;
+
+/** Xem Khoảng: chọn từ ngày – đến ngày, tính tổng lưu lượng từng hệ thống và vẽ từng ngày. */
+function RangeView({ latest, limits }: { latest?: string; limits: WastewaterLimits }) {
+  const end0 = latest || isoOf(new Date(Date.now() - 86400000));
+  const [from, setFrom] = useState(`${end0.slice(0, 8)}01`);
+  const [to, setTo] = useState(end0);
+  const [rows, setRows] = useState<RangeDay[] | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [err, setErr] = useState('');
+  const limKey = `${limits.production},${limits.productionMR},${limits.domestic}`;
+
+  useEffect(() => {
+    if (!from || !to) return;
+    let off = false;
+    setLoading(true); setErr('');
+    fetchWastewaterRange(from, to, limits)
+      .then((r) => { if (!off) setRows(r); })
+      .catch((e) => { if (!off) setErr(e?.message || 'Lỗi tải dữ liệu nước thải'); })
+      .finally(() => { if (!off) setLoading(false); });
+    return () => { off = true; };
+  }, [from, to, limKey]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const preset = (days: number | 'month' | 'year') => {
+    const e = new Date(`${end0}T00:00:00`);
+    const s = days === 'month' ? new Date(e.getFullYear(), e.getMonth(), 1)
+      : days === 'year' ? new Date(e.getFullYear(), 0, 1)
+      : new Date(e.getFullYear(), e.getMonth(), e.getDate() - days + 1);
+    setFrom(isoOf(s)); setTo(end0);
+  };
+
+  const list = rows || [];
+  const totals = SERIES.map((s) => {
+    const vals = list.map((r) => r[s.key]).filter((v): v is number => v != null);
+    return { s, sum: vals.reduce((a, v) => a + v, 0), days: vals.length, over: vals.filter((v) => v > limits[s.key]).length };
+  });
+  const grand = totals.reduce((a, t) => a + t.sum, 0);
+  const span = list.length;
+  const [a, b] = from <= to ? [from, to] : [to, from];
+  const tooLong = +b.slice(0, 4) - +a.slice(0, 4) > 2;
+  const inputCls = 'px-3 py-2 rounded-xl bg-paper-white border border-hairline text-[14px] text-ink-black focus:outline-none focus:border-ink-black';
+
+  return (
+    <div className="flex flex-col gap-5">
+      <div className="flex flex-wrap items-center gap-2">
+        <label className="flex items-center gap-2 text-[13px] font-bold text-slate-500">Từ
+          <input type="date" value={from} max={to} onChange={(e) => e.target.value && setFrom(e.target.value)} className={inputCls} />
+        </label>
+        <label className="flex items-center gap-2 text-[13px] font-bold text-slate-500">Đến
+          <input type="date" value={to} min={from} onChange={(e) => e.target.value && setTo(e.target.value)} className={inputCls} />
+        </label>
+        <div className="flex flex-wrap gap-1.5">
+          {([[7, '7 ngày'], [30, '30 ngày'], ['month', 'Tháng này'], ['year', 'Từ đầu năm']] as const).map(([k, l]) => (
+            <button key={l} type="button" onClick={() => preset(k)}
+              className="px-3 py-1.5 rounded-full border border-slate-200 text-[12.5px] font-bold text-slate-600 hover:border-blue-400 hover:bg-blue-50">{l}</button>
+          ))}
+        </div>
+      </div>
+      {tooLong && <p className="text-[12.5px] font-semibold text-amber-700">Khoảng dài quá 3 năm: chỉ tính 3 năm đầu.</p>}
+
+      {err ? (
+        <p className="p-6 text-center text-[13px] font-bold text-rose-600 bg-rose-50 rounded-2xl border border-rose-100">{err}</p>
+      ) : loading && !rows ? (
+        <div className="h-[240px] flex items-center justify-center"><div className="w-12 h-12 border-4 border-slate-100 border-t-blue-600 rounded-full animate-spin" /></div>
+      ) : (
+        <div className={cn('flex flex-col gap-5 transition-opacity', loading && 'opacity-50')}>
+          <div className="grid grid-cols-1 @xl:grid-cols-2 @3xl:grid-cols-4 gap-3">
+            {totals.map((t) => (
+              <div key={t.s.key} className="p-4 rounded-2xl bg-slate-50 border border-slate-100" style={{ borderTop: `3px solid ${t.s.color}` }}>
+                <p className="text-[12px] font-semibold text-slate-500">{t.s.name}</p>
+                <p className="mt-1 whitespace-nowrap text-xl font-black text-ink-900 tracking-tight">{num(t.sum)}<span className="ml-1 text-[12px] font-bold text-slate-500">m³</span></p>
+                <p className="text-[11.5px] font-semibold text-slate-500">
+                  {t.days}/{span} ngày có số liệu{t.days ? ` · TB ${num(t.sum / t.days)} m³/ngày` : ''}
+                  {t.over > 0 && <span className="text-rose-600"> · {t.over} ngày vượt</span>}
+                </p>
+              </div>
+            ))}
+            <div className="p-4 rounded-2xl bg-blue-50 border border-blue-100" style={{ borderTop: '3px solid #131a26' }}>
+              <p className="text-[12px] font-semibold text-slate-600">Tổng cộng 3 hệ thống</p>
+              <p className="mt-1 whitespace-nowrap text-xl font-black text-ink-900 tracking-tight">{num(grand)}<span className="ml-1 text-[12px] font-bold text-slate-500">m³</span></p>
+              <p className="text-[11.5px] font-semibold text-slate-500">{vnDate(a)} – {vnDate(b)} ({span} ngày)</p>
+            </div>
+          </div>
+          {span > 0 && (
+            <div className="flex flex-col gap-6">
+              {SERIES.map((s) => <React.Fragment key={s.key}><SeriesPanel s={s} rows={list as unknown as Row[]} yearly={false} limit={limits[s.key]} noLabels={span > 31} /></React.Fragment>)}
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
 export function WastewaterChart() {
   const [data, setData] = useState<WastewaterData | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [filterType, setFilterType] = useState<'daily' | 'monthly' | 'yearly'>('daily');
+  const [filterType, setFilterType] = useState<'daily' | 'monthly' | 'yearly' | 'range'>('daily');
   
   const [selectedDate, setSelectedDate] = useState(() => {
     const d = new Date();
@@ -220,7 +315,7 @@ export function WastewaterChart() {
 
         <div className="flex flex-wrap items-center gap-3">
           <div className="flex bg-slate-50 p-1.5 rounded-[18px] border border-slate-100">
-            {(['daily', 'monthly', 'yearly'] as const).map((type) => (
+            {(['daily', 'monthly', 'yearly', 'range'] as const).map((type) => (
               <button
                 key={type}
                 onClick={() => setFilterType(type)}
@@ -229,12 +324,12 @@ export function WastewaterChart() {
                   filterType === type ? "bg-white text-blue-600 shadow-sm ring-1 ring-slate-100" : "text-slate-400 hover:text-slate-600"
                 )}
               >
-                {type === 'daily' ? 'Ngày' : type === 'monthly' ? 'Tháng' : 'Năm'}
+                {type === 'daily' ? 'Ngày' : type === 'monthly' ? 'Tháng' : type === 'yearly' ? 'Năm' : 'Khoảng'}
               </button>
             ))}
           </div>
 
-          <div className="flex items-center gap-3">
+          {filterType !== 'range' && <div className="flex items-center gap-3">
             {filterType === 'daily' && (
               <input
                 type="date"
@@ -273,11 +368,13 @@ export function WastewaterChart() {
             >
               <RefreshCw className={cn("w-4 h-4", loading && "animate-spin")} />
             </button>
-          </div>
+          </div>}
         </div>
       </div>
 
-      {loading ? (
+      {filterType === 'range' ? (
+        <RangeView latest={data?.latestDate} limits={limits} />
+      ) : loading ? (
         <div className="h-[400px] flex flex-col items-center justify-center gap-6 text-slate-300">
           <div className="w-16 h-16 border-4 border-slate-50 border-t-blue-600 rounded-full animate-spin" />
           <p className="text-[13px] font-black  ">Đang cập nhật lưu lượng...</p>

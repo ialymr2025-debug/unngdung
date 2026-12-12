@@ -310,7 +310,29 @@ export function registerWastewaterRoutes(app: Express) {
         return { days: n, from: n ? fmtD(fromT) : null, to: n ? fmtD(last) : null };
       })();
 
-      res.json({ daily, monthly, yearlyTotal, selectedDateData, limits: LIMITS, domesticZero, latestDate: finalTargetDate.toISOString().split('T')[0], ialySource, ...(ialyError ? { ialyError } : {}) });
+      // Khoảng thời gian (?from=YYYY-MM-DD&to=YYYY-MM-DD): từng ngày + tổng lưu lượng, chỉ trong năm queryYear
+      // (khoảng qua nhiều năm thì trình duyệt gọi từng năm rồi cộng lại).
+      const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+      const qFrom = String(req.query.from || ''), qTo = String(req.query.to || '');
+      let range: unknown = undefined;
+      if (DATE_RE.test(qFrom) && DATE_RE.test(qTo)) {
+        const [fy, fm, fd] = (qFrom <= qTo ? qFrom : qTo).split('-').map(Number);
+        const [ty, tm, td] = (qFrom <= qTo ? qTo : qFrom).split('-').map(Number);
+        let cur = new Date(Math.max(new Date(fy, fm - 1, fd).getTime(), new Date(queryYear, 0, 1).getTime()));
+        const end = new Date(Math.min(new Date(ty, tm - 1, td).getTime(), new Date(queryYear, 11, 31).getTime()));
+        const rows: { date: string; iso: string; production: number | null; productionMR: number | null; domestic: number | null }[] = [];
+        for (let n = 0; cur <= end && n < 400; n++) {
+          rows.push({
+            date: `${cur.getDate()}/${cur.getMonth() + 1}`,
+            iso: `${cur.getFullYear()}-${String(cur.getMonth() + 1).padStart(2, '0')}-${String(cur.getDate()).padStart(2, '0')}`,
+            production: pick(dataSX, cur), productionMR: pick(dataSXMR, cur), domestic: pick(dataSH, cur),
+          });
+          cur = new Date(cur.getFullYear(), cur.getMonth(), cur.getDate() + 1);
+        }
+        range = { daily: rows };
+      }
+
+      res.json({ daily, monthly, yearlyTotal, selectedDateData, limits: LIMITS, domesticZero, range, latestDate: finalTargetDate.toISOString().split('T')[0], ialySource, ...(ialyError ? { ialyError } : {}) });
     } catch (error) {
       console.error('Wastewater API Error:', error);
       res.status(500).json({ error: error instanceof Error ? error.message : "Lỗi dữ liệu nước thải" });
