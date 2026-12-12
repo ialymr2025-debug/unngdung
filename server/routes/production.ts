@@ -7,6 +7,28 @@ import { loadDays } from './selfUse.js';
 import { loadRunHours } from './runHours.js';
 
 export function registerProductionRoutes(app: Express) {
+  // GET /api/machines-range?from=YYYY-MM-DD&to=YYYY-MM-DD → sản lượng + số giờ phát/chạy bù từng tổ máy cộng dồn trong khoảng
+  app.get('/api/machines-range', async (req, res) => {
+    res.set('Cache-Control', 'no-store');
+    const RE = /^\d{4}-\d{2}-\d{2}$/;
+    let from = String(req.query.from || ''), to = String(req.query.to || '');
+    if (!RE.test(from) || !RE.test(to)) return res.status(400).json({ error: 'Ngày không hợp lệ' });
+    if (from > to) [from, to] = [to, from];
+    try {
+      const r1 = (v: number) => Math.round(v * 10) / 10;
+      const rows = [1, 2, 3, 4, 5, 6].map((n) => ({ name: `Tổ máy ${n}`, value: 0, genHours: 0, syncHours: 0 }));
+      const days = await loadDays().catch(() => []);
+      let lastDay = '';
+      for (const d of days) if (d.date >= from && d.date <= to) { d.units.forEach((u, i) => { rows[i].value += u; }); if (d.date > lastDay) lastDay = d.date; }
+      const hours = await loadRunHours().catch(() => new Map());
+      for (const [date, hs] of hours) if (date >= from && date <= to) hs.forEach((h: { gen: number; sync: number }, i: number) => { rows[i].genHours += h.gen; rows[i].syncHours += h.sync; });
+      res.json({ from, to, lastDay: lastDay || null, machines: rows.map((r) => ({ ...r, value: r1(r.value), genHours: r1(r.genHours), syncHours: r1(r.syncHours) })) });
+    } catch (e) {
+      console.error('[machines-range]', e);
+      res.status(502).json({ error: 'Không đọc được số liệu tổ máy' });
+    }
+  });
+
   app.get("/api/production-data", async (req, res) => {
     // Disable caching for this endpoint to ensure latest data on every F5
     res.set('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');

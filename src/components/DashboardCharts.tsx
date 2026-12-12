@@ -53,7 +53,21 @@ export function DashboardCharts({ idPrefix = '' }: DashboardChartsProps) {
   const [monthlyData, setMonthlyData] = useState<{ month: number; value: number }[]>([]);
   const [monthlyMRData, setMonthlyMRData] = useState<{ month: number; value: number }[]>([]);
   const [dailyMachineData, setDailyMachineData] = useState<{ name: string; value: number }[]>([]);
-  const [machinePeriod, setMachinePeriod] = useState<'day' | 'month' | 'year'>('day');
+  const [machinePeriod, setMachinePeriod] = useState<'day' | 'month' | 'year' | 'custom'>('day');
+  // Tuỳ chọn: từ ngày – đến ngày (mặc định đầu tháng → ngày đang xem)
+  const [rangeFrom, setRangeFrom] = useState(() => getYesterdayStr().slice(0, 8) + '01');
+  const [rangeTo, setRangeTo] = useState(getYesterdayStr);
+  const [rangeMachines, setRangeMachines] = useState<MachineRow[] | null>(null);
+  const [rangeErr, setRangeErr] = useState('');
+  useEffect(() => {
+    if (machinePeriod !== 'custom' || !rangeFrom || !rangeTo) return;
+    let off = false;
+    setRangeErr('');
+    fetch(`/api/machines-range?from=${rangeFrom}&to=${rangeTo}`).then((r) => r.json())
+      .then((j) => { if (!off) (j.error ? setRangeErr(j.error) : setRangeMachines(j.machines)); })
+      .catch(() => { if (!off) setRangeErr('Không tải được số liệu'); });
+    return () => { off = true; };
+  }, [machinePeriod, rangeFrom, rangeTo]);
   const [yearlyDataMR, setYearlyDataMR] = useState(DEFAULT_YEARLY_DATA);
   const [plantProductionLive, setPlantProductionLive] = useState<any[]>([]);
   const [selectedDate, setSelectedDate] = useState<string>(getYesterdayStr);
@@ -342,6 +356,7 @@ export function DashboardCharts({ idPrefix = '' }: DashboardChartsProps) {
             <p className="text-sm text-slate-500 font-medium">Thời gian vận hành (h) · sản lượng (MWh)</p>
             <p className="text-sm text-slate-500 font-medium mt-1">
               {!liveData?.dailyDate ? 'Dữ liệu ngày hôm qua'
+                : machinePeriod === 'custom' ? `Từ ${vnD(rangeFrom)} đến ${vnD(rangeTo)}`
                 : machinePeriod === 'day' ? `Dữ liệu ngày ${liveData.dailyDate}`
                 : machinePeriod === 'month' ? `Tháng ${liveData.dailyDate.split('/').slice(1).join('/')} (lũy kế đến ngày ${liveData.dailyDate})`
                 : `Năm ${liveData.dailyDate.split('/')[2]} (lũy kế đến ngày ${liveData.dailyDate})`}
@@ -349,7 +364,7 @@ export function DashboardCharts({ idPrefix = '' }: DashboardChartsProps) {
           </div>
           <div className="flex items-center gap-3 flex-wrap">
             <div className="flex rounded-lg border border-slate-200 bg-slate-50 p-0.5" role="group" aria-label="Kỳ số liệu">
-              {([['day', 'Ngày'], ['month', 'Tháng'], ['year', 'Năm']] as const).map(([k, label]) => (
+              {([['day', 'Ngày'], ['month', 'Tháng'], ['year', 'Năm'], ['custom', 'Tuỳ chọn']] as const).map(([k, label]) => (
                 <button key={k} type="button" onClick={() => setMachinePeriod(k)} aria-pressed={machinePeriod === k}
                   className={`px-3 py-1 text-sm font-bold rounded-md transition-colors ${machinePeriod === k ? 'bg-white text-blue-700 shadow-sm' : 'text-slate-500 hover:text-slate-800'}`}>
                   {label}
@@ -358,8 +373,17 @@ export function DashboardCharts({ idPrefix = '' }: DashboardChartsProps) {
             </div>
           <div className="flex items-center gap-2">
             <label htmlFor="machine-date-picker" className="text-xs font-bold text-slate-400  ">
-              {machinePeriod === 'day' ? 'Chọn ngày:' : machinePeriod === 'month' ? 'Chọn tháng:' : 'Chọn năm:'}
+              {machinePeriod === 'day' ? 'Chọn ngày:' : machinePeriod === 'month' ? 'Chọn tháng:' : machinePeriod === 'year' ? 'Chọn năm:' : 'Từ'}
             </label>
+            {machinePeriod === 'custom' && (
+              <>
+                <input type="date" id="machine-date-picker" value={rangeFrom} max={rangeTo} onChange={(e) => e.target.value && setRangeFrom(e.target.value)}
+                  className="bg-slate-50 border border-slate-200 rounded-lg px-3 py-1.5 text-sm font-bold text-slate-700 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 cursor-pointer" />
+                <span className="text-xs font-bold text-slate-400">đến</span>
+                <input type="date" aria-label="Đến ngày" value={rangeTo} min={rangeFrom} max={getYesterdayStr()} onChange={(e) => e.target.value && setRangeTo(e.target.value)}
+                  className="bg-slate-50 border border-slate-200 rounded-lg px-3 py-1.5 text-sm font-bold text-slate-700 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 cursor-pointer" />
+              </>
+            )}
             {machinePeriod === 'month' && (
               <input type="month" id="machine-date-picker" value={selectedDate.slice(0, 7)} max={getYesterdayStr().slice(0, 7)}
                 onChange={(e) => { if (!e.target.value) return; const d = endOfPeriod(e.target.value); setSelectedDate(d); loadData(d); }}
@@ -386,8 +410,9 @@ export function DashboardCharts({ idPrefix = '' }: DashboardChartsProps) {
           </div>
           </div>
         </div>
-        <MachineHoursChart machinePeriod={machinePeriod} selectedDate={selectedDate} idPrefix={idPrefix}
-          src={((machinePeriod === 'month' ? liveData?.monthMachines : machinePeriod === 'year' ? liveData?.yearMachines : null) || dailyMachineData) as MachineRow[]} />
+        {machinePeriod === 'custom' && rangeErr && <p className="w-full text-sm text-rose-600 mb-2">{rangeErr}</p>}
+        <MachineHoursChart machinePeriod={machinePeriod} selectedDate={selectedDate} idPrefix={idPrefix} rangeDays={rangeDaysOf(rangeFrom, rangeTo)}
+          src={((machinePeriod === 'custom' ? rangeMachines || [] : machinePeriod === 'month' ? liveData?.monthMachines : machinePeriod === 'year' ? liveData?.yearMachines : null) || dailyMachineData) as MachineRow[]} />
       </motion.div>
 
       {/* Điện tự dùng (OneDrive EVN: Sản lượng.xlsx, cột H/L) — ngay dưới biểu đồ sản lượng từng tổ máy */}
@@ -406,7 +431,14 @@ export function DashboardCharts({ idPrefix = '' }: DashboardChartsProps) {
 const fmtH = (v: number) => v.toLocaleString('vi-VN', { maximumFractionDigits: 2 });
 
 /** Thanh thời gian vận hành từng tổ máy. Khung hẹp (điện thoại): tổng giờ vận hành ghi dưới tên tổ máy thay vì trục phải. */
-function MachineHoursChart({ src, machinePeriod, selectedDate, idPrefix }: { src: MachineRow[]; machinePeriod: 'day' | 'month' | 'year'; selectedDate: string; idPrefix: string }) {
+const vnD = (iso: string) => (iso ? `${+iso.slice(8, 10)}/${+iso.slice(5, 7)}/${iso.slice(0, 4)}` : '');
+/** Số ngày của khoảng from–to (tính cả hai đầu). */
+const rangeDaysOf = (from: string, to: string) => {
+  const a = Date.parse(`${from}T00:00:00Z`), b = Date.parse(`${to}T00:00:00Z`);
+  return Number.isFinite(a) && Number.isFinite(b) ? Math.abs(b - a) / 86400000 + 1 : 1;
+};
+
+function MachineHoursChart({ src, machinePeriod, selectedDate, idPrefix, rangeDays = 1 }: { src: MachineRow[]; machinePeriod: 'day' | 'month' | 'year' | 'custom'; selectedDate: string; idPrefix: string; rangeDays?: number }) {
   const ref = useRef<HTMLDivElement>(null);
   const [w, setW] = useState(800);
   useEffect(() => {
@@ -421,7 +453,7 @@ function MachineHoursChart({ src, machinePeriod, selectedDate, idPrefix }: { src
   // chia theo tỷ lệ thời gian: phát · vận hành bù · dừng. Sản lượng ghi dưới tên tổ máy.
   const [yy, mm, dd] = selectedDate.split('-').map(Number);
   const dayOfYear = Math.round((Date.UTC(yy, mm - 1, dd) - Date.UTC(yy, 0, 1)) / 86400000) + 1;
-  const period = (machinePeriod === 'day' ? 1 : machinePeriod === 'month' ? dd : dayOfYear) * 24;
+  const period = (machinePeriod === 'custom' ? rangeDays : machinePeriod === 'day' ? 1 : machinePeriod === 'month' ? dd : dayOfYear) * 24;
   const rows = src.map((m) => {
     const gen = m.genHours || 0, sync = m.syncHours || 0;
     const stop = Math.max(0, period - gen - sync);

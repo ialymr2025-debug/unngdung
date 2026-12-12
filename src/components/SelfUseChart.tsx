@@ -75,6 +75,21 @@ export function SelfUseChart({ idPrefix = '' }: { idPrefix?: string }) {
   const [loading, setLoading] = useState(true);
   const [boxRef, width] = useWidth<HTMLDivElement>();
   const RATE_LIMIT = useSelfUseLimit();
+  // Ô "Tuỳ chọn": tổng trong khoảng từ ngày – đến ngày (mặc định đầu tháng có số liệu mới nhất → ngày mới nhất)
+  const [rFrom, setRFrom] = useState('');
+  const [rTo, setRTo] = useState('');
+  const [rTotal, setRTotal] = useState<Row | null>(null);
+  useEffect(() => {
+    if (!rFrom && data?.latestDate) { setRFrom(`${data.latestDate.slice(0, 8)}01`); setRTo(data.latestDate); }
+  }, [data?.latestDate]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (!rFrom || !rTo) return;
+    let off = false;
+    fetch(`/api/self-use-range?from=${rFrom}&to=${rTo}`).then((r) => r.json())
+      .then((j) => { if (!off) setRTotal(j.total || null); })
+      .catch(() => { if (!off) setRTotal(null); });
+    return () => { off = true; };
+  }, [rFrom, rTo]);
 
   useEffect(() => {
     let off = false;
@@ -173,7 +188,7 @@ export function SelfUseChart({ idPrefix = '' }: { idPrefix?: string }) {
       </div>
 
       {/* 3 ô tổng — hiện lần lượt */}
-      <div className="grid grid-cols-1 @lg:grid-cols-2 @3xl:grid-cols-3 gap-3 mb-6">
+      <div className="grid grid-cols-1 @lg:grid-cols-2 @5xl:grid-cols-4 gap-3 mb-6">
         {[
           { key: 'y', title: `Năm ${data?.year ?? ''}`, t: data ? yearT : null },
           { key: 'm', title: `Tháng ${month ?? ''}/${data?.year ?? ''}`, t: data?.daily.length ? monthT : null },
@@ -186,13 +201,25 @@ export function SelfUseChart({ idPrefix = '' }: { idPrefix?: string }) {
               </select>
             ),
           },
+          {
+            key: 'r', title: 'Tuỳ chọn', t: rTotal,
+            picker: (
+              <span className="ml-2 flex flex-wrap items-center gap-1 normal-case tracking-normal">
+                <input type="date" aria-label="Từ ngày" value={rFrom} max={rTo || undefined} onChange={(e) => e.target.value && setRFrom(e.target.value)}
+                  className="px-1 py-0.5 rounded border border-ink-200 text-[11.5px] font-bold text-slate-700 bg-white" />
+                <span className="text-slate-400">–</span>
+                <input type="date" aria-label="Đến ngày" value={rTo} min={rFrom || undefined} onChange={(e) => e.target.value && setRTo(e.target.value)}
+                  className="px-1 py-0.5 rounded border border-ink-200 text-[11.5px] font-bold text-slate-700 bg-white" />
+              </span>
+            ),
+          },
         ].map((b, i) => (
           <motion.div key={b.key}
             initial={reduce ? false : { opacity: 0, y: 14 }}
             whileInView={{ opacity: 1, y: 0 }}
             viewport={{ once: true }}
             transition={{ duration: 0.5, ease: EASE, delay: 0.08 + i * 0.09 }}
-            className={b.key === 'd' ? '@lg:col-span-2 @3xl:col-span-1' : ''}>
+            >
             <TotalBox title={b.title} t={b.t} picker={b.picker} limit={RATE_LIMIT} />
           </motion.div>
         ))}
@@ -312,7 +339,7 @@ function TotalBox({ title, t, picker, limit: RATE_LIMIT }: { title: string; t: R
   const bad = pct !== null && pct > RATE_LIMIT;
   return (
     <div className="h-full rounded-lg border border-ink-100 bg-ink-50/60 px-4 py-3">
-      <div className="flex items-center text-[12px] font-bold uppercase tracking-wider text-brand-700">{title}{picker}</div>
+      <div className="flex flex-wrap items-center gap-y-1 text-[12px] font-bold uppercase tracking-wider text-brand-700">{title}{picker}</div>
       {t ? (
         <>
           <p className="mt-1 text-[22px] font-extrabold text-ink-900 tabular-nums leading-tight">

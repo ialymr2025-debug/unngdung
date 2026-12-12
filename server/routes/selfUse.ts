@@ -111,6 +111,23 @@ export function registerSelfUseRoutes(app: Express) {
     }
   });
 
+  // GET /api/self-use-range?from=YYYY-MM-DD&to=YYYY-MM-DD → tổng tự dùng + sản lượng phát 2 nhà máy trong khoảng
+  app.get('/api/self-use-range', async (req, res) => {
+    res.set('Cache-Control', 'no-store');
+    const RE = /^\d{4}-\d{2}-\d{2}$/;
+    let from = String(req.query.from || ''), to = String(req.query.to || '');
+    if (!RE.test(from) || !RE.test(to)) return res.status(400).json({ error: 'Ngày không hợp lệ' });
+    if (from > to) [from, to] = [to, from];
+    try {
+      const ds = (await loadDays()).filter((d) => d.date >= from && d.date <= to);
+      const s = (k: 'ialy' | 'ialyMR' | 'genIaly' | 'genMR') => r1(ds.reduce((a, d) => a + d[k], 0));
+      res.json({ from, to, days: ds.length, total: ds.length ? { ialy: s('ialy'), ialyMR: s('ialyMR'), genIaly: s('genIaly'), genMR: s('genMR') } : null });
+    } catch (e) {
+      console.error('[self-use-range]', e);
+      res.status(502).json({ error: 'Không đọc được file điện tự dùng' });
+    }
+  });
+
   // GET /api/grid-import?month=2026-10 → điện nhận từ lưới 500kV (kWh): từng ngày của tháng + tổng từng tháng
   app.get('/api/grid-import', async (req, res) => {
     res.set('Cache-Control', 'no-store');

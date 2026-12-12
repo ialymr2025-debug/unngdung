@@ -18,7 +18,7 @@ const C_OVER = '#d92d20';
 const ZERO_ALERT_DAYS = 3;
 // Làm tròn đỉnh trục lên bội số chẵn của bậc 10 (660 → 800, 4,2 → 6) để vạch chia trục là số tròn.
 const niceCeil = (x: number) => { const p = 10 ** Math.floor(Math.log10(x)); return Math.ceil(x / (2 * p)) * 2 * p; };
-const num = (v: number) => v.toLocaleString('vi-VN', { maximumFractionDigits: 2 });
+const num = (v: number) => v.toLocaleString('vi-VN', { maximumFractionDigits: 3 });
 
 type Row = Record<string, unknown> & { over?: WastewaterLimits };
 type Series = (typeof SERIES)[number];
@@ -110,8 +110,8 @@ function SeriesPanel({ s, rows, yearly, limit, noLabels }: { s: Series; rows: Ro
             {/* minPointSize: ngày ghi số 0 vẫn có vạch mỏng để phân biệt với ngày chưa có số liệu */}
             <Bar dataKey={s.key} fill={s.color} radius={[3, 3, 0, 0]} maxBarSize={yearly ? 28 : 14} animationDuration={600} minPointSize={yearly ? 0 : 2}>
               {rows.map((r, i) => <Cell key={i} fill={isOver(r) ? C_OVER : s.color} />)}
-              {!yearly && wide && !noLabels && <LabelList dataKey={s.key} position="top" formatter={(v: unknown) => (v == null ? '' : Number(v).toLocaleString('vi-VN', { maximumFractionDigits: 1 }))} style={{ fill: '#131a26', fontSize: 9, fontWeight: 700 }} />}
-              {yearly && <LabelList dataKey={s.key} position="top" formatter={(v: unknown) => (Number(v) > 0 ? num(Math.round(Number(v))) : '')} style={{ fill: '#131a26', fontSize: 9, fontWeight: 700 }} />}
+              {!yearly && wide && !noLabels && <LabelList dataKey={s.key} position="top" formatter={(v: unknown) => (v == null ? '' : Number(v).toLocaleString('vi-VN', { maximumFractionDigits: 3 }))} style={{ fill: '#131a26', fontSize: 9, fontWeight: 700 }} />}
+              {yearly && <LabelList dataKey={s.key} position="top" formatter={(v: unknown) => (Number(v) > 0 ? num(Number(v)) : '')} style={{ fill: '#131a26', fontSize: 9, fontWeight: 700 }} />}
             </Bar>
           </BarChart>
         </ResponsiveContainer>
@@ -324,7 +324,7 @@ export function WastewaterChart() {
                   filterType === type ? "bg-white text-blue-600 shadow-sm ring-1 ring-slate-100" : "text-slate-400 hover:text-slate-600"
                 )}
               >
-                {type === 'daily' ? 'Ngày' : type === 'monthly' ? 'Tháng' : type === 'yearly' ? 'Năm' : 'Khoảng'}
+                {type === 'daily' ? 'Ngày' : type === 'monthly' ? 'Tháng' : type === 'yearly' ? 'Năm' : 'Tuỳ chọn'}
               </button>
             ))}
           </div>
@@ -453,7 +453,7 @@ export function WastewaterChart() {
                 <div key={t.label} className="p-4 rounded-2xl bg-slate-50 border border-slate-100" style={{ borderTop: `3px solid ${t.color}` }}>
                   <p className="text-[12px] font-semibold text-slate-500">{t.label}</p>
                   <p className="mt-1 whitespace-nowrap text-xl font-black text-ink-900 tracking-tight">
-                    {(t.value || 0).toLocaleString('vi-VN')}
+                    {num(t.value || 0)}
                     <span className="ml-1 text-[12px] font-bold text-slate-500">m³</span>
                   </p>
                 </div>

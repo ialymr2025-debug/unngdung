@@ -244,7 +244,7 @@ export function registerWastewaterRoutes(app: Express) {
       const pick = (arr: Rec[], cur: Date) => {
         if (cur >= today) return null;
         const r = arr.find((i) => isSameDay(i.date, cur) && i.value !== null);
-        return r ? Math.round((r.value as number) * 100) / 100 : null;
+        return r ? Math.round((r.value as number) * 1000) / 1000 : null;
       };
       const daily: { date: string; production: number | null; domestic: number | null; productionMR: number | null }[] = [];
       const daysInMonth = new Date(queryYear, queryMonth, 0).getDate();
@@ -274,25 +274,25 @@ export function registerWastewaterRoutes(app: Express) {
         const sxmrM = dataSXMR.filter(i => i.date.getFullYear() === queryYear && (i.date.getMonth() + 1) === m).reduce((a, c) => a + (c.value || 0), 0);
         monthly.push({ 
           name: `Tháng ${m}`, 
-          production: Math.round(sxM * 100) / 100, 
-          domestic: Math.round(shM * 100) / 100, 
-          productionMR: Math.round(sxmrM * 100) / 100,
+          production: Math.round(sxM * 1000) / 1000, 
+          domestic: Math.round(shM * 1000) / 1000, 
+          productionMR: Math.round(sxmrM * 1000) / 1000,
           over: overDays(m),
         });
       }
 
       const yearlyTotal = {
-        production: Math.round(dataSX.filter(i => i.date.getFullYear() === queryYear).reduce((a, c) => a + (c.value || 0), 0) * 100) / 100,
-        domestic: Math.round(dataSH.filter(i => i.date.getFullYear() === queryYear).reduce((a, c) => a + (c.value || 0), 0) * 100) / 100,
-        productionMR: Math.round(dataSXMR.filter(i => i.date.getFullYear() === queryYear).reduce((a, c) => a + (c.value || 0), 0) * 100) / 100
+        production: Math.round(dataSX.filter(i => i.date.getFullYear() === queryYear).reduce((a, c) => a + (c.value || 0), 0) * 1000) / 1000,
+        domestic: Math.round(dataSH.filter(i => i.date.getFullYear() === queryYear).reduce((a, c) => a + (c.value || 0), 0) * 1000) / 1000,
+        productionMR: Math.round(dataSXMR.filter(i => i.date.getFullYear() === queryYear).reduce((a, c) => a + (c.value || 0), 0) * 1000) / 1000
       };
 
       const finalTargetDate = queryDateStr ? targetDate : latestDateObserved;
 
       const selectedDateData = {
-        production: Math.round((dataSX.find(i => isSameDay(i.date, finalTargetDate))?.value || 0) * 100) / 100,
-        domestic: Math.round((dataSH.find(i => isSameDay(i.date, finalTargetDate))?.value || 0) * 100) / 100,
-        productionMR: Math.round((dataSXMR.find(i => isSameDay(i.date, finalTargetDate))?.value || 0) * 100) / 100,
+        production: Math.round((dataSX.find(i => isSameDay(i.date, finalTargetDate))?.value || 0) * 1000) / 1000,
+        domestic: Math.round((dataSH.find(i => isSameDay(i.date, finalTargetDate))?.value || 0) * 1000) / 1000,
+        productionMR: Math.round((dataSXMR.find(i => isSameDay(i.date, finalTargetDate))?.value || 0) * 1000) / 1000,
         date: `${finalTargetDate.getDate()}/${finalTargetDate.getMonth() + 1}/${finalTargetDate.getFullYear()}`
       };
 
