@@ -2,11 +2,13 @@
 // cột "575M kWhNhan", "SL Ialy kWhNhan", "Tổng SL kWhNhan"). Đơn vị kWh.
 import React, { useEffect, useState } from 'react';
 import { motion } from 'motion/react';
+import { PeriodToggle } from './PeriodToggle';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, LabelList, Legend } from 'recharts';
 
 type Day = { day: number; n575: number | null; ialy: number | null; total: number | null };
 type Month = { month: string; n575: number; ialy: number; total: number; days: number };
-type Data = { month: string | null; months: string[]; daily: Day[]; monthly: Month[]; error?: string };
+type RDay = { date: string; n575: number | null; ialy: number | null; total: number | null };
+type Data = { month: string | null; months: string[]; daily: Day[]; monthly: Month[]; error?: string; range?: RDay[] };
 
 const C_IALY = '#1566b8';
 const C_575 = '#e07d00'; // SL Ialy MR (cột 575M)
@@ -38,19 +40,25 @@ function Tip({ active, payload, title }: { active?: boolean; payload?: { payload
 
 export function GridImportChart() {
   const [month, setMonth] = useState('');
+  const [range, setRange] = useState(false);
+  const [rFrom, setRFrom] = useState('');
+  const [rTo, setRTo] = useState('');
   const [data, setData] = useState<Data | null>(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     let off = false;
     setLoading(true);
-    fetch(`/api/grid-import${month ? `?month=${month}` : ''}`)
+    const q = new URLSearchParams();
+    if (month) q.set('month', month);
+    if (range && rFrom && rTo) { q.set('from', rFrom); q.set('to', rTo); }
+    fetch(`/api/grid-import?${q}`)
       .then((r) => r.json())
-      .then((d: Partial<Data>) => { if (!off) setData({ month: d.month ?? null, months: d.months || [], daily: d.daily || [], monthly: d.monthly || [], error: d.error }); })
+      .then((d: Partial<Data>) => { if (!off) setData({ month: d.month ?? null, months: d.months || [], daily: d.daily || [], monthly: d.monthly || [], error: d.error, range: d.range }); })
       .catch(() => { if (!off) setData({ month: null, months: [], daily: [], monthly: [], error: 'Không tải được dữ liệu' }); })
       .finally(() => { if (!off) setLoading(false); });
     return () => { off = true; };
-  }, [month]);
+  }, [month, range, rFrom, rTo]);
 
   const cur = data?.month || '';
   const daily = data?.daily || [];
@@ -64,8 +72,22 @@ export function GridImportChart() {
   const curM = monthly.find((m) => m.month === cur);
   const lastDay = [...days].reverse().find((d) => d.sum != null);
   const prevM = monthly[monthly.findIndex((m) => m.month === cur) - 1];
+  // Lần đầu bấm Tuỳ chọn: mặc định từ đầu tháng đang xem đến ngày có số liệu mới nhất
+  useEffect(() => {
+    if (range && !rFrom && cur) { const d = lastDay ? lastDay.day : 1; setRFrom(`${cur}-01`); setRTo(`${cur}-${String(d).padStart(2, '0')}`); }
+  }, [range, cur]); // eslint-disable-line react-hooks/exhaustive-deps
+  const rangeRows = (data?.range || []).map((d) => {
+    const row = { day: `${+d.date.slice(8, 10)}/${+d.date.slice(5, 7)}`, n575: d.n575, ialy: d.ialy, total: d.total };
+    return { ...row, sum: totalOf(row) };
+  });
+  const rSum = rangeRows.reduce((a, r) => ({ ialy: a.ialy + (r.ialy || 0), n575: a.n575 + (r.n575 || 0), sum: a.sum + (r.sum || 0) }), { ialy: 0, n575: 0, sum: 0 });
+  const chartDays = range ? rangeRows : days;
 
-  const tiles = [
+  const tiles = range ? [
+    { k: 'Tổng nhận trong khoảng', v: rangeRows.length ? `${fmt(rSum.sum)} kWh` : '–', hint: rFrom && rTo ? `${rFrom.split('-').reverse().join('/')} – ${rTo.split('-').reverse().join('/')}` : '' },
+    { k: 'SL Ialy / SL Ialy MR', v: rangeRows.length ? `${fmt(rSum.ialy)} / ${fmt(rSum.n575)}` : '–', hint: 'kWh, cộng trong khoảng' },
+    { k: 'Số ngày có số liệu', v: String(rangeRows.filter((r) => r.sum != null).length), hint: 'ngày' },
+  ] : [
     { k: 'Tổng nhận trong tháng', v: curM?.sum != null ? `${fmt(curM.sum)} kWh` : '–', hint: lastDay ? `đến ngày ${lastDay.day}/${+cur.slice(5, 7)}` : '' },
     { k: 'SL Ialy / SL Ialy MR', v: curM ? `${fmt(curM.ialy)} / ${fmt(curM.n575)}` : '–', hint: 'kWh, lũy kế tháng' },
     { k: 'Tháng trước', v: prevM?.sum != null ? `${fmt(prevM.sum)} kWh` : '–', hint: prevM ? `tháng ${label(prevM.month)}` : '' },
@@ -84,13 +106,12 @@ export function GridImportChart() {
           <h3 className="text-xl font-black text-slate-900 tracking-tighter leading-none">Sản lượng điện nhận từ lưới 500kV</h3>
           <p className="text-sm text-slate-500 font-medium mt-1">Đơn vị: kWh</p>
         </div>
-        <div className="flex items-center gap-2">
-          <label htmlFor="grid-import-month" className="text-xs font-bold text-slate-400">Chọn tháng:</label>
-          <select id="grid-import-month" value={cur} onChange={(e) => setMonth(e.target.value)} disabled={!data?.months.length}
+        <PeriodToggle range={range} onRange={setRange} from={rFrom} to={rTo} setFrom={setRFrom} setTo={setRTo}>
+          <select id="grid-import-month" aria-label="Chọn tháng" value={cur} onChange={(e) => setMonth(e.target.value)} disabled={!data?.months.length}
             className="bg-slate-50 border border-slate-200 rounded-lg px-3 py-1.5 text-sm font-bold text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500/20 cursor-pointer">
             {(data?.months || []).slice().reverse().map((m) => <option key={m} value={m}>Tháng {label(m)}</option>)}
           </select>
-        </div>
+        </PeriodToggle>
       </div>
 
       {data?.error ? (
@@ -109,18 +130,18 @@ export function GridImportChart() {
             ))}
           </div>
 
-          <p className="text-sm font-bold text-slate-700 mb-2">Từng ngày trong tháng</p>
+          <p className="text-sm font-bold text-slate-700 mb-2">{range ? 'Từng ngày trong khoảng' : 'Từng ngày trong tháng'}</p>
           <div className={`h-[240px] w-full transition-opacity ${loading ? 'opacity-50' : ''}`}>
             <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={days} margin={{ top: 18, right: 8, bottom: 0, left: 0 }}>
+              <BarChart data={chartDays} margin={{ top: 18, right: 8, bottom: 0, left: 0 }}>
                 <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e3e9f1" />
                 <XAxis dataKey="day" tickLine={false} axisLine={false} interval="preserveStartEnd" tick={{ fontSize: 10, fill: '#586476' }} />
                 <YAxis tickLine={false} axisLine={false} width={52} tick={{ fontSize: 11, fill: '#586476' }} tickFormatter={(v) => kShort(v)} />
-                <Tooltip cursor={{ fill: '#f3f6fa' }} content={<Tip title={(d) => `Ngày ${d.day}/${+cur.slice(5, 7)}`} />} />
+                <Tooltip cursor={{ fill: '#f3f6fa' }} content={<Tip title={(d) => (range ? `Ngày ${d.day}` : `Ngày ${d.day}/${+cur.slice(5, 7)}`)} />} />
                 <Legend verticalAlign="top" height={26} iconType="square" wrapperStyle={{ fontSize: 12 }} />
                 <Bar dataKey="ialy" name="SL Ialy" stackId="a" fill={C_IALY} maxBarSize={22} animationDuration={700} />
                 <Bar dataKey="n575" name="SL Ialy MR" stackId="a" fill={C_575} maxBarSize={22} radius={[3, 3, 0, 0]} animationDuration={700}>
-                  <LabelList dataKey="sum" position="top" formatter={(v: unknown) => (v == null ? '' : kShort(Number(v)))} style={{ fill: '#131a26', fontSize: 9.5, fontWeight: 700 }} />
+                  <LabelList dataKey="sum" position="top" formatter={(v: unknown) => (v == null || chartDays.length > 40 ? '' : kShort(Number(v)))} style={{ fill: '#131a26', fontSize: 9.5, fontWeight: 700 }} />
                 </Bar>
               </BarChart>
             </ResponsiveContainer>

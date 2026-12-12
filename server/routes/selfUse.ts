@@ -150,6 +150,15 @@ export function registerSelfUseRoutes(app: Express) {
           const ds = days.filter((d) => d.date.startsWith(m));
           return { month: m, n575: sum(ds, 'recv575'), ialy: sum(ds, 'recvIaly'), total: sum(ds, 'recvTotal'), days: ds.length };
         }),
+        // Tuỳ chọn (?from&to): từng ngày trong khoảng
+        range: (() => {
+          const RE = /^\d{4}-\d{2}-\d{2}$/;
+          let from = String(req.query.from || ''), to = String(req.query.to || '');
+          if (!RE.test(from) || !RE.test(to)) return undefined;
+          if (from > to) [from, to] = [to, from];
+          return days.filter((d) => d.date >= from && d.date <= to).slice(-400)
+            .map((d) => ({ date: d.date, n575: d.recv575, ialy: d.recvIaly, total: d.recvTotal }));
+        })(),
       });
     } catch (e) {
       console.error('[grid-import]', e);

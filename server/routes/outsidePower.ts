@@ -113,7 +113,12 @@ export function registerOutsidePowerRoutes(app: Express) {
       const months = [...new Set(daily.map((d) => d.date.slice(0, 7)))];
       const want = String(req.query.month || '');
       const month = months.includes(want) ? want : months[months.length - 1] || null;
-      res.json({ month, months, daily: month ? daily.filter((d) => d.date.startsWith(month)) : [], monthly: monthly.slice(-13), ignored });
+      // Tuỳ chọn (?from=YYYY-MM-DD&to=YYYY-MM-DD): từng ngày trong khoảng
+      const RE = /^\d{4}-\d{2}-\d{2}$/;
+      let from = String(req.query.from || ''), to = String(req.query.to || '');
+      if (from > to) [from, to] = [to, from];
+      const range = RE.test(from) && RE.test(to) ? daily.filter((d) => d.date >= from && d.date <= to).slice(-400) : undefined;
+      res.json({ month, months, daily: month ? daily.filter((d) => d.date.startsWith(month)) : [], monthly: monthly.slice(-13), ignored, range });
     } catch (e) {
       console.error('[outside-power]', e);
       res.status(502).json({ error: 'Không đọc được file Tự dùng mua ngoài' });
