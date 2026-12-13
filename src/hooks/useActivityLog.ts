@@ -15,6 +15,26 @@ const hostOf = (url: string) => { try { return new URL(url).hostname.toLowerCase
 const openNewTab = (url: string) => window.open(url, '_blank', 'noopener,noreferrer');
 
 /**
+ * Mở tab mới NGAY lúc bấm (trình duyệt chỉ cho mở tab trong lúc người dùng vừa bấm; đợi máy chủ trả lời
+ * xong mới mở thì bị chặn hoặc trễ), hiện "Đang mở…", rồi go(url) chuyển tab sang trang đích.
+ * Không mở được tab (bị chặn) thì go() mở theo cách thường.
+ */
+function openPendingTab(title: string) {
+  const w = window.open('', '_blank');
+  if (w) {
+    try {
+      w.opener = null; // trang đích không điều khiển ngược được tab này
+      w.document.title = title;
+      w.document.body.innerHTML = '<div style="font:15px system-ui,sans-serif;color:#586476;display:flex;align-items:center;justify-content:center;height:90vh">Đang mở ' + title + '…</div>';
+    } catch { /* không ghi được nội dung tạm thì thôi */ }
+  }
+  return (url: string) => {
+    if (w && !w.closed) w.location.replace(url);
+    else openNewTab(url);
+  };
+}
+
+/**
  * Trả về logActivity(action, details). Kèm theo:
  *  - tự ghi "Đăng nhập" (khi markFreshLogin() được gọi trước đó) hoặc "Truy cập" (khôi phục phiên);
  *  - bắt mọi <a target="_blank"> trong app: SSO sang app Soát lỗi / Lịch trực ca, còn lại ghi "Xem file".
@@ -96,16 +116,17 @@ export function useActivityLog(user: AppUser | null) {
       // SSO sang app Lịch trực ca: xin URL đăng nhập một lần từ máy chủ.
       if (a.getAttribute('href') === 'sso:ltc' || LTC_HOST.test(linkHost)) {
         e.preventDefault(); // không stopPropagation: để onClick của mục vẫn ghi "Đề xuất"
+        const go = openPendingTab('Lịch trực ca');
         try {
           const r = await fetch('/api/sso/ltc');
           const data = await r.json();
-          if (data.ok && data.url) { openNewTab(data.url); return; }
+          if (data.ok && data.url) { go(data.url); return; }
           // Vẫn mở được trang nhưng phải đăng nhập tay; in lý do để biết SSO hỏng ở đâu.
           console.error('SSO ltc thất bại:', data.error || `HTTP ${r.status}`);
         } catch (err) {
           console.error('SSO ltc không gọi được:', err);
         }
-        openNewTab(LTC_FALLBACK_URL);
+        go(LTC_FALLBACK_URL);
         return;
       }
 
