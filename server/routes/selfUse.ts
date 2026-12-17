@@ -17,13 +17,15 @@ const COL_GEN_IALY = 6, COL_GEN_MR = 10; // G, K: sản lượng phát cả nhà
 const CACHE_MS = 2 * 60_000;
 
 // units: sản lượng phát từng tổ máy H1..H6 (cột C–F, I–J)
-// recv*: điện nhận từ lưới 500kV (kWh) — cột "575M kWhNhan", "SL Ialy kWhNhan", "Tổng SL kWhNhan"; null = ô trống.
+// recv*: điện nhận từ lưới 500kV (kWh) — 575M kWhNhan (N); SL Ialy = C51 + C52 kWhNhan (R + V); Tổng SL kWhNhan (Z); null = ô trống.
 export type Day = { date: string; ialy: number; ialyMR: number; genIaly: number; genMR: number; units: number[];
   recv575: number | null; recvIaly: number | null; recvTotal: number | null };
-// Tìm cột theo tiêu đề (dòng 1); không thấy thì dùng vị trí mặc định N, Y, Z.
+// Tìm cột theo tiêu đề (dòng 1); không thấy thì dùng vị trí mặc định N, R, V, Z.
 const RECV_COLS = [
   { key: 'recv575', re: /^575M\s*kWh\s*Nhan$/i, def: 13 },
-  { key: 'recvIaly', re: /^SL\s*Ialy\s*kWh\s*Nhan$/i, def: 24 },
+  // SL Ialy = C51 kWhNhan (cột R) + C52 kWhNhan (cột V)
+  { key: 'recvC51', re: /^C51\s*kWh\s*Nhan$/i, def: 17 },
+  { key: 'recvC52', re: /^C52\s*kWh\s*Nhan$/i, def: 21 },
   { key: 'recvTotal', re: /^T[ổo]ng\s*SL\s*kWh\s*Nhan$/i, def: 25 },
 ] as const;
 const COL_UNITS = [2, 3, 4, 5, 8, 9];
@@ -34,6 +36,8 @@ const numOrNull = (v: unknown) => {
   const n = typeof v === 'number' ? v : parseFloat(String(v).replace(/\s/g, '').replace(',', '.'));
   return Number.isFinite(n) ? n : null;
 };
+/** Cộng các ô có số; cả hai trống thì null (chưa có số liệu). */
+const sumOrNull = (...vs: (number | null)[]) => (vs.every((v) => v == null) ? null : vs.reduce<number>((t, v) => t + (v || 0), 0));
 const num = (v: unknown) => {
   const n = typeof v === 'number' ? v : parseFloat(String(v ?? '').replace(',', '.'));
   return Number.isFinite(n) ? n : 0;
@@ -77,7 +81,7 @@ export async function loadDays(): Promise<Day[]> {
     // Ngày chưa tới (gõ nhầm năm, đảo ngày/tháng) thì bỏ qua để tháng/ngày mới nhất không bị lệch.
     if (date > todayStr) { console.warn('[self-use] bỏ qua dòng có ngày chưa tới:', date); continue; }
     byDate.set(date, { date, ialy: num(r[COL_IALY]), ialyMR: num(r[COL_MR]), genIaly: num(r[COL_GEN_IALY]), genMR: num(r[COL_GEN_MR]), units: COL_UNITS.map((c) => num(r[c])),
-      recv575: numOrNull(r[col.recv575]), recvIaly: numOrNull(r[col.recvIaly]), recvTotal: numOrNull(r[col.recvTotal]) }); // dòng sau ghi đè (bản cập nhật mới hơn)
+      recv575: numOrNull(r[col.recv575]), recvIaly: sumOrNull(numOrNull(r[col.recvC51]), numOrNull(r[col.recvC52])), recvTotal: numOrNull(r[col.recvTotal]) }); // dòng sau ghi đè (bản cập nhật mới hơn)
   }
   const days = [...byDate.values()].sort((a, b) => a.date.localeCompare(b.date));
   cache = { at: Date.now(), days };
