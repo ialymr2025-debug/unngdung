@@ -11,6 +11,7 @@ import { WastewaterChart } from '../WastewaterChart';
 import EquipmentDefectsDashboard from '../EquipmentDefectsDashboard';
 import { PmisDefectsBoard } from '../PmisDefectsBoard';
 import { HseDashboard } from '../HseDashboard';
+import { HydrologyDashboard } from '../HydrologyDashboard';
 
 import { DASHBOARD_SUB_TABS, type DashboardSubTab } from './tabs';
 
@@ -125,6 +126,10 @@ export function DashboardView({ subTab, onSubTabChange }: { subTab: DashboardSub
         ) : subTab === 'hse' ? (
           <motion.div key="db-hse" initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
             <HseDashboard />
+          </motion.div>
+        ) : subTab === 'hydro' ? (
+          <motion.div key="db-hydro" initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
+            <HydrologyDashboard />
           </motion.div>
         ) : subTab === 'pmis-defects' ? (
           <motion.div key="db-pmis" initial={{ opacity: 0 }} animate={{ opacity: 1 }}>

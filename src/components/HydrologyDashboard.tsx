@@ -1,0 +1,299 @@
+// Thủy văn hồ Ialy — đọc /api/hydrology (file Thủy văn.xlsx, thư mục "thông số tự động" trên OneDrive EVN).
+// Ô số lần đo mới nhất; mực nước thượng lưu so với quy trình (dải MIN–MAX); lưu lượng về / ra; bảng từng lần đo.
+import { useEffect, useMemo, useState } from 'react';
+import { ComposedChart, Area, Line, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
+import { Waves, RefreshCw, ArrowUp, ArrowDown, Minus } from 'lucide-react';
+import { cn } from '../lib/utils';
+
+type Row = {
+  t: string; mntl: number | null; mnhl: number | null; mnqt: number | null; mnMin: number | null; mnMax: number | null;
+  qve: number | null; qmay: number | null; qxa: number | null; qra: number | null; cua: number | null;
+  dt: number | null; dtqt: number | null; dctt: number | null;
+};
+type Data = { from: string; to: string; rows: Row[]; latest: Row | null; prevDay: Row | null; first: string | null; last: string | null; error?: string };
+
+const C_REAL = '#1566b8', C_QT = '#e07d00', C_BAND = '#15803d', C_IN = '#1566b8', C_RUN = '#e07d00', C_SPILL = '#d92d20';
+// Cách MIN/MAX dưới mức này (m) thì cảnh báo vàng
+const NEAR_M = 0.3;
+const f = (v: number | null | undefined, d = 2) => (v == null ? '–' : v.toLocaleString('vi-VN', { maximumFractionDigits: d }));
+const vnDate = (iso: string) => `${+iso.slice(8, 10)}/${+iso.slice(5, 7)}/${iso.slice(0, 4)}`;
+const isoAdd = (iso: string, days: number) => { const d = new Date(`${iso}T00:00:00Z`); d.setUTCDate(d.getUTCDate() + days); return d.toISOString().slice(0, 10); };
+const avg = (xs: (number | null)[]) => { const v = xs.filter((x): x is number => x != null); return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null; };
+
+type Level = 'ok' | 'near' | 'out';
+function levelOf(r: Row | null): Level {
+  if (!r || r.mntl == null) return 'ok';
+  if ((r.mnMax != null && r.mntl > r.mnMax) || (r.mnMin != null && r.mntl < r.mnMin)) return 'out';
+  if ((r.mnMax != null && r.mnMax - r.mntl < NEAR_M) || (r.mnMin != null && r.mntl - r.mnMin < NEAR_M)) return 'near';
+  return 'ok';
+}
+const LEVEL_CLS: Record<Level, string> = {
+  ok: 'bg-emerald-50 border-emerald-200 text-emerald-800',
+  near: 'bg-amber-50 border-amber-200 text-amber-800',
+  out: 'bg-rose-50 border-rose-200 text-rose-800',
+};
+
+const PRESETS = [
+  { k: '1', label: '24 giờ', days: 2 },
+  { k: '7', label: '7 ngày', days: 7 },
+  { k: '30', label: '30 ngày', days: 30 },
+  { k: 'm', label: 'Tháng này', days: 0 },
+  { k: 'c', label: 'Tuỳ chọn', days: -1 },
+] as const;
+
+export function HydrologyDashboard() {
+  const [preset, setPreset] = useState<(typeof PRESETS)[number]['k']>('1');
+  const [from, setFrom] = useState('');
+  const [to, setTo] = useState('');
+  const [data, setData] = useState<Data | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [tick, setTick] = useState(0);
+
+  useEffect(() => {
+    let off = false;
+    setLoading(true);
+    const q = from && to ? `?from=${from}&to=${to}` : '';
+    fetch(`/api/hydrology${q}`).then((r) => r.json())
+      .then((d: Data) => {
+        if (off) return;
+        setData(d);
+        // Lần đầu: đặt khoảng theo nút đang chọn, tính lùi từ ngày có số liệu mới nhất
+        if (!from && d.last) applyPreset(preset, d.last);
+      })
+      .catch(() => { if (!off) setData({ from: '', to: '', rows: [], latest: null, prevDay: null, first: null, last: null, error: 'Không tải được dữ liệu' }); })
+      .finally(() => { if (!off) setLoading(false); });
+    return () => { off = true; };
+  }, [from, to, tick]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  function applyPreset(k: (typeof PRESETS)[number]['k'], last = data?.last) {
+    setPreset(k);
+    if (!last || k === 'c') return;
+    const p = PRESETS.find((x) => x.k === k)!;
+    setTo(last);
+    setFrom(k === 'm' ? `${last.slice(0, 8)}01` : isoAdd(last, -(p.days - 1)));
+  }
+
+  const allRows = data?.rows || [];
+  // Nút "24 giờ": chỉ giữ 24 giờ tính lùi từ lần đo mới nhất
+  const rows = useMemo(() => {
+    if (preset !== '1' || !allRows.length) return allRows;
+    const lastT = Date.parse(`${allRows[allRows.length - 1].t}:00Z`);
+    return allRows.filter((r) => lastT - Date.parse(`${r.t}:00Z`) < 24 * 3600_000);
+  }, [allRows, preset]);
+  const days = from && to ? (Date.parse(to) - Date.parse(from)) / 86400000 + 1 : 1;
+  const hourly = days <= 3;
+  // Khoảng ngắn: từng lần đo; khoảng dài: mỗi ngày một điểm (mực nước lần đo cuối ngày, lưu lượng trung bình ngày)
+  const series = useMemo(() => {
+    const out = hourly ? rows.map((r) => ({ ...r, label: `${r.t.slice(11, 16)} ${+r.t.slice(8, 10)}/${+r.t.slice(5, 7)}` })) : (() => {
+      const m = new Map<string, Row[]>();
+      for (const r of rows) { const d = r.t.slice(0, 10); if (!m.has(d)) m.set(d, []); m.get(d)!.push(r); }
+      return [...m].map(([d, rs]) => {
+        const lastR = rs[rs.length - 1];
+        return { ...lastR, qve: avg(rs.map((r) => r.qve)), qmay: avg(rs.map((r) => r.qmay)), qxa: avg(rs.map((r) => r.qxa)), qra: avg(rs.map((r) => r.qra)),
+          cua: Math.max(0, ...rs.map((r) => r.cua || 0)), label: `${+d.slice(8, 10)}/${+d.slice(5, 7)}` };
+      });
+    })();
+    // Dải MIN–MAX vẽ bằng 2 vùng chồng: phần dưới trong suốt (đến MIN), phần trên = MAX − MIN
+    return out.map((r) => ({ ...r, bandBase: r.mnMin, band: r.mnMax != null && r.mnMin != null ? r.mnMax - r.mnMin : null }));
+  }, [rows, hourly]);
+
+  // Trục mực nước: ôm sát số liệu thực tế + quy trình, không kéo xuống tận MIN rất thấp (vd 490 m)
+  const lvVals = series.flatMap((r) => [r.mntl, r.mnqt]).filter((v): v is number => v != null);
+  const lvMax = Math.max(...series.map((r) => r.mnMax ?? -Infinity), ...lvVals);
+  const yMin = lvVals.length ? Math.floor((Math.min(...lvVals) - 1) * 2) / 2 : 'auto';
+  const yMax = lvVals.length ? Math.ceil((Math.min(lvMax, Math.max(...lvVals) + 2) + 0.3) * 2) / 2 : 'auto';
+
+  const L = data?.latest || null;
+  const P = data?.prevDay || null;
+  const lv = levelOf(L);
+  const dMntl = L?.mntl != null && P?.mntl != null ? L.mntl - P.mntl : null;
+  const dev = L?.mntl != null && L?.mnqt != null ? L.mntl - L.mnqt : null;
+  const filling = L?.qve != null && L?.qra != null ? L.qve - L.qra : null;
+  const spillRows = rows.filter((r) => (r.qxa || 0) > 0).length;
+
+  const tableRows = [...rows].reverse().slice(0, 300);
+  const tick10 = { fontSize: 10.5, fill: '#586476' };
+
+  return (
+    <div className="space-y-5">
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h2 className="text-xl font-black text-slate-900 tracking-tighter flex items-center gap-2"><Waves size={20} className="text-brand-600 shrink-0" />Thủy văn hồ Ialy</h2>
+          <p className="text-[13px] text-slate-500 mt-0.5">{L ? `Lần đo mới nhất ${L.t.slice(11, 16)} ngày ${vnDate(L.t)}` : 'Đang tải…'}</p>
+        </div>
+        <button onClick={() => setTick((t) => t + 1)} className="flex items-center gap-2 px-3 py-2 rounded-md border border-ink-200 bg-white text-[13px] font-semibold text-ink-600 hover:bg-ink-50">
+          <RefreshCw size={14} className={loading ? 'animate-spin' : ''} /> Làm mới
+        </button>
+      </div>
+
+      {data?.error ? <p className="p-6 text-center text-sm text-rose-700 bg-rose-50 rounded-lg border border-rose-200">{data.error}</p> : <>
+        {/* Ô số lần đo mới nhất */}
+        <div className="grid grid-cols-1 @lg:grid-cols-2 @4xl:grid-cols-4 gap-3">
+          <div className="rounded-lg border border-ink-200 bg-white px-4 py-3">
+            <p className="text-xs font-bold text-slate-500">Mực nước thượng lưu</p>
+            <p className="text-2xl font-black text-slate-900 mt-1 tabular-nums">{f(L?.mntl)} <span className="text-sm font-bold text-slate-400">m</span></p>
+            <p className={cn('text-xs font-semibold flex items-center gap-1', dMntl == null ? 'text-slate-400' : dMntl > 0 ? 'text-emerald-700' : dMntl < 0 ? 'text-rose-700' : 'text-slate-500')}>
+              {dMntl == null ? 'Chưa có số cùng giờ hôm qua' : <>{dMntl > 0 ? <ArrowUp size={13} /> : dMntl < 0 ? <ArrowDown size={13} /> : <Minus size={13} />}{dMntl > 0 ? '+' : ''}{f(dMntl, 3)} m so với cùng giờ hôm qua</>}
+            </p>
+          </div>
+          <div className={cn('rounded-lg border px-4 py-3', LEVEL_CLS[lv])}>
+            <p className="text-xs font-bold">So với quy trình {f(L?.mnqt)} m</p>
+            <p className="text-2xl font-black mt-1 tabular-nums">{dev == null ? '–' : `${dev > 0 ? '+' : ''}${f(dev)} m`}</p>
+            <p className="text-xs font-semibold">
+              {lv === 'out' ? '⚠ Ngoài giới hạn ' : lv === 'near' ? '⚠ Sát giới hạn · ' : ''}
+              MIN {f(L?.mnMin)} · MAX {f(L?.mnMax)}
+              {L?.mntl != null && L?.mnMax != null && L.mntl <= L.mnMax ? ` · còn ${f(L.mnMax - L.mntl)} m tới MAX` : ''}
+            </p>
+          </div>
+          <div className="rounded-lg border border-ink-200 bg-white px-4 py-3">
+            <p className="text-xs font-bold text-slate-500">Q về hồ / Q ra</p>
+            <p className="text-2xl font-black text-slate-900 mt-1 tabular-nums">{f(L?.qve, 0)} / {f(L?.qra, 0)} <span className="text-sm font-bold text-slate-400">m³/s</span></p>
+            <p className={cn('text-xs font-semibold', filling == null ? 'text-slate-400' : filling > 0 ? 'text-emerald-700' : filling < 0 ? 'text-amber-700' : 'text-slate-500')}>
+              {filling == null ? '–' : filling > 0 ? 'Hồ đang tích nước' : filling < 0 ? 'Hồ đang hạ nước' : 'Về bằng ra'}
+              {L ? ` · chạy máy ${f(L.qmay, 0)}, xả ${f(L.qxa, 0)}` : ''}
+            </p>
+          </div>
+          <div className="rounded-lg border border-ink-200 bg-white px-4 py-3">
+            <p className="text-xs font-bold text-slate-500">Dung tích hữu ích</p>
+            <p className="text-2xl font-black text-slate-900 mt-1 tabular-nums">{f(L?.dt, 1)} <span className="text-sm font-bold text-slate-400">tr.m³</span></p>
+            <p className="text-xs font-semibold text-slate-500">Quy trình {f(L?.dtqt, 1)} · hạ lưu {f(L?.mnhl)} m · cửa xả mặt {f(L?.cua, 0)}</p>
+          </div>
+        </div>
+
+        {/* Chọn khoảng thời gian */}
+        <div className="flex flex-wrap items-center gap-2">
+          {PRESETS.map((p) => (
+            <button key={p.k} onClick={() => applyPreset(p.k)}
+              className={cn('px-3.5 py-1.5 rounded-full border text-[13px] font-bold transition-colors',
+                preset === p.k ? 'bg-brand-600 border-brand-600 text-white' : 'bg-white border-ink-200 text-ink-600 hover:border-brand-400')}>{p.label}</button>
+          ))}
+          <span className="flex items-center gap-1.5 text-[13px] text-slate-500 ml-1">
+            Từ <input type="date" value={from} min={data?.first || undefined} max={to || undefined} onChange={(e) => { if (e.target.value) { setPreset('c'); setFrom(e.target.value); } }}
+              className="px-2 py-1 rounded-md border border-ink-200 bg-white text-[13px] font-semibold text-slate-700" />
+            đến <input type="date" value={to} min={from || undefined} max={data?.last || undefined} onChange={(e) => { if (e.target.value) { setPreset('c'); setTo(e.target.value); } }}
+              className="px-2 py-1 rounded-md border border-ink-200 bg-white text-[13px] font-semibold text-slate-700" />
+          </span>
+          {spillRows > 0 && <span className="ml-auto px-2.5 py-1 rounded-full bg-rose-50 text-rose-700 text-[12px] font-bold">⚠ {spillRows} lần đo có xả tràn</span>}
+        </div>
+
+        {/* Mực nước thượng lưu so với quy trình */}
+        <div className={cn('bg-white rounded-lg border border-ink-200 p-4 sm:p-5 transition-opacity', loading && 'opacity-60')}>
+          <div className="flex flex-wrap items-baseline justify-between gap-2 mb-2">
+            <h3 className="text-[16px] font-bold text-slate-900">Mực nước thượng lưu so với quy trình (m)</h3>
+            <p className="text-[12px] text-slate-500">{hourly ? 'Từng lần đo' : 'Mỗi ngày lấy lần đo cuối ngày'}</p>
+          </div>
+          <div className="flex flex-wrap gap-x-4 gap-y-1 text-[12px] font-semibold text-slate-600 mb-1">
+            <span className="flex items-center gap-1.5"><i className="w-4 h-0.5" style={{ background: C_REAL }} />Thực tế</span>
+            <span className="flex items-center gap-1.5"><i className="w-4 border-t-2 border-dashed" style={{ borderColor: C_QT }} />Theo quy trình</span>
+            <span className="flex items-center gap-1.5"><i className="w-3 h-2.5 rounded-sm" style={{ background: C_BAND, opacity: 0.15 }} />Dải MIN–MAX cho phép</span>
+          </div>
+          <div className="h-[280px]">
+            <ResponsiveContainer width="100%" height="100%">
+              <ComposedChart data={series} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
+                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e3e9f1" />
+                <XAxis dataKey="label" tick={tick10} tickLine={false} axisLine={false} interval="preserveStartEnd" minTickGap={16} />
+                <YAxis domain={[yMin, yMax]} allowDataOverflow tick={tick10} tickLine={false} axisLine={false} width={46} tickFormatter={(v) => f(Number(v), 1)} />
+                <Tooltip content={<LevelTip />} />
+                <Area dataKey="bandBase" stackId="b" stroke="none" fill="transparent" isAnimationActive={false} type="stepAfter" />
+                <Area dataKey="band" stackId="b" stroke={C_BAND} strokeOpacity={0.35} fill={C_BAND} fillOpacity={0.12} isAnimationActive={false} type="stepAfter" />
+                <Line dataKey="mnqt" stroke={C_QT} strokeWidth={2} strokeDasharray="6 4" dot={false} type="stepAfter" isAnimationActive={false} />
+                <Line dataKey="mntl" stroke={C_REAL} strokeWidth={2.2} dot={false} activeDot={{ r: 4 }} type="monotone" />
+              </ComposedChart>
+            </ResponsiveContainer>
+          </div>
+        </div>
+
+        {/* Lưu lượng */}
+        <div className={cn('bg-white rounded-lg border border-ink-200 p-4 sm:p-5 transition-opacity', loading && 'opacity-60')}>
+          <div className="flex flex-wrap items-baseline justify-between gap-2 mb-2">
+            <h3 className="text-[16px] font-bold text-slate-900">Lưu lượng về hồ và ra (m³/s)</h3>
+            <p className="text-[12px] text-slate-500">{hourly ? 'Từng lần đo' : 'Trung bình ngày'}</p>
+          </div>
+          <div className="flex flex-wrap gap-x-4 gap-y-1 text-[12px] font-semibold text-slate-600 mb-1">
+            <span className="flex items-center gap-1.5"><i className="w-3 h-3 rounded-sm" style={{ background: C_IN }} />Về hồ</span>
+            <span className="flex items-center gap-1.5"><i className="w-3 h-3 rounded-sm" style={{ background: C_RUN }} />Chạy máy</span>
+            <span className="flex items-center gap-1.5"><i className="w-3 h-3 rounded-sm" style={{ background: C_SPILL }} />Xả tràn</span>
+          </div>
+          <div className="h-[230px]">
+            <ResponsiveContainer width="100%" height="100%">
+              <ComposedChart data={series} margin={{ top: 8, right: 8, left: 0, bottom: 0 }} barGap={1} barCategoryGap="18%">
+                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e3e9f1" />
+                <XAxis dataKey="label" tick={tick10} tickLine={false} axisLine={false} interval="preserveStartEnd" minTickGap={16} />
+                <YAxis tick={tick10} tickLine={false} axisLine={false} width={46} tickFormatter={(v) => f(Number(v), 0)} />
+                <Tooltip content={<FlowTip />} cursor={{ fill: '#f3f6fa' }} />
+                <Bar dataKey="qve" stackId="ve" fill={C_IN} radius={[3, 3, 0, 0]} maxBarSize={16} />
+                <Bar dataKey="qmay" stackId="ra" fill={C_RUN} maxBarSize={16} />
+                <Bar dataKey="qxa" stackId="ra" fill={C_SPILL} radius={[3, 3, 0, 0]} maxBarSize={16} />
+              </ComposedChart>
+            </ResponsiveContainer>
+          </div>
+        </div>
+
+        {/* Bảng từng lần đo */}
+        <div className="bg-white rounded-lg border border-ink-200 overflow-hidden">
+          <h3 className="px-4 sm:px-5 py-3 text-[16px] font-bold text-slate-900">Số liệu từng lần đo {rows.length > 300 && <span className="text-[12px] font-medium text-slate-500">(300 lần đo gần nhất)</span>}</h3>
+          <div className="overflow-x-auto max-h-[420px]">
+            <table className="w-full text-[12.5px] whitespace-nowrap">
+              <thead className="sticky top-0 bg-ink-50 text-[11.5px] text-slate-500">
+                <tr>
+                  {['Thời gian', 'MN thượng lưu', 'MN quy trình', 'Chênh lệch', 'MN hạ lưu', 'Q về', 'Q chạy máy', 'Q xả', 'Cửa xả', 'Dung tích HI'].map((h, i) => (
+                    <th key={h} className={cn('px-3 py-2 font-semibold', i ? 'text-right' : 'text-left')}>{h}</th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-ink-100">
+                {tableRows.map((r) => {
+                  const lvr = levelOf(r);
+                  const d = r.mntl != null && r.mnqt != null ? r.mntl - r.mnqt : null;
+                  const spill = (r.qxa || 0) > 0;
+                  return (
+                    <tr key={r.t} className={cn(lvr === 'out' || spill ? 'bg-rose-50/70' : lvr === 'near' ? 'bg-amber-50/60' : '')}>
+                      <td className="px-3 py-1.5 tabular-nums">{r.t.slice(11, 16)} {vnDate(r.t)}</td>
+                      <td className="px-3 py-1.5 text-right tabular-nums font-semibold">{f(r.mntl, 3)}</td>
+                      <td className="px-3 py-1.5 text-right tabular-nums">{f(r.mnqt)}</td>
+                      <td className={cn('px-3 py-1.5 text-right tabular-nums', d != null && d < 0 ? 'text-rose-700' : 'text-slate-700')}>{d == null ? '–' : `${d > 0 ? '+' : ''}${f(d)}`}</td>
+                      <td className="px-3 py-1.5 text-right tabular-nums">{f(r.mnhl)}</td>
+                      <td className="px-3 py-1.5 text-right tabular-nums">{f(r.qve, 0)}</td>
+                      <td className="px-3 py-1.5 text-right tabular-nums">{f(r.qmay, 0)}</td>
+                      <td className={cn('px-3 py-1.5 text-right tabular-nums', spill && 'text-rose-700 font-bold')}>{f(r.qxa, 0)}</td>
+                      <td className="px-3 py-1.5 text-right tabular-nums">{f(r.cua, 0)}</td>
+                      <td className="px-3 py-1.5 text-right tabular-nums">{f(r.dt, 1)}</td>
+                    </tr>
+                  );
+                })}
+                {!tableRows.length && <tr><td colSpan={10} className="px-4 py-8 text-center text-slate-400">Không có số liệu trong khoảng này.</td></tr>}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </>}
+    </div>
+  );
+}
+
+type TipP = { active?: boolean; payload?: { payload: Row & { label: string } }[] };
+function LevelTip({ active, payload }: TipP) {
+  const r = active && payload?.[0]?.payload;
+  if (!r) return null;
+  const d = r.mntl != null && r.mnqt != null ? r.mntl - r.mnqt : null;
+  return (
+    <div className="rounded-xl border border-ink-200 bg-white px-3 py-2 text-[13px] shadow-lg">
+      <p className="font-bold text-slate-900">{r.label}</p>
+      <p className="text-slate-600">Thực tế: <b className="text-slate-900">{f(r.mntl, 3)} m</b></p>
+      <p className="text-slate-600">Quy trình: <b className="text-slate-900">{f(r.mnqt)} m</b>{d != null && <span className={d < 0 ? 'text-rose-700' : 'text-slate-500'}> ({d > 0 ? '+' : ''}{f(d)})</span>}</p>
+      <p className="text-slate-500">MIN {f(r.mnMin)} · MAX {f(r.mnMax)}</p>
+    </div>
+  );
+}
+function FlowTip({ active, payload }: TipP) {
+  const r = active && payload?.[0]?.payload;
+  if (!r) return null;
+  return (
+    <div className="rounded-xl border border-ink-200 bg-white px-3 py-2 text-[13px] shadow-lg">
+      <p className="font-bold text-slate-900">{r.label}</p>
+      <p className="text-slate-600">Về hồ: <b className="text-slate-900">{f(r.qve, 0)} m³/s</b></p>
+      <p className="text-slate-600">Chạy máy: <b className="text-slate-900">{f(r.qmay, 0)}</b> · Xả: <b className={(r.qxa || 0) > 0 ? 'text-rose-700' : 'text-slate-900'}>{f(r.qxa, 0)}</b> m³/s</p>
+      <p className="text-slate-500">Tổng ra {f((r.qmay || 0) + (r.qxa || 0), 0)} m³/s{(r.cua || 0) > 0 ? ` · ${f(r.cua, 0)} cửa xả` : ''}</p>
+    </div>
+  );
+}
