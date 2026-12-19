@@ -146,11 +146,11 @@ export function HydrologyDashboard() {
             </p>
           </div>
           <div className="rounded-lg border border-ink-200 bg-white px-4 py-3">
-            <p className="text-xs font-bold text-slate-500">Q về hồ / Q ra</p>
+            <p className="text-xs font-bold text-slate-500">Q về hồ / Tổng xả</p>
             <p className="text-2xl font-black text-slate-900 mt-1 tabular-nums">{f(L?.qve, 0)} / {f(L?.qra, 0)} <span className="text-sm font-bold text-slate-400">m³/s</span></p>
             <p className={cn('text-xs font-semibold', filling == null ? 'text-slate-400' : filling > 0 ? 'text-emerald-700' : filling < 0 ? 'text-amber-700' : 'text-slate-500')}>
-              {filling == null ? '–' : filling > 0 ? 'Hồ đang tích nước' : filling < 0 ? 'Hồ đang hạ nước' : 'Về bằng ra'}
-              {L ? ` · chạy máy ${f(L.qmay, 0)}, xả ${f(L.qxa, 0)}` : ''}
+              {filling == null ? '–' : filling > 0 ? 'Hồ đang tích nước' : filling < 0 ? 'Hồ đang hạ nước' : 'Về bằng xả'}
+              {L ? ` · chạy máy ${f(L.qmay, 0)}, xả tràn ${f(L.qxa, 0)}` : ''}
             </p>
           </div>
           <div className="rounded-lg border border-ink-200 bg-white px-4 py-3">
@@ -206,7 +206,7 @@ export function HydrologyDashboard() {
         {/* Lưu lượng */}
         <div className={cn('bg-white rounded-lg border border-ink-200 p-4 sm:p-5 transition-opacity', loading && 'opacity-60')}>
           <div className="flex flex-wrap items-baseline justify-between gap-2 mb-2">
-            <h3 className="text-[16px] font-bold text-slate-900">Lưu lượng về hồ và ra (m³/s)</h3>
+            <h3 className="text-[16px] font-bold text-slate-900">Lưu lượng về hồ và xả (m³/s)</h3>
             <p className="text-[12px] text-slate-500">{hourly ? 'Từng lần đo' : 'Trung bình ngày'}</p>
           </div>
           <div className="flex flex-wrap gap-x-4 gap-y-1 text-[12px] font-semibold text-slate-600 mb-1">
@@ -236,7 +236,7 @@ export function HydrologyDashboard() {
             <table className="w-full text-[12.5px] whitespace-nowrap">
               <thead className="sticky top-0 bg-ink-50 text-[11.5px] text-slate-500">
                 <tr>
-                  {['Thời gian', 'MN thượng lưu', 'MN quy trình', 'Chênh lệch', 'MN hạ lưu', 'Q về', 'Q chạy máy', 'Q xả', 'Cửa xả', 'Dung tích HI'].map((h, i) => (
+                  {['Thời gian', 'MN thượng lưu', 'MN quy trình', 'Chênh lệch', 'MN hạ lưu', 'Q về', 'Q chạy máy', 'Q xả tràn', 'Tổng xả', 'Cửa xả', 'Dung tích HI'].map((h, i) => (
                     <th key={h} className={cn('px-3 py-2 font-semibold', i ? 'text-right' : 'text-left')}>{h}</th>
                   ))}
                 </tr>
@@ -256,12 +256,13 @@ export function HydrologyDashboard() {
                       <td className="px-3 py-1.5 text-right tabular-nums">{f(r.qve, 0)}</td>
                       <td className="px-3 py-1.5 text-right tabular-nums">{f(r.qmay, 0)}</td>
                       <td className={cn('px-3 py-1.5 text-right tabular-nums', spill && 'text-rose-700 font-bold')}>{f(r.qxa, 0)}</td>
+                      <td className="px-3 py-1.5 text-right tabular-nums font-semibold">{r.qmay == null && r.qxa == null ? '–' : f((r.qmay || 0) + (r.qxa || 0), 0)}</td>
                       <td className="px-3 py-1.5 text-right tabular-nums">{f(r.cua, 0)}</td>
                       <td className="px-3 py-1.5 text-right tabular-nums">{f(r.dt, 1)}</td>
                     </tr>
                   );
                 })}
-                {!tableRows.length && <tr><td colSpan={10} className="px-4 py-8 text-center text-slate-400">Không có số liệu trong khoảng này.</td></tr>}
+                {!tableRows.length && <tr><td colSpan={11} className="px-4 py-8 text-center text-slate-400">Không có số liệu trong khoảng này.</td></tr>}
               </tbody>
             </table>
           </div>
@@ -292,8 +293,9 @@ function FlowTip({ active, payload }: TipP) {
     <div className="rounded-xl border border-ink-200 bg-white px-3 py-2 text-[13px] shadow-lg">
       <p className="font-bold text-slate-900">{r.label}</p>
       <p className="text-slate-600">Về hồ: <b className="text-slate-900">{f(r.qve, 0)} m³/s</b></p>
-      <p className="text-slate-600">Chạy máy: <b className="text-slate-900">{f(r.qmay, 0)}</b> · Xả: <b className={(r.qxa || 0) > 0 ? 'text-rose-700' : 'text-slate-900'}>{f(r.qxa, 0)}</b> m³/s</p>
-      <p className="text-slate-500">Tổng ra {f((r.qmay || 0) + (r.qxa || 0), 0)} m³/s{(r.cua || 0) > 0 ? ` · ${f(r.cua, 0)} cửa xả` : ''}</p>
+      <p className="text-slate-600">Chạy máy: <b className="text-slate-900">{f(r.qmay, 0)} m³/s</b></p>
+      <p className="text-slate-600">Xả tràn: <b className={(r.qxa || 0) > 0 ? 'text-rose-700' : 'text-slate-900'}>{f(r.qxa, 0)} m³/s</b>{(r.qxa || 0) > 0 && (r.cua || 0) > 0 ? ` · ${f(r.cua, 0)} cửa` : ''}</p>
+      <p className="text-slate-900 font-bold border-t border-ink-200 mt-1 pt-1">Tổng xả: {f((r.qmay || 0) + (r.qxa || 0), 0)} m³/s</p>
     </div>
   );
 }
