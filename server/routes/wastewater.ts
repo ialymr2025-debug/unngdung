@@ -110,22 +110,24 @@ export function registerWastewaterRoutes(app: Express) {
           return l.includes('tnmt') && l.includes(keyword) && l.includes(queryYearStr);
         });
 
-      const sheetNameSX1 = findOldSheet(workbook1, ['NT', 'Sản xuất']);
-      // Sổ TNMT của Ialy: lấy hệ thống GM (bỏ GBA).
-      const tnmtNameIaly = Object.keys(workbook1.Sheets).find((n) => {
-        const l = n.toLowerCase();
-        return l.includes('tnmt') && l.includes('sản xuất') && l.split(/[\s()]+/).includes('gm') && l.includes(queryYearStr);
-      });
-      const sheetNameSX2 = findOldSheet(workbook2, ['NT', 'Sản xuất']);
-      const sheetNameSH2 = findOldSheet(workbook2, ['NT', 'Sinh hoạt']);
-      // Sheet theo mẫu TNMT nhận ra qua tiêu đề cột A "Ngày/ thời gian" — sổ Ialy MR đã đổi tên sheet thành
-      // "NT SẢN XUẤT" / "NT SINH HOẠT" (không có chữ TNMT, không có năm, ghi liền nhiều năm).
-      const isTnmtFormat = (name: string | undefined) => {
-        const ws = name ? workbook2.Sheets[name] : undefined;
+      // Sheet theo mẫu TNMT nhận ra qua tiêu đề cột A "Ngày/ thời gian" / "Ngày/Ca: …" — các sổ đã đổi tên sheet
+      // (bỏ chữ TNMT và năm, ghi liền nhiều năm): Ialy "NT Sản xuất GM", Ialy MR "NT SẢN XUẤT" / "NT SINH HOẠT".
+      const isTnmtIn = (wb: XLSX.WorkBook, name: string | undefined) => {
+        const ws = name ? wb.Sheets[name] : undefined;
         if (!ws) return false;
         for (let r = 0; r < 4; r++) if (/^\s*ngày\s*\//i.test(String(ws[XLSX.utils.encode_cell({ r, c: 0 })]?.v ?? ''))) return true;
         return false;
       };
+      // Sổ TNMT của Ialy: lấy hệ thống GM (bỏ GBA).
+      const isGm = (n: string) => { const l = n.toLowerCase(); return l.includes('sản xuất') && l.split(/[\s()]+/).includes('gm'); };
+      const tnmtNameIaly = Object.keys(workbook1.Sheets).find((n) => isGm(n) && n.toLowerCase().includes('tnmt') && n.includes(queryYearStr))
+        || Object.keys(workbook1.Sheets).find((n) => isGm(n) && isTnmtIn(workbook1, n));
+      // Sổ cũ (trước mẫu TNMT): chỉ dùng khi sheet đó không phải mẫu TNMT
+      const oldNameSX1 = findOldSheet(workbook1, ['NT', 'Sản xuất']);
+      const sheetNameSX1 = oldNameSX1 && !isTnmtIn(workbook1, oldNameSX1) ? oldNameSX1 : undefined;
+      const sheetNameSX2 = findOldSheet(workbook2, ['NT', 'Sản xuất']);
+      const sheetNameSH2 = findOldSheet(workbook2, ['NT', 'Sinh hoạt']);
+      const isTnmtFormat = (name: string | undefined) => isTnmtIn(workbook2, name);
       const tnmtNameSX = findTnmtSheet(workbook2, 'sản xuất') || (isTnmtFormat(sheetNameSX2) ? sheetNameSX2 : undefined);
       const tnmtNameSH = findTnmtSheet(workbook2, 'sinh hoạt') || (isTnmtFormat(sheetNameSH2) ? sheetNameSH2 : undefined);
 
@@ -134,7 +136,7 @@ export function registerWastewaterRoutes(app: Express) {
       const sheetSX_MR = sheetNameSX2 && sheetNameSX2 !== tnmtNameSX ? workbook2.Sheets[sheetNameSX2] : null;
       const sheetSH = sheetNameSH2 && sheetNameSH2 !== tnmtNameSH ? workbook2.Sheets[sheetNameSH2] : null;
 
-      if (!sheetSX_Ialy || (!sheetSX_MR && !tnmtNameSX) || (!sheetSH && !tnmtNameSH)) {
+      if ((!sheetSX_Ialy && !tnmtNameIaly) || (!sheetSX_MR && !tnmtNameSX) || (!sheetSH && !tnmtNameSH)) {
         throw new Error(`Không tìm thấy đủ các sheet nước thải cho năm ${queryYearStr}.`);
       }
 
@@ -246,7 +248,7 @@ export function registerWastewaterRoutes(app: Express) {
       };
 
       const tnmtSheet = (wb: XLSX.WorkBook, name: string | undefined) => (name ? wb.Sheets[name] : undefined);
-      const dataSX = combine(extractData(sheetSX_Ialy, 5), tnmtSheet(workbook1, tnmtNameIaly), 5); // Ialy: cột F cả sổ cũ lẫn sổ GM
+      const dataSX = combine(sheetSX_Ialy ? extractData(sheetSX_Ialy, 5) : [], tnmtSheet(workbook1, tnmtNameIaly), 5); // Ialy: cột F cả sổ cũ lẫn sổ GM
       const dataSXMR = combine(extractOld(sheetSX_MR, 5), tnmtSheet(workbook2, tnmtNameSX), 4); // Ialy MR sản xuất: cột E
       const dataSH = combine(extractOld(sheetSH, 4), tnmtSheet(workbook2, tnmtNameSH), 4); // Ialy MR sinh hoạt: cột E
 
