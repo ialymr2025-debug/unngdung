@@ -144,8 +144,10 @@ export function registerWastewaterRoutes(app: Express) {
         if (!v) return null;
         
         if (v instanceof Date) {
-          // SheetJS date object (usually UTC-based). Extract components and create local midnight date.
-          return new Date(v.getUTCFullYear(), v.getUTCMonth(), v.getUTCDate());
+          // Ô ngày thật: SheetJS có thể lệch vài giây/giờ theo múi giờ máy (vd 18/12 thành 17/12 16:59:30 UTC).
+          // Cộng 12 giờ rồi lấy ngày UTC để luôn ra đúng ngày ghi trong ô.
+          const t = new Date(v.getTime() + 12 * 3600_000);
+          return new Date(t.getUTCFullYear(), t.getUTCMonth(), t.getUTCDate());
         }
         
         if (typeof v === 'number') {
@@ -202,9 +204,8 @@ export function registerWastewaterRoutes(app: Express) {
         // Không cố định hàng bắt đầu (dòng ghi chú có thể bị xoá, ngày mới chèn lên hàng 4):
         // từ hàng 3 trở xuống, dòng nào có ngày ở cột A + tên bơm ở cột B là dòng số liệu.
         for (let r = 2; r <= range.e.r; r++) {
-          const dateCell = sheet[XLSX.utils.encode_cell({ r, c: 0 })];
-          // Ô ngày thật: đọc theo chữ hiển thị (w, vd "18/12/2026") — giá trị Date bị lệch múi giờ có thể lùi 1 ngày
-          const dateV = dateCell?.v instanceof Date && typeof dateCell.w === 'string' && /\d{1,2}\/\d{1,2}\/\d{2,4}/.test(dateCell.w) ? dateCell.w : dateCell?.v;
+          // Không đọc theo chữ hiển thị (w): sổ Ialy hiện ngày kiểu tháng/ngày (12/11/2026 = 11/12) nên dễ đảo ngày.
+          const dateV = sheet[XLSX.utils.encode_cell({ r, c: 0 })]?.v;
           const pump = sheet[XLSX.utils.encode_cell({ r, c: 1 })]?.v;
           if (dateV == null || dateV === '' || pump == null || String(pump).trim() === '') continue;
           let d: Date | null = null;
