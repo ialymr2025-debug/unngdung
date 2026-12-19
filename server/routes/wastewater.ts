@@ -2,15 +2,17 @@
 import type { Express } from 'express';
 import * as XLSX from 'xlsx';
 import { cachedJson, fetchWithTimeout } from '../http.js';
-import { downloadOneDriveFile } from './onedrive.js';
+import { downloadOneDriveFile, downloadSharedFile } from './onedrive.js';
 import { vnToday, vnYesterday } from '../time.js';
 
 // Sổ nước thải sản xuất Ialy nằm trên OneDrive (tài khoản đã kết nối ở mục Tải lên OneDrive).
 // Lỗi/chưa kết nối thì dùng lại Google Sheet cũ (chỉ có số tới 9/7/2026).
 const IALY_ONEDRIVE_FILE = {
-  name: '0. Sổ theo dõi hệ thống xử lý nước thải sản xuất NMTĐ IALY.xlsx',
+  name: '0. Sổ theo dõi hệ thống xử lý nước thải NMTĐ IALY.xlsx', // trước đây có chữ "sản xuất" trong tên
   sourceDocId: '9D81933C-5E8B-4CB9-9449-DCF312C31E97',
   folderPath: '41. Dung Chung VHIALY/0. Thu muc App dung chung/3. An toàn/2. Công tác môi trường/1. Ialy/4. Sổ theo dõi',
+  // Link chia sẻ: dùng khi file bị đổi tên / chuyển thư mục mà đọc theo đường dẫn và dò tìm đều không thấy
+  shareUrl: 'https://cmsihn-my.sharepoint.com/:x:/r/personal/phongdt_ialy_evn_com_vn/_layouts/15/Doc.aspx?sourcedoc=%7B9D81933C-5E8B-4CB9-9449-DCF312C31E97%7D&file=0.%20S%E1%BB%95%20theo%20d%C3%B5i%20h%E1%BB%87%20th%E1%BB%91ng%20x%E1%BB%AD%20l%C3%BD%20n%C6%B0%E1%BB%9Bc%20th%E1%BA%A3i%20NMT%C4%90%20IALY.xlsx&action=default&mobileredirect=true&share=cQo8k4Gdi165TJRJ3PMSwx6XEgUDxhTaLWtA-gO3DgSY8luK-w',
 };
 
 // Giới hạn lưu lượng xả thải cho phép (m³/ngày); vượt thì cảnh báo trên biểu đồ.
@@ -53,7 +55,8 @@ export function registerWastewaterRoutes(app: Express) {
       let ialySource: 'onedrive' | 'google' = 'onedrive';
       let ialyError: string | undefined;
       try {
-        const buf = await downloadOneDriveFile(IALY_ONEDRIVE_FILE.name, IALY_ONEDRIVE_FILE.sourceDocId, IALY_ONEDRIVE_FILE.folderPath);
+        const buf = await downloadOneDriveFile(IALY_ONEDRIVE_FILE.name, IALY_ONEDRIVE_FILE.sourceDocId, IALY_ONEDRIVE_FILE.folderPath)
+          .catch((e) => downloadSharedFile(IALY_ONEDRIVE_FILE.shareUrl).catch(() => { throw e; }));
         workbook1 = XLSX.read(new Uint8Array(buf), { type: 'array', cellDates: true });
       } catch (e) {
         console.warn('[wastewater] không đọc được sổ Ialy trên OneDrive, dùng Google Sheet:', e instanceof Error ? e.message : e);
