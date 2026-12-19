@@ -115,12 +115,21 @@ export function registerWastewaterRoutes(app: Express) {
       });
       const sheetNameSX2 = findOldSheet(workbook2, ['NT', 'Sản xuất']);
       const sheetNameSH2 = findOldSheet(workbook2, ['NT', 'Sinh hoạt']);
-      const tnmtNameSX = findTnmtSheet(workbook2, 'sản xuất');
-      const tnmtNameSH = findTnmtSheet(workbook2, 'sinh hoạt');
+      // Sheet theo mẫu TNMT nhận ra qua tiêu đề cột A "Ngày/ thời gian" — sổ Ialy MR đã đổi tên sheet thành
+      // "NT SẢN XUẤT" / "NT SINH HOẠT" (không có chữ TNMT, không có năm, ghi liền nhiều năm).
+      const isTnmtFormat = (name: string | undefined) => {
+        const ws = name ? workbook2.Sheets[name] : undefined;
+        if (!ws) return false;
+        for (let r = 0; r < 4; r++) if (/^\s*ngày\s*\//i.test(String(ws[XLSX.utils.encode_cell({ r, c: 0 })]?.v ?? ''))) return true;
+        return false;
+      };
+      const tnmtNameSX = findTnmtSheet(workbook2, 'sản xuất') || (isTnmtFormat(sheetNameSX2) ? sheetNameSX2 : undefined);
+      const tnmtNameSH = findTnmtSheet(workbook2, 'sinh hoạt') || (isTnmtFormat(sheetNameSH2) ? sheetNameSH2 : undefined);
 
       const sheetSX_Ialy = sheetNameSX1 ? workbook1.Sheets[sheetNameSX1] : null;
-      const sheetSX_MR = sheetNameSX2 ? workbook2.Sheets[sheetNameSX2] : null;
-      const sheetSH = sheetNameSH2 ? workbook2.Sheets[sheetNameSH2] : null;
+      // Sheet đã là mẫu TNMT thì không đọc lại theo kiểu sổ cũ
+      const sheetSX_MR = sheetNameSX2 && sheetNameSX2 !== tnmtNameSX ? workbook2.Sheets[sheetNameSX2] : null;
+      const sheetSH = sheetNameSH2 && sheetNameSH2 !== tnmtNameSH ? workbook2.Sheets[sheetNameSH2] : null;
 
       if (!sheetSX_Ialy || (!sheetSX_MR && !tnmtNameSX) || (!sheetSH && !tnmtNameSH)) {
         throw new Error(`Không tìm thấy đủ các sheet nước thải cho năm ${queryYearStr}.`);
@@ -181,20 +190,28 @@ export function registerWastewaterRoutes(app: Express) {
 
       // Sổ TNMT: ngày ở cột A (mới nhất ở trên); lưu lượng ở cột valueCol.
       // Ô ngày có thể là ngày thật hoặc chữ theo ca "Ca K 21/08/26", "31/8: Ca C" — cộng các ca vào cùng ngày.
-      // Năm lấy theo tên sheet vì chữ ghi tay hay gõ nhầm năm. Hàng không có tên bơm (cột B) là hàng tổng, bỏ qua.
+      // Ô có ghi năm thì lấy năm đó (sheet ghi liền nhiều năm), không ghi thì lấy năm đang xem. Hàng không có tên bơm (cột B) là hàng tổng, bỏ qua.
       const extractTnmt = (sheet: XLSX.WorkSheet, valueCol: number) => {
         const range = XLSX.utils.decode_range(sheet["!ref"] || "A1:L2000");
         const byDay = new Map<number, number>();
         // Không cố định hàng bắt đầu (dòng ghi chú có thể bị xoá, ngày mới chèn lên hàng 4):
         // từ hàng 3 trở xuống, dòng nào có ngày ở cột A + tên bơm ở cột B là dòng số liệu.
         for (let r = 2; r <= range.e.r; r++) {
-          const dateV = sheet[XLSX.utils.encode_cell({ r, c: 0 })]?.v;
+          const dateCell = sheet[XLSX.utils.encode_cell({ r, c: 0 })];
+          // Ô ngày thật: đọc theo chữ hiển thị (w, vd "18/12/2026") — giá trị Date bị lệch múi giờ có thể lùi 1 ngày
+          const dateV = dateCell?.v instanceof Date && typeof dateCell.w === 'string' && /\d{1,2}\/\d{1,2}\/\d{2,4}/.test(dateCell.w) ? dateCell.w : dateCell?.v;
           const pump = sheet[XLSX.utils.encode_cell({ r, c: 1 })]?.v;
           if (dateV == null || dateV === '' || pump == null || String(pump).trim() === '') continue;
           let d: Date | null = null;
           if (typeof dateV === 'string') {
-            const m = dateV.match(/(\d{1,2})\s*\/\s*(\d{1,2})/);
-            if (m) d = new Date(queryYear, parseInt(m[2]) - 1, parseInt(m[1]));
+            // "Ca K 21/08/26", "31/8: Ca C", "18/12/2026": có năm thì lấy năm ghi trong ô, không có thì lấy năm đang xem
+            const m = dateV.match(/(\d{1,2})\s*\/\s*(\d{1,2})(?:\s*\/\s*(\d{2,4}))?/);
+            if (m) {
+              const yy = m[3] ? (m[3].length === 2 ? 2000 + parseInt(m[3]) : parseInt(m[3])) : queryYear;
+              d = new Date(yy, parseInt(m[2]) - 1, parseInt(m[1]));
+              // Năm gõ nhầm thành năm chưa tới thì dùng năm đang xem
+              if (d > vnToday()) d = new Date(queryYear, parseInt(m[2]) - 1, parseInt(m[1]));
+            }
           } else {
             d = cellToDate(dateV);
           }

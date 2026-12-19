@@ -5,7 +5,6 @@ import {
 import { motion } from 'motion/react';
 import { useState, useEffect, useRef } from 'react';
 import React from 'react';
-import * as XLSX from 'xlsx';
 import { 
   Activity, Database, FileUp, RefreshCw, 
   Settings, Lock
@@ -71,89 +70,15 @@ export function DashboardCharts({ idPrefix = '' }: DashboardChartsProps) {
   const [yearlyDataMR, setYearlyDataMR] = useState(DEFAULT_YEARLY_DATA);
   const [plantProductionLive, setPlantProductionLive] = useState<any[]>([]);
   const [selectedDate, setSelectedDate] = useState<string>(getYesterdayStr);
-  const [statusMessage, setStatusMessage] = useState<string>('');
-  const [dataSource, setDataSource] = useState<'sync' | 'local' | null>(null);
-  const [showTechnicalDetails, setShowTechnicalDetails] = useState(false);
   // Tổng chỉ tiêu sản lượng năm của 2 nhà máy (MWh) — admin nhập tay, theo năm của ngày đang xem.
   const planYear = +selectedDate.slice(0, 4);
   const PLAN = useYearTarget(planYear);
 
-  const processExcelData = (data: Uint8Array) => {
-    try {
-      const workbook = XLSX.read(data, { type: 'array' });
-      const sheetName = 'SLSANXUAT';
-      const worksheet = workbook.Sheets[sheetName];
-      
-      if (!worksheet) {
-        throw new Error(`Không tìm thấy sheet "${sheetName}". Hãy đảm bảo file có đúng tên sheet.`);
-      }
-
-      let actualSum = 0;
-      const ref = worksheet['!ref'] || 'A1:ZZ100';
-      const range = XLSX.utils.decode_range(ref);
-      
-      // Hàng 8 (index 7), bắt đầu từ cột AE (index 30)
-      const rowIdx = 7; 
-      for (let colIdx = 30; colIdx <= range.e.c; colIdx++) {
-        const cellAddress = XLSX.utils.encode_cell({ r: rowIdx, c: colIdx });
-        const cell = worksheet[cellAddress];
-        if (cell && cell.v !== undefined && typeof cell.v === 'number') {
-          actualSum += cell.v;
-        }
-      }
-
-      const PLAN_TOTAL = 2244667;
-      const dummyData: IalyProductionData = {
-        plan: PLAN_TOTAL,
-        actual: actualSum,
-        completedPercent: parseFloat(((actualSum / PLAN_TOTAL) * 100).toFixed(2)),
-        remainingPercent: parseFloat((100 - (actualSum / PLAN_TOTAL) * 100).toFixed(2)),
-        monthly: [],
-        monthlyMR: [],
-        dailyMachines: [],
-        ialyMR: { plan: 143000, actual: 0, completedPercent: 0, remainingPercent: 100 },
-        plantMonthly: []
-      };
-      setLiveData(dummyData);
-      setError(null);
-    } catch (err: any) {
-      console.error("Local file process error:", err);
-      setError(err.message || "Lỗi xử lý file Excel.");
-    }
-  };
-
-  const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-
-    setIsLoading(true);
-    setStatusMessage('Đang đọc file cục bộ...');
-    
-    const reader = new FileReader();
-    reader.onload = (evt) => {
-      const bstr = evt.target?.result;
-      if (bstr) {
-        processExcelData(new Uint8Array(bstr as ArrayBuffer));
-        setDataSource('local');
-        setIsLoading(false);
-        setStatusMessage('');
-      }
-    };
-    reader.onerror = () => {
-      setError("Không thể đọc file từ máy tính.");
-      setIsLoading(false);
-    };
-    reader.readAsArrayBuffer(file);
-  };
-
   const loadData = async (dateParam?: string) => {
     setIsLoading(true);
     setError(null);
-    setStatusMessage('Connecting to Google Sheets...');
     try {
-      setStatusMessage('Fetching production data...');
       const data = await fetchProductionData(dateParam || selectedDate);
-      setStatusMessage('Processing sheet data...');
       setLiveData(data);
       setMonthlyData(data.monthly || []);
       setMonthlyMRData(data.monthlyMR || []);
@@ -170,12 +95,7 @@ export function DashboardCharts({ idPrefix = '' }: DashboardChartsProps) {
         ]);
       }
     } catch (err) {
-      let msg = err instanceof Error ? err.message : 'Lỗi kết nối';
-      const lowerMsg = (msg || '').toLowerCase();
-      if (lowerMsg.includes('terminated') || lowerMsg.includes('fetch')) {
-        msg = "Kết nối bị ngắt quãng (Terminated). Hệ thống Google hoặc máy chủ đang quá tải. Hãy thử F5.";
-      }
-      setError(msg);
+      setError(err instanceof Error ? err.message : 'Lỗi kết nối');
       console.error('Failed to load live data', err);
     } finally {
       setIsLoading(false);

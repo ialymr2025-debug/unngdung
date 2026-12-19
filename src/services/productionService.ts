@@ -32,7 +32,8 @@ export async function fetchProductionData(date?: string): Promise<IalyProduction
   const url = date ? `/api/production-data?date=${date}` : '/api/production-data';
   const response = await fetch(url);
   if (!response.ok) {
-    throw new Error('Không thể tải dữ liệu sản xuất từ máy chủ.');
+    const j = await response.json().catch(() => null);
+    throw new Error(j?.error || 'Không thể tải dữ liệu sản xuất từ máy chủ.');
   }
   return response.json();
 }
