@@ -3,17 +3,16 @@
 import * as XLSX from 'xlsx';
 import { readFile } from 'fs/promises';
 import path from 'path';
-import { downloadOneDriveFile } from './onedrive.js';
+import { downloadOneDriveFile, oneDriveVersion, stillCurrent, type VersionedCache } from './onedrive.js';
 
 const FILE = {
   name: 'số giờ vận hành.xlsx',
   folderPath: '41. Dung Chung VHIALY/0. Thu muc App dung chung/1. Kỹ Thuật/1. Thông số, dữ liệu vận hành/thông số tự động',
   sourceDocId: '695B5BC5-B556-4887-91AE-045FB7E9BB62',
 };
-const CACHE_MS = 2 * 60_000;
 
 export type UnitHours = { gen: number; sync: number };
-let cache: { at: number; byDate: Map<string, UnitHours[]> } | null = null;
+let cache: (VersionedCache & { byDate: Map<string, UnitHours[]> }) | null = null;
 
 const num = (v: unknown) => {
   const n = typeof v === 'number' ? v : parseFloat(String(v ?? '').replace(',', '.'));
@@ -21,8 +20,16 @@ const num = (v: unknown) => {
 };
 
 /** Giờ phát / giờ chạy bù của H1..H6 theo ngày "yyyy-mm-dd". */
-export async function loadRunHours(): Promise<Map<string, UnitHours[]>> {
-  if (cache && Date.now() - cache.at < CACHE_MS) return cache.byDate;
+// Nhiều API gọi cùng lúc (mở Dashboard) chỉ đọc file một lần.
+let inflight: Promise<Map<string, UnitHours[]>> | null = null;
+export function loadRunHours(): Promise<Map<string, UnitHours[]>> {
+  return (inflight ||= read().finally(() => { inflight = null; }));
+}
+
+async function read(): Promise<Map<string, UnitHours[]>> {
+  if (cache && await stillCurrent(cache, FILE)) return cache.byDate;
+  // Lấy phiên bản trước khi tải: file đổi giữa chừng thì lần sau đọc lại
+  const version = await oneDriveVersion(FILE.name, FILE.folderPath).catch(() => null);
   let buf: ArrayBuffer | Buffer;
   try {
     buf = await downloadOneDriveFile(FILE.name, FILE.sourceDocId, FILE.folderPath);
@@ -40,6 +47,6 @@ export async function loadRunHours(): Promise<Map<string, UnitHours[]>> {
     const date = `${m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}`;
     byDate.set(date, Array.from({ length: 6 }, (_, i) => ({ gen: num(r[2 + i * 2]), sync: num(r[3 + i * 2]) })));
   }
-  cache = { at: Date.now(), byDate };
+  cache = { at: Date.now(), version, byDate };
   return byDate;
 }

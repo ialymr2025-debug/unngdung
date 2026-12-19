@@ -12,7 +12,7 @@ import { downloadOneDriveFile } from './onedrive.js';
 import { vnToday } from '../time.js';
 
 const ROOT = '41. Dung Chung VHIALY/0. Thu muc App dung chung/1. Kỹ Thuật/1. Thông số, dữ liệu vận hành/AIHSE';
-const SHORT_TTL = 2 * 60_000;   // manifest, stats, file của hôm nay (còn được ghi đè)
+const SHORT_TTL = 10 * 60_000;  // manifest, stats, file của hôm nay (ghi đè 07:00 / 13:00 / 19:00)
 const LONG_TTL = 30 * 60_000;   // file các ngày đã qua (không đổi nữa)
 const MAX_RANGE_DAYS = 400;
 const EVENT_FILE_DAYS = 92;     // khoảng ≤ 92 ngày: tính từ file sự kiện (chính xác, đếm camera khác nhau thật)

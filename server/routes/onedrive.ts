@@ -681,3 +681,33 @@ export async function downloadSharedFile(shareUrl: string): Promise<ArrayBuffer>
   if (!r.ok) throw new Error(`Không tải được file qua link chia sẻ (${r.status})`);
   return r.arrayBuffer();
 }
+
+
+// ---- Đọc lại file chỉ khi file đổi -------------------------------------------
+// Hỏi OneDrive "phiên bản" (eTag) của file — rất nhẹ, không tải nội dung. Cứ VERSION_CHECK_MS mới hỏi một lần;
+// file chưa đổi thì dùng tiếp số liệu đã đọc, đổi rồi mới tải và đọc lại cả file.
+const VERSION_CHECK_MS = 3 * 60_000;
+
+/** Phiên bản hiện tại của file theo đường dẫn (eTag / lần sửa cuối); null khi chưa cấu hình OneDrive. */
+export async function oneDriveVersion(fileName: string, folderPath: string): Promise<string | null> {
+  if (!isConfigured()) return null;
+  const rel = [...folderPath.split('/').filter(Boolean), fileName].map(encodeURIComponent).join('/');
+  const m = await graph<{ eTag?: string; lastModifiedDateTime?: string }>(`/me/drive/root:/${rel}?$select=eTag,lastModifiedDateTime`);
+  return m.eTag || m.lastModifiedDateTime || null;
+}
+
+export type VersionedCache = { at: number; version?: string | null; checkedAt?: number };
+
+/**
+ * Số liệu đã đọc còn dùng được không. Không biết phiên bản (đọc bản trên máy, lỗi) thì chỉ giữ VERSION_CHECK_MS.
+ * Hỏi phiên bản lỗi (mạng chập chờn) thì tạm dùng bản đang có, lần sau hỏi lại.
+ */
+export async function stillCurrent(c: VersionedCache | null, file: { name: string; folderPath: string }): Promise<boolean> {
+  if (!c) return false;
+  const now = Date.now();
+  if (now - (c.checkedAt ?? c.at) < VERSION_CHECK_MS) return true;
+  if (!c.version) return false;
+  const v = await oneDriveVersion(file.name, file.folderPath).catch(() => undefined);
+  if (v === undefined || v === c.version) { c.checkedAt = now; return true; }
+  return false;
+}

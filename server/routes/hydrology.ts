@@ -7,14 +7,13 @@ import type { Express } from 'express';
 import * as XLSX from 'xlsx';
 import { readFile } from 'fs/promises';
 import path from 'path';
-import { downloadOneDriveFile } from './onedrive.js';
+import { downloadOneDriveFile, oneDriveVersion, stillCurrent, type VersionedCache } from './onedrive.js';
 
 const FILE = {
   name: 'Thủy văn.xlsx',
   folderPath: '41. Dung Chung VHIALY/0. Thu muc App dung chung/1. Kỹ Thuật/1. Thông số, dữ liệu vận hành/thông số tự động',
   sourceDocId: 'A0783927-B17B-4AC8-BF8C-3E55816A056C',
 };
-const CACHE_MS = 2 * 60_000;
 const MAX_DAYS = 400;
 
 export type HydroRow = {
@@ -40,10 +39,12 @@ const num = (v: unknown) => {
   return Number.isFinite(n) ? n : null;
 };
 
-let cache: { at: number; rows: HydroRow[] } | null = null;
+let cache: (VersionedCache & { rows: HydroRow[] }) | null = null;
 
 async function loadRows(): Promise<HydroRow[]> {
-  if (cache && Date.now() - cache.at < CACHE_MS) return cache.rows;
+  if (cache && await stillCurrent(cache, FILE)) return cache.rows;
+  // Lấy phiên bản trước khi tải: file đổi giữa chừng thì lần sau đọc lại
+  const version = await oneDriveVersion(FILE.name, FILE.folderPath).catch(() => null);
   let buf: ArrayBuffer | Buffer;
   try {
     buf = await downloadOneDriveFile(FILE.name, FILE.sourceDocId, FILE.folderPath);
@@ -86,7 +87,7 @@ async function loadRows(): Promise<HydroRow[]> {
     });
   }
   const rows = [...byT.values()].sort((a, b) => a.t.localeCompare(b.t));
-  cache = { at: Date.now(), rows };
+  cache = { at: Date.now(), version, rows };
   return rows;
 }
 

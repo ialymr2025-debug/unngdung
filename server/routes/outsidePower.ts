@@ -5,7 +5,7 @@ import type { Express } from 'express';
 import * as XLSX from 'xlsx';
 import { readFile } from 'fs/promises';
 import path from 'path';
-import { downloadOneDriveFile } from './onedrive.js';
+import { downloadOneDriveFile, oneDriveVersion, stillCurrent, type VersionedCache } from './onedrive.js';
 import { vnToday } from '../time.js';
 
 const FILE = {
@@ -13,13 +13,12 @@ const FILE = {
   folderPath: '41. Dung Chung VHIALY/0. Thu muc App dung chung/1. Kỹ Thuật/1. Thông số, dữ liệu vận hành/thông số tự động',
   sourceDocId: '754E57C2-79C7-47C5-A556-69C0F7A9E1C1',
 };
-const CACHE_MS = 2 * 60_000;
 
 // kwh = điện trong ngày (ô trống thì tính từ lũy kế). from = có ngày thiếu số liệu ngay trước: kwh gộp từ ngày `from` tới ngày này.
 export type OutsideDay = { date: string; day: number; kwh: number | null; cum: number; bt: number; cd: number; td: number; from?: number };
 export type OutsideMonth = { month: string; kwh: number; cost: number };
 type Data = { daily: OutsideDay[]; monthly: OutsideMonth[]; ignored: string[] };
-let cache: { at: number; data: Data } | null = null;
+let cache: (VersionedCache & { data: Data }) | null = null;
 
 const num = (v: unknown) => {
   const n = typeof v === 'number' ? v : parseFloat(String(v ?? '').replace(/,/g, ''));
@@ -56,7 +55,9 @@ function toMonth(v: unknown): string | null {
 }
 
 async function load(): Promise<Data> {
-  if (cache && Date.now() - cache.at < CACHE_MS) return cache.data;
+  if (cache && await stillCurrent(cache, FILE)) return cache.data;
+  // Lấy phiên bản trước khi tải: file đổi giữa chừng thì lần sau đọc lại
+  const version = await oneDriveVersion(FILE.name, FILE.folderPath).catch(() => null);
   let buf: ArrayBuffer | Buffer;
   try {
     buf = await downloadOneDriveFile(FILE.name, FILE.sourceDocId, FILE.folderPath);
@@ -100,7 +101,7 @@ async function load(): Promise<Data> {
     monthly: [...byMonth.values()].sort((a, b) => a.month.localeCompare(b.month)),
     ignored,
   };
-  cache = { at: Date.now(), data };
+  cache = { at: Date.now(), version, data };
   return data;
 }
 

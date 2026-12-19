@@ -1,7 +1,7 @@
 // Sản lượng Ialy / Ialy mở rộng: đọc 2 file Google Sheets (xuất xlsx).
 import type { Express } from 'express';
 import * as XLSX from 'xlsx';
-import { fetchWithTimeout } from '../http.js';
+import { cachedJson, fetchWithTimeout } from '../http.js';
 import { vnYesterday } from '../time.js';
 import { loadDays } from './selfUse.js';
 import { loadRunHours } from './runHours.js';
@@ -29,7 +29,8 @@ export function registerProductionRoutes(app: Express) {
     }
   });
 
-  app.get("/api/production-data", async (req, res) => {
+  // Nhớ tạm 15 phút: số liệu sản lượng cập nhật mỗi ngày một lần
+  app.get("/api/production-data", cachedJson(15 * 60_000, async (req, res) => {
     // Disable caching for this endpoint to ensure latest data on every F5
     res.set('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
     res.set('Pragma', 'no-cache');
@@ -362,5 +363,5 @@ export function registerProductionRoutes(app: Express) {
         technical: `Status: ${errorMessage.includes('403') ? 'PERMISSION_DENIED' : 'FETCH_FAILED'}`
       });
     }
-  });
+  }));
 }

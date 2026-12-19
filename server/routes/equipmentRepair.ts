@@ -9,7 +9,7 @@ import { downloadOneDriveFile, downloadSharedFile } from './onedrive.js';
 const FILE_NAME = 'thiet_bi_Ialy_IMR.xlsx';
 const SOURCE_DOC = '212C50B2-BD71-4070-A7ED-5BFAB5632C1F';
 const SHARE_URL_DOC = 'https://cmsihn-my.sharepoint.com/:x:/r/personal/phongdt_ialy_evn_com_vn/_layouts/15/Doc.aspx?sourcedoc=%7B212C50B2-BD71-4070-A7ED-5BFAB5632C1F%7D&file=thiet_bi_Ialy_IMR.xlsx&action=default&mobileredirect=true&share=cQqyUCwhcb1wQKftW_q1YywfEgUD4Wc7YYo_e54H8NnIhziDBw';
-const CACHE_MS = 2 * 60_000;
+const CACHE_MS = 30 * 60_000; // file cập nhật theo ngày; nhớ tạm lâu để đỡ tốn CPU máy chủ
 const MAX_ROWS = 3000;
 
 export type RepairRow = { nam: string; nhaMay: string; nhom: string; stt: string; danhMuc: string; hinhThuc: string; ghiChu: string; nguon: string };

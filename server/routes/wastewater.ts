@@ -1,7 +1,7 @@
 // Hệ thống xử lý nước thải: số liệu ngày/tháng từ Google Sheets.
 import type { Express } from 'express';
 import * as XLSX from 'xlsx';
-import { fetchWithTimeout } from '../http.js';
+import { cachedJson, fetchWithTimeout } from '../http.js';
 import { downloadOneDriveFile } from './onedrive.js';
 import { vnToday, vnYesterday } from '../time.js';
 
@@ -17,7 +17,8 @@ const IALY_ONEDRIVE_FILE = {
 export const WASTEWATER_LIMITS = { production: 600, productionMR: 270, domestic: 3 };
 
 export function registerWastewaterRoutes(app: Express) {
-  app.get("/api/wastewater-data", async (req, res) => {
+  // Nhớ tạm 15 phút: sổ nước thải ghi mỗi ngày
+  app.get("/api/wastewater-data", cachedJson(15 * 60_000, async (req, res) => {
     res.set('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
     res.set('Pragma', 'no-cache');
     res.set('Expires', '0');
@@ -337,5 +338,5 @@ export function registerWastewaterRoutes(app: Express) {
       console.error('Wastewater API Error:', error);
       res.status(500).json({ error: error instanceof Error ? error.message : "Lỗi dữ liệu nước thải" });
     }
-  });
+  }));
 }

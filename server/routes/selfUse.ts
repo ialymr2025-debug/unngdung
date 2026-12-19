@@ -4,7 +4,7 @@ import type { Express } from 'express';
 import * as XLSX from 'xlsx';
 import { readFile } from 'fs/promises';
 import path from 'path';
-import { downloadOneDriveFile } from './onedrive.js';
+import { downloadOneDriveFile, oneDriveVersion, stillCurrent, type VersionedCache } from './onedrive.js';
 import { vnToday } from '../time.js';
 
 const FILE = {
@@ -14,7 +14,6 @@ const FILE = {
 };
 const COL_DATE = 1, COL_IALY = 7, COL_MR = 11; // B, H, L
 const COL_GEN_IALY = 6, COL_GEN_MR = 10; // G, K: sản lượng phát cả nhà máy
-const CACHE_MS = 2 * 60_000;
 
 // units: sản lượng phát từng tổ máy H1..H6 (cột C–F, I–J)
 // recv*: điện nhận từ lưới 500kV (kWh) — 575M kWhNhan (N); SL Ialy = C51 + C52 kWhNhan (R + V); Tổng SL kWhNhan (Z); null = ô trống.
@@ -29,7 +28,7 @@ const RECV_COLS = [
   { key: 'recvTotal', re: /^T[ổo]ng\s*SL\s*kWh\s*Nhan$/i, def: 25 },
 ] as const;
 const COL_UNITS = [2, 3, 4, 5, 8, 9];
-let cache: { at: number; days: Day[] } | null = null;
+let cache: (VersionedCache & { days: Day[] }) | null = null;
 
 const numOrNull = (v: unknown) => {
   if (v === '' || v == null) return null;
@@ -54,8 +53,16 @@ function parseDate(v: unknown): { y: number; m: number; d: number } | null {
 }
 
 /** Số liệu từng ngày trong file Sản lượng.xlsx (dùng chung cho /api/production-data). */
-export async function loadDays(): Promise<Day[]> {
-  if (cache && Date.now() - cache.at < CACHE_MS) return cache.days;
+// Nhiều API gọi cùng lúc (mở Dashboard) chỉ đọc file một lần.
+let inflight: Promise<Day[]> | null = null;
+export function loadDays(): Promise<Day[]> {
+  return (inflight ||= read().finally(() => { inflight = null; }));
+}
+
+async function read(): Promise<Day[]> {
+  if (cache && await stillCurrent(cache, FILE)) return cache.days;
+  // Lấy phiên bản trước khi tải: file đổi giữa chừng thì lần sau đọc lại
+  const version = await oneDriveVersion(FILE.name, FILE.folderPath).catch(() => null);
   let buf: ArrayBuffer | Buffer;
   try {
     buf = await downloadOneDriveFile(FILE.name, FILE.sourceDocId, FILE.folderPath);
@@ -84,7 +91,7 @@ export async function loadDays(): Promise<Day[]> {
       recv575: numOrNull(r[col.recv575]), recvIaly: sumOrNull(numOrNull(r[col.recvC51]), numOrNull(r[col.recvC52])), recvTotal: numOrNull(r[col.recvTotal]) }); // dòng sau ghi đè (bản cập nhật mới hơn)
   }
   const days = [...byDate.values()].sort((a, b) => a.date.localeCompare(b.date));
-  cache = { at: Date.now(), days };
+  cache = { at: Date.now(), version, days };
   return days;
 }
 
