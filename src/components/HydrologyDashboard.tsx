@@ -236,7 +236,7 @@ export function HydrologyDashboard() {
             <table className="w-full text-[12.5px] whitespace-nowrap">
               <thead className="sticky top-0 bg-ink-50 text-[11.5px] text-slate-500">
                 <tr>
-                  {['Thời gian', 'MN thượng lưu', 'MN quy trình', 'Chênh lệch', 'MN hạ lưu', 'Q về', 'Q chạy máy', 'Q xả tràn', 'Tổng xả', 'Cửa xả', 'Dung tích HI'].map((h, i) => (
+                  {['Thời gian', 'MN thượng lưu', 'MN quy trình', 'Chênh lệch', 'MN hạ lưu', 'Q về', 'Q chạy máy', 'Q xả tràn', 'Cửa xả', 'Dung tích HI'].map((h, i) => (
                     <th key={h} className={cn('px-3 py-2 font-semibold', i ? 'text-right' : 'text-left')}>{h}</th>
                   ))}
                 </tr>
@@ -256,13 +256,12 @@ export function HydrologyDashboard() {
                       <td className="px-3 py-1.5 text-right tabular-nums">{f(r.qve, 0)}</td>
                       <td className="px-3 py-1.5 text-right tabular-nums">{f(r.qmay, 0)}</td>
                       <td className={cn('px-3 py-1.5 text-right tabular-nums', spill && 'text-rose-700 font-bold')}>{f(r.qxa, 0)}</td>
-                      <td className="px-3 py-1.5 text-right tabular-nums font-semibold">{r.qmay == null && r.qxa == null ? '–' : f((r.qmay || 0) + (r.qxa || 0), 0)}</td>
                       <td className="px-3 py-1.5 text-right tabular-nums">{f(r.cua, 0)}</td>
                       <td className="px-3 py-1.5 text-right tabular-nums">{f(r.dt, 1)}</td>
                     </tr>
                   );
                 })}
-                {!tableRows.length && <tr><td colSpan={11} className="px-4 py-8 text-center text-slate-400">Không có số liệu trong khoảng này.</td></tr>}
+                {!tableRows.length && <tr><td colSpan={10} className="px-4 py-8 text-center text-slate-400">Không có số liệu trong khoảng này.</td></tr>}
               </tbody>
             </table>
           </div>
