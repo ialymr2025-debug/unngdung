@@ -19,6 +19,7 @@ import { ChangePasswordDialog, ProfileDialog } from './components/account/Accoun
 import { Toast, useToast } from './components/Toast';
 import { ClassicLayout, useUiLayout } from './components/layout/ClassicLayout';
 import { DiscussionInbox } from './components/portal/DiscussionInbox';
+import { ChartOrderDialog } from './components/ChartOrderDialog';
 import { displayUsername } from './lib/auth';
 
 // Các màn ít dùng hơn Cổng thông tin chỉ tải khi mở lần đầu (bundle ban đầu nhẹ hơn).
@@ -106,6 +107,7 @@ export default function App() {
         <Toast toast={toast} />
         {/* Báo tin nhắn nhóm thảo luận mới (chỉ hiện với thành viên của ít nhất một nhóm) */}
         <DiscussionInbox />
+        <ChartOrderDialog />
         <ChangePasswordDialog open={dialog === 'password'} onClose={closeDialog} notify={notify} logActivity={logActivity} />
         <ProfileDialog open={dialog === 'profile'} user={user} onClose={closeDialog} onSaved={setUser} notify={notify} logActivity={logActivity} />
         <OneDriveDialog

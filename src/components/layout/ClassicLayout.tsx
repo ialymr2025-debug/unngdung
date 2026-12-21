@@ -1,7 +1,8 @@
 // Giao diện "cổng EVN" (kiểu trang nội bộ Công ty): banner, thanh menu xanh, hai cột danh mục
 // Cổng thông tin hai bên, nội dung (mặc định Dashboard) ở giữa. Chuyển về giao diện cũ bằng nút trên menu.
 import React, { useState, type ReactNode } from 'react';
-import { ChevronDown, ChevronRight, CloudUpload, Home, Lock, LogOut, Menu, MessagesSquare, Settings, ShieldCheck, Undo2, X } from 'lucide-react';
+import { ChevronDown, ChevronRight, CloudUpload, Home, LayoutList, Lock, LogOut, Menu, MessagesSquare, Settings, ShieldCheck, Undo2, X } from 'lucide-react';
+import { openChartOrderDialog } from '../../lib/chartOrder';
 import { cn } from '../../lib/utils';
 import { PORTAL_TABS, type PortalCat, type PortalItem, type PortalNode } from '../portal/config';
 import { pushRecent } from '../portal/recentStore';
@@ -193,6 +194,7 @@ function AccountMenu({ name, account, isAdmin, onProfile, onPassword, onSignOut 
               {isAdmin && <span className="inline-block mt-1.5 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-accent-100 text-accent-800">Quản trị viên</span>}
             </div>
             <button onClick={act(onProfile)} className="w-full flex items-center gap-2 px-4 py-2.5 text-ink-700 hover:bg-ink-50"><Settings size={15} /> Cập nhật hồ sơ</button>
+            <button onClick={act(openChartOrderDialog)} className="w-full flex items-center gap-2 px-4 py-2.5 text-ink-700 hover:bg-ink-50"><LayoutList size={15} /> Sắp xếp biểu đồ</button>
             <button onClick={act(onPassword)} className="w-full flex items-center gap-2 px-4 py-2.5 text-ink-700 hover:bg-ink-50"><ShieldCheck size={15} /> Đổi mật khẩu</button>
             <button onClick={act(onSignOut)} className="w-full flex items-center gap-2 px-4 py-2.5 text-danger hover:bg-danger/5 border-t border-ink-100"><LogOut size={15} /> Đăng xuất</button>
           </div>

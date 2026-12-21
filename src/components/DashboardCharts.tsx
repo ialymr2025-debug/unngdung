@@ -14,6 +14,7 @@ import { OutsidePowerChart } from './OutsidePowerChart';
 import { GridImportChart } from './GridImportChart';
 import { MonthTargetChart } from './MonthTargetChart';
 import { useYearTarget } from '../lib/thresholds';
+import { PROD_CHARTS, useChartOrder } from '../lib/chartOrder';
 import { fetchProductionData, IalyProductionData } from '../services/productionService';
 
 /** Ngày cuối của kỳ (yyyy-mm hoặc yyyy), không vượt quá hôm qua — dùng làm mốc lũy kế khi chọn tháng/năm. */
@@ -73,6 +74,7 @@ export function DashboardCharts({ idPrefix = '' }: DashboardChartsProps) {
   // Tổng chỉ tiêu sản lượng năm của 2 nhà máy (MWh) — admin nhập tay, theo năm của ngày đang xem.
   const planYear = +selectedDate.slice(0, 4);
   const PLAN = useYearTarget(planYear);
+  const order = useChartOrder('prod', PROD_CHARTS);
 
   const loadData = async (dateParam?: string) => {
     setIsLoading(true);
@@ -120,50 +122,8 @@ export function DashboardCharts({ idPrefix = '' }: DashboardChartsProps) {
     return () => window.removeEventListener('onedrive-data-updated', handleUpdate);
   }, []);
 
-  return (
-    <div className="grid grid-cols-1 @4xl:grid-cols-2 gap-6 mt-6">
-      {/* Bộ gradient dùng chung cho mọi biểu đồ (SVG defs toàn cục, tham chiếu qua url(#id)) */}
-      <svg width="0" height="0" className="absolute" aria-hidden="true">
-        <defs>
-          <linearGradient id="gTeal" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="#1ba3e0" />
-            <stop offset="100%" stopColor="#0b4f9c" />
-          </linearGradient>
-          <linearGradient id="gTealSoft" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="#8fcdf0" />
-            <stop offset="100%" stopColor="#2f86cf" />
-          </linearGradient>
-          <linearGradient id="gAmber" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="#ffbe55" />
-            <stop offset="100%" stopColor="#d97400" />
-          </linearGradient>
-          <linearGradient id="gInk" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="#3a4658" />
-            <stop offset="100%" stopColor="#0a0f18" />
-          </linearGradient>
-          <linearGradient id="gMuted" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="#dfe4e3" />
-            <stop offset="100%" stopColor="#b3bcbb" />
-          </linearGradient>
-          {/* Dải màu 6 tổ máy — teal → xanh sâu → amber, hài hoà trong hệ thương hiệu */}
-          {[
-            ['#1ba3e0', '#1566b8'],
-            ['#1d8fd6', '#0b5aa8'],
-            ['#6aa9e0', '#2f86cf'],
-            ['#ffbe55', '#e07d00'],
-            ['#3fa9e6', '#0b4f9c'],
-            ['#0b4f9c', '#062f63'],
-          ].map(([a, b], i) => (
-            <linearGradient key={i} id={`gM${i}`} x1="0" y1="0" x2="1" y2="0">
-              <stop offset="0%" stopColor={a} />
-              <stop offset="100%" stopColor={b} />
-            </linearGradient>
-          ))}
-        </defs>
-      </svg>
-
-      {/* Tổng sản lượng năm 2 nhà máy (Ialy + Ialy mở rộng) so với tổng chỉ tiêu */}
-      {(() => {
+  // Tổng sản lượng năm 2 nhà máy (Ialy + Ialy mở rộng) so với tổng chỉ tiêu
+  const totalBlock = (() => {
         const a1 = liveData?.actual || 0;
         const a2 = liveData?.ialyMR?.actual || 0;
         const total = a1 + a2;
@@ -249,19 +209,10 @@ export function DashboardCharts({ idPrefix = '' }: DashboardChartsProps) {
             </div>
           </motion.div>
         );
-      })()}
+      })();
 
-      {error && (
-        <div className="col-span-1 @4xl:col-span-2 p-4 rounded-lg border border-rose-200 bg-rose-50 text-[13px] text-rose-700 flex items-center justify-between gap-3">
-          <span>Không tải được số liệu sản lượng: {error}</span>
-          <button onClick={refreshAll} className="shrink-0 px-3 py-1.5 rounded-md bg-white border border-rose-200 font-bold hover:bg-rose-100">Thử lại</button>
-        </div>
-      )}
-
-      {/* Sản lượng tháng hiện tại so với chỉ tiêu tháng (admin nhập tay) */}
-      <MonthTargetChart idPrefix={idPrefix} />
-
-      {/* Daily Machine Production Bar Chart */}
+  // Thời gian vận hành / sản lượng từng tổ máy
+  const machinesBlock = (
       <motion.div 
         id={`${idPrefix}chart-bar-daily-machines`}
         initial={{ opacity: 0, y: 26, scale: 0.985 }}
@@ -334,15 +285,68 @@ export function DashboardCharts({ idPrefix = '' }: DashboardChartsProps) {
         <MachineHoursChart machinePeriod={machinePeriod} selectedDate={selectedDate} idPrefix={idPrefix} rangeDays={rangeDaysOf(rangeFrom, rangeTo)}
           src={((machinePeriod === 'custom' ? rangeMachines || [] : machinePeriod === 'month' ? liveData?.monthMachines : machinePeriod === 'year' ? liveData?.yearMachines : null) || dailyMachineData) as MachineRow[]} />
       </motion.div>
+  );
 
-      {/* Điện tự dùng (OneDrive EVN: Sản lượng.xlsx, cột H/L) — ngay dưới biểu đồ sản lượng từng tổ máy */}
-      <SelfUseChart idPrefix={idPrefix} />
+  const blocks: Record<string, React.ReactNode> = {
+    total: totalBlock,
+    'month-target': <MonthTargetChart idPrefix={idPrefix} />, // sản lượng tháng so với chỉ tiêu tháng (admin nhập tay)
+    machines: machinesBlock,
+    'self-use': <SelfUseChart idPrefix={idPrefix} />, // OneDrive EVN: Sản lượng.xlsx, cột H/L
+    'outside-power': <OutsidePowerChart />, // OneDrive EVN: Tự dùng mua ngoài.xlsx
+    'grid-import': <GridImportChart />, // OneDrive EVN: Sản lượng.xlsx, 575M + C51 + C52 kWhNhan
+  };
 
-      {/* Tự dùng 35kV mua ngoài (OneDrive EVN: Tự dùng mua ngoài.xlsx) — cuối tab */}
-      <OutsidePowerChart />
+  return (
+    <div className="grid grid-cols-1 @4xl:grid-cols-2 gap-6 mt-6">
+      {/* Bộ gradient dùng chung cho mọi biểu đồ (SVG defs toàn cục, tham chiếu qua url(#id)) */}
+      <svg width="0" height="0" className="absolute" aria-hidden="true">
+        <defs>
+          <linearGradient id="gTeal" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor="#1ba3e0" />
+            <stop offset="100%" stopColor="#0b4f9c" />
+          </linearGradient>
+          <linearGradient id="gTealSoft" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor="#8fcdf0" />
+            <stop offset="100%" stopColor="#2f86cf" />
+          </linearGradient>
+          <linearGradient id="gAmber" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor="#ffbe55" />
+            <stop offset="100%" stopColor="#d97400" />
+          </linearGradient>
+          <linearGradient id="gInk" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor="#3a4658" />
+            <stop offset="100%" stopColor="#0a0f18" />
+          </linearGradient>
+          <linearGradient id="gMuted" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor="#dfe4e3" />
+            <stop offset="100%" stopColor="#b3bcbb" />
+          </linearGradient>
+          {/* Dải màu 6 tổ máy — teal → xanh sâu → amber, hài hoà trong hệ thương hiệu */}
+          {[
+            ['#1ba3e0', '#1566b8'],
+            ['#1d8fd6', '#0b5aa8'],
+            ['#6aa9e0', '#2f86cf'],
+            ['#ffbe55', '#e07d00'],
+            ['#3fa9e6', '#0b4f9c'],
+            ['#0b4f9c', '#062f63'],
+          ].map(([a, b], i) => (
+            <linearGradient key={i} id={`gM${i}`} x1="0" y1="0" x2="1" y2="0">
+              <stop offset="0%" stopColor={a} />
+              <stop offset="100%" stopColor={b} />
+            </linearGradient>
+          ))}
+        </defs>
+      </svg>
 
-      {/* Điện nhận từ lưới 500kV (OneDrive EVN: Sản lượng.xlsx, cột 575M / SL Ialy / Tổng SL kWhNhan) */}
-      <GridImportChart />
+      {error && (
+        <div className="col-span-1 @4xl:col-span-2 p-4 rounded-lg border border-rose-200 bg-rose-50 text-[13px] text-rose-700 flex items-center justify-between gap-3">
+          <span>Không tải được số liệu sản lượng: {error}</span>
+          <button onClick={refreshAll} className="shrink-0 px-3 py-1.5 rounded-md bg-white border border-rose-200 font-bold hover:bg-rose-100">Thử lại</button>
+        </div>
+      )}
+
+      {/* Biểu đồ theo thứ tự riêng của người dùng (menu tài khoản → Sắp xếp biểu đồ); chưa sắp xếp thì theo mặc định */}
+      {order.map((c) => <React.Fragment key={c.id}>{blocks[c.id]}</React.Fragment>)}
 
     </div>
   );

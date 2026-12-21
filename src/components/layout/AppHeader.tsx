@@ -4,8 +4,9 @@ import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import {
   BarChart3, CheckCircle2, ChevronDown, ChevronRight, Cloud, Home, LayoutDashboard, LayoutTemplate,
-  LogOut, Menu, MessagesSquare, Settings, ShieldCheck, X,
+  LayoutList, LogOut, Menu, MessagesSquare, Settings, ShieldCheck, X,
 } from 'lucide-react';
+import { openChartOrderDialog } from '../../lib/chartOrder';
 import { cn } from '../../lib/utils';
 import { displayUsername, type AppUser } from '../../lib/auth';
 
@@ -89,6 +90,7 @@ export function AppHeader(props: Props) {
   // Các thao tác tài khoản: đóng menu đang mở rồi mới thực hiện.
   const accountActions = (close: () => void) => [
     { label: 'Cập nhật hồ sơ', icon: Settings, danger: false, run: () => { close(); props.onOpenProfile(); } },
+    { label: 'Sắp xếp biểu đồ', icon: LayoutList, danger: false, run: () => { close(); openChartOrderDialog(); } },
     { label: 'Đổi mật khẩu', icon: ShieldCheck, danger: false, run: () => { close(); props.onOpenChangePassword(); } },
     { label: 'Đăng xuất', icon: LogOut, danger: true, run: () => { close(); props.onSignOut(); } },
   ];

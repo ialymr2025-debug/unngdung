@@ -189,7 +189,7 @@ export function HydrologyDashboard() {
           </div>
           <div className="flex flex-wrap gap-x-4 gap-y-1 text-[12px] font-semibold text-slate-600 mb-1">
             <span className="flex items-center gap-1.5"><i className="w-4 h-0.5" style={{ background: C_REAL }} />Thực tế</span>
-            <span className="flex items-center gap-1.5"><i className="w-4 border-t-2 border-dashed" style={{ borderColor: C_QT }} />Theo quy trình{qtLast != null && !qtInView && <span className="font-medium text-slate-500">: {f(qtLast)} m (ngoài khung biểu đồ, {lvLo > qtLast ? 'thấp' : 'cao'} hơn {f(Math.abs((lvLo > qtLast ? lvLo : lvHi) - qtLast))} m)</span>}
+            <span className="flex items-center gap-1.5"><i className="w-4 border-t-2 border-dashed" style={{ borderColor: C_QT }} />Theo quy trình{qtLast != null && !qtInView && <span className="font-medium text-slate-500">: {f(qtLast)} m</span>}
             </span>
           </div>
           <div className="h-[280px]">
