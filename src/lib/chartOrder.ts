@@ -15,6 +15,20 @@ export const PROD_CHARTS: ChartDef[] = [
   { id: 'grid-import', label: 'Sản lượng điện nhận từ lưới 500kV' },
 ];
 
+/** Biểu đồ tab Dashboard → An toàn môi trường, theo thứ tự mặc định. */
+export const ENV_CHARTS: ChartDef[] = [
+  { id: 'defects', label: 'Tồn tại, điểm không phù hợp' },
+  { id: 'recent', label: 'Hoạt động mới nhất' },
+  { id: 'audit', label: 'Báo cáo hậu kiểm P-LCT' },
+  { id: 'wastewater', label: 'Hệ thống xử lý nước thải' },
+];
+
+/** Các nhóm sắp xếp được (hiện thành các thẻ trong hộp thoại). */
+export const CHART_GROUPS: { id: string; label: string; defs: ChartDef[] }[] = [
+  { id: 'prod', label: 'Sản lượng', defs: PROD_CHARTS },
+  { id: 'env', label: 'An toàn môi trường', defs: ENV_CHARTS },
+];
+
 const PREF_KEY = 'chart-order';
 const EVENT = 'chart-order-changed';
 const lsKey = (uid: string) => `chart-order:${uid}`;

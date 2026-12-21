@@ -1,10 +1,8 @@
 // Hộp thoại "Sắp xếp biểu đồ" (mở từ menu tài khoản): kéo thả hoặc bấm mũi tên để đổi thứ tự, "Mặc định" để về như cũ.
 import { useEffect, useState } from 'react';
 import { ArrowDown, ArrowUp, GripVertical, LayoutList, Loader2, X } from 'lucide-react';
-import { applyOrder, ChartDef, PROD_CHARTS, saveChartOrder, useChartOrder } from '../lib/chartOrder';
+import { applyOrder, ChartDef, CHART_GROUPS, saveChartOrder, useChartOrder } from '../lib/chartOrder';
 import { cn } from '../lib/utils';
-
-const GROUP = 'prod';
 
 export function ChartOrderDialog() {
   const [open, setOpen] = useState(false);
@@ -18,7 +16,17 @@ export function ChartOrderDialog() {
 }
 
 function Dialog({ onClose }: { onClose: () => void }) {
-  const current = useChartOrder(GROUP, PROD_CHARTS);
+  const [groupId, setGroupId] = useState(CHART_GROUPS[0].id);
+  const group = CHART_GROUPS.find((g) => g.id === groupId)!;
+  return <GroupEditor key={group.id} group={group} groupId={groupId} setGroupId={setGroupId} onClose={onClose} />;
+}
+
+function GroupEditor({ group, groupId, setGroupId, onClose }: {
+  key?: string; group: (typeof CHART_GROUPS)[number]; groupId: string; setGroupId: (id: string) => void; onClose: () => void;
+}) {
+  const DEFS = group.defs;
+  const GROUP = group.id;
+  const current = useChartOrder(GROUP, DEFS);
   const [list, setList] = useState<ChartDef[]>(current);
   const [drag, setDrag] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
@@ -37,7 +45,7 @@ function Dialog({ onClose }: { onClose: () => void }) {
     next.splice(to, 0, it);
     setList(next);
   };
-  const isDefault = list.every((d, i) => d.id === PROD_CHARTS[i].id);
+  const isDefault = list.every((d, i) => d.id === DEFS[i].id);
 
   const save = async () => {
     setBusy(true); setMsg('');
@@ -58,12 +66,21 @@ function Dialog({ onClose }: { onClose: () => void }) {
             <LayoutList size={18} className="text-brand-600" />
             <div>
               <h3 className="text-[16px] font-bold text-ink-800">Sắp xếp biểu đồ</h3>
-              <p className="text-[12.5px] text-ink-500">Dashboard · Sản lượng — chỉ áp dụng cho tài khoản của bạn</p>
+              <p className="text-[12.5px] text-ink-500">Chỉ áp dụng cho tài khoản của bạn</p>
             </div>
           </div>
           <button onClick={onClose} className="w-9 h-9 flex items-center justify-center rounded-md hover:bg-ink-50 text-ink-500" aria-label="Đóng"><X size={18} /></button>
         </div>
 
+        <div className="flex gap-1 px-3 pt-3" role="tablist">
+          {CHART_GROUPS.map((g) => (
+            <button key={g.id} role="tab" aria-selected={g.id === groupId} onClick={() => setGroupId(g.id)}
+              className={cn('px-3 py-1.5 rounded-full text-[13px] font-semibold border transition-colors',
+                g.id === groupId ? 'bg-brand-600 border-brand-600 text-white' : 'bg-white border-ink-200 text-ink-600 hover:border-brand-400')}>
+              {g.label}
+            </button>
+          ))}
+        </div>
         <ul className="p-3 space-y-1.5">
           {list.map((d, i) => (
             <li key={d.id} draggable
@@ -85,7 +102,7 @@ function Dialog({ onClose }: { onClose: () => void }) {
 
         {msg && <p className="px-5 pb-2 text-[12.5px] text-amber-700">{msg}</p>}
         <div className="flex items-center justify-between gap-2 px-5 py-4 border-t border-ink-100 bg-ink-50/50">
-          <button onClick={() => setList(applyOrder(PROD_CHARTS, null))} disabled={isDefault}
+          <button onClick={() => setList(applyOrder(DEFS, null))} disabled={isDefault}
             className="px-3 py-2 rounded-md text-[13px] font-semibold text-ink-600 hover:bg-ink-100 disabled:opacity-40">Về mặc định</button>
           <div className="flex gap-2">
             <button onClick={onClose} className="px-4 py-2 rounded-md border border-ink-200 bg-white text-[13px] font-semibold text-ink-700 hover:bg-ink-50">Huỷ</button>

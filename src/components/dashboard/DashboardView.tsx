@@ -14,6 +14,7 @@ import { HseDashboard } from '../HseDashboard';
 import { HydrologyDashboard } from '../HydrologyDashboard';
 
 import { DASHBOARD_SUB_TABS, type DashboardSubTab } from './tabs';
+import { ENV_CHARTS, useChartOrder } from '../../lib/chartOrder';
 
 // Bốn hạng mục của sheet "Tồn tại, điểm không phù hợp" (thứ tự trả về từ /api/dashboard-summary).
 const CATEGORIES = ['QUẢN LÝ HÀNH CHÍNH', 'THIẾT BỊ CÔNG TRÌNH', 'AN TOÀN VỆ SINH LAO ĐỘNG', 'TPM, KAIZEN'];
@@ -149,105 +150,114 @@ function OperationCharts({ group }: { group: 'prod' | 'env' }) {
   const { loading, categories, recent, totals, refresh } = useDefectSummary();
   const [showRecent, setShowRecent] = useState(false);
   // Nhóm biểu đồ theo tab: sản lượng, hoặc an toàn & môi trường (tồn tại, hậu kiểm, nước thải).
+  const envOrder = useChartOrder('env', ENV_CHARTS);
+  const envBlocks: Record<string, React.ReactNode> = {
+    // Tồn tại, điểm không phù hợp: tiêu đề + 4 ô tổng + biểu đồ theo hạng mục
+    defects: (
+      <div className="space-y-12">
+        <div>
+          <p data-reveal className="overline mb-3">Giám sát chất lượng</p>
+          <h3 data-reveal className="ui-heading text-h3">Tồn tại, điểm không phù hợp</h3>
+          <span data-reveal className="section-rule mt-4" />
+        </div>
+
+        <div className="grid grid-cols-2 @3xl:grid-cols-4 gap-4 @3xl:gap-6 mb-8">
+          {[
+            { label: 'Tổng phát hiện', value: totals.total, tone: 'text-ink-800' },
+            { label: 'Đã hoàn thành', value: totals.completed, tone: 'text-success' },
+            { label: 'Đang xử lý', value: totals.processing, tone: 'text-accent-600' },
+            { label: 'Chưa xử lý', value: totals.notStarted, tone: 'text-ink-400' },
+          ].map((card) => (
+            <div key={card.label} data-reveal className="ui-card hover-card overflow-hidden p-5">
+              <p className="overline mb-3">{card.label}</p>
+              <p className={cn('font-display font-bold text-[34px] leading-none', card.tone)}>
+                <CountUp value={card.value} />
+              </p>
+            </div>
+          ))}
+        </div>
+
+        <div data-reveal className="ui-card p-8">
+          <div className="flex items-center justify-between mb-8">
+            <div>
+              <p className="overline mb-2">Phân tích theo hạng mục</p>
+              <h2 className="ui-heading text-h3">Biểu đồ hoạt động</h2>
+            </div>
+            <button onClick={refresh} className="p-2 text-smoke-gray hover:text-ink-black transition-colors" aria-label="Làm mới">
+              <RefreshCw size={16} className={loading ? 'animate-spin' : ''} />
+            </button>
+          </div>
+
+          <div className="grid grid-cols-1 @xl:grid-cols-2 @4xl:grid-cols-4 gap-6">
+            {loading
+              ? Array.from({ length: 4 }, (_, i) => <div key={i} className="h-48 bg-ink-100 rounded-lg animate-pulse" />)
+              : categories.map((entry, idx) => <CategoryDonut key={entry.name} entry={entry} idx={idx} />)}
+          </div>
+        </div>
+      </div>
+    ),
+    // Nhật ký gần đây: mặc định thu gọn; bấm tiêu đề mới hiện danh sách
+    recent: (
+  <div data-reveal className="ui-card p-6">
+          <button type="button" onClick={() => setShowRecent((v) => !v)} aria-expanded={showRecent}
+            className="w-full flex items-center justify-between gap-4 text-left group">
+            <div>
+              <p className="overline mb-2">Nhật ký gần đây</p>
+              <h2 className="ui-heading text-h3">Hoạt động mới nhất{!loading && recent.length > 0 && <span className="ml-2 text-ink-400 font-semibold text-[18px]">({recent.length})</span>}</h2>
+            </div>
+            <span className="shrink-0 flex items-center gap-1.5 text-body-sm font-semibold text-brand-700">
+              {showRecent ? 'Thu gọn' : 'Xem'}
+              <ChevronDown size={18} className={cn('transition-transform', showRecent && 'rotate-180')} />
+            </span>
+          </button>
+
+          {showRecent && <div className="grid grid-cols-1 gap-4 mt-6">
+            {loading ? (
+              Array.from({ length: 4 }, (_, i) => <div key={i} className="h-20 bg-ink-100 rounded-lg animate-pulse" />)
+            ) : recent.length > 0 ? (
+              recent.map((act, idx) => (
+                <div key={idx} className="flex items-center gap-4 p-5 ui-card hover-card overflow-hidden group">
+                  <div className={`shrink-0 w-12 h-12 rounded-2xl flex items-center justify-center ${act.isDone ? 'bg-paper-white text-ink-black' : 'bg-blush-peach text-sienna-brown'}`}>
+                    {act.isDone ? <CheckCircle2 size={20} /> : <AlertCircle size={20} />}
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <h3 className="text-[16px] text-ink-black line-clamp-2 leading-tight mb-1">{act.title}</h3>
+                    <p className="text-[15px] text-slate-gray line-clamp-2 mb-1.5">📍 {act.location}</p>
+                    <div className="flex items-center gap-2">
+                      <span className="steep-tag">{act.category.split(',')[0]}</span>
+                      <span className="text-[13px] text-ash-gray flex items-center gap-1.5">
+                        <Clock size={12} /> {act.time}
+                      </span>
+                    </div>
+                  </div>
+                  <ChevronRight size={16} className="text-smoke-gray group-hover:translate-x-1 transition-transform" />
+                </div>
+              ))
+            ) : (
+              <div className="col-span-full py-12 text-center opacity-30 flex flex-col items-center">
+                <ActivityIcon size={40} strokeWidth={1} />
+                <p className="text-[15px] mt-3">Hiện chưa có hoạt động</p>
+              </div>
+            )}
+          </div>}
+        </div>
+    ),
+    audit: <div data-reveal><AuditCharts /></div>,
+    wastewater: <div data-reveal><WastewaterChart /></div>,
+  };
+
   return (
     <>
       <p data-reveal className="text-body text-ink-500 flex items-center gap-2">
         <RefreshCw size={15} className="text-brand-500" />
         Cập nhật lúc: {new Date().toLocaleTimeString('vi-VN')} · {new Date().toLocaleDateString('vi-VN')}
       </p>
-      {group === 'prod' ? <DashboardCharts /> : <>
-
-      <div>
-        <p data-reveal className="overline mb-3">Giám sát chất lượng</p>
-        <h3 data-reveal className="ui-heading text-h3">Tồn tại, điểm không phù hợp</h3>
-        <span data-reveal className="section-rule mt-4" />
-      </div>
-
-      <div className="grid grid-cols-2 @3xl:grid-cols-4 gap-4 @3xl:gap-6 mb-8">
-        {[
-          { label: 'Tổng phát hiện', value: totals.total, tone: 'text-ink-800' },
-          { label: 'Đã hoàn thành', value: totals.completed, tone: 'text-success' },
-          { label: 'Đang xử lý', value: totals.processing, tone: 'text-accent-600' },
-          { label: 'Chưa xử lý', value: totals.notStarted, tone: 'text-ink-400' },
-        ].map((card) => (
-          <div key={card.label} data-reveal className="ui-card hover-card overflow-hidden p-5">
-            <p className="overline mb-3">{card.label}</p>
-            <p className={cn('font-display font-bold text-[34px] leading-none', card.tone)}>
-              <CountUp value={card.value} />
-            </p>
-          </div>
-        ))}
-      </div>
-
-      <div data-reveal className="ui-card p-8 mb-6">
-        <div className="flex items-center justify-between mb-8">
-          <div>
-            <p className="overline mb-2">Phân tích theo hạng mục</p>
-            <h2 className="ui-heading text-h3">Biểu đồ hoạt động</h2>
-          </div>
-          <button onClick={refresh} className="p-2 text-smoke-gray hover:text-ink-black transition-colors" aria-label="Làm mới">
-            <RefreshCw size={16} className={loading ? 'animate-spin' : ''} />
-          </button>
+      {group === 'prod' ? <DashboardCharts /> : (
+        // Thứ tự riêng của người dùng (menu tài khoản → Sắp xếp biểu đồ); chưa sắp xếp thì theo mặc định
+        <div className="flex flex-col gap-12">
+          {envOrder.map((c) => <div key={c.id}>{envBlocks[c.id]}</div>)}
         </div>
-
-        <div className="grid grid-cols-1 @xl:grid-cols-2 @4xl:grid-cols-4 gap-6">
-          {loading
-            ? Array.from({ length: 4 }, (_, i) => <div key={i} className="h-48 bg-ink-100 rounded-lg animate-pulse" />)
-            : categories.map((entry, idx) => <CategoryDonut key={entry.name} entry={entry} idx={idx} />)}
-        </div>
-      </div>
-
-      {/* Mặc định thu gọn; bấm tiêu đề mới hiện danh sách. */}
-      <div data-reveal className="ui-card p-6 mb-6">
-        <button type="button" onClick={() => setShowRecent((v) => !v)} aria-expanded={showRecent}
-          className="w-full flex items-center justify-between gap-4 text-left group">
-          <div>
-            <p className="overline mb-2">Nhật ký gần đây</p>
-            <h2 className="ui-heading text-h3">Hoạt động mới nhất{!loading && recent.length > 0 && <span className="ml-2 text-ink-400 font-semibold text-[18px]">({recent.length})</span>}</h2>
-          </div>
-          <span className="shrink-0 flex items-center gap-1.5 text-body-sm font-semibold text-brand-700">
-            {showRecent ? 'Thu gọn' : 'Xem'}
-            <ChevronDown size={18} className={cn('transition-transform', showRecent && 'rotate-180')} />
-          </span>
-        </button>
-
-        {showRecent && <div className="grid grid-cols-1 gap-4 mt-6">
-          {loading ? (
-            Array.from({ length: 4 }, (_, i) => <div key={i} className="h-20 bg-ink-100 rounded-lg animate-pulse" />)
-          ) : recent.length > 0 ? (
-            recent.map((act, idx) => (
-              <div key={idx} className="flex items-center gap-4 p-5 ui-card hover-card overflow-hidden group">
-                <div className={`shrink-0 w-12 h-12 rounded-2xl flex items-center justify-center ${act.isDone ? 'bg-paper-white text-ink-black' : 'bg-blush-peach text-sienna-brown'}`}>
-                  {act.isDone ? <CheckCircle2 size={20} /> : <AlertCircle size={20} />}
-                </div>
-                <div className="flex-1 min-w-0">
-                  <h3 className="text-[16px] text-ink-black line-clamp-2 leading-tight mb-1">{act.title}</h3>
-                  <p className="text-[15px] text-slate-gray line-clamp-2 mb-1.5">📍 {act.location}</p>
-                  <div className="flex items-center gap-2">
-                    <span className="steep-tag">{act.category.split(',')[0]}</span>
-                    <span className="text-[13px] text-ash-gray flex items-center gap-1.5">
-                      <Clock size={12} /> {act.time}
-                    </span>
-                  </div>
-                </div>
-                <ChevronRight size={16} className="text-smoke-gray group-hover:translate-x-1 transition-transform" />
-              </div>
-            ))
-          ) : (
-            <div className="col-span-full py-12 text-center opacity-30 flex flex-col items-center">
-              <ActivityIcon size={40} strokeWidth={1} />
-              <p className="text-[15px] mt-3">Hiện chưa có hoạt động</p>
-            </div>
-          )}
-        </div>}
-      </div>
-
-      {/* Xếp dọc: mỗi khối đủ rộng (giao diện mới, cột giữa hẹp hơn cả màn hình) */}
-      <div className="grid grid-cols-1 gap-8">
-        <div data-reveal><AuditCharts /></div>
-        <div data-reveal><WastewaterChart /></div>
-      </div>
-      </>}
+      )}
     </>
   );
 }
