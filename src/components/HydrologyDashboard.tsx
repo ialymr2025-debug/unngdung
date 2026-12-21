@@ -1,5 +1,5 @@
 // Thủy văn hồ Ialy — đọc /api/hydrology (file Thủy văn.xlsx, thư mục "thông số tự động" trên OneDrive EVN).
-// Ô số lần đo mới nhất; mực nước thượng lưu so với quy trình (dải MIN–MAX); lưu lượng về / ra; bảng từng lần đo.
+// Ô số lần đo mới nhất; mực nước thượng lưu (vùng mặt nước, trục ôm sát mực nước); lưu lượng về / ra; bảng từng lần đo.
 import { useEffect, useMemo, useState } from 'react';
 import { ComposedChart, Area, Line, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
 import { Waves, RefreshCw, ArrowUp, ArrowDown, Minus } from 'lucide-react';
@@ -12,7 +12,7 @@ type Row = {
 };
 type Data = { from: string; to: string; rows: Row[]; latest: Row | null; prevDay: Row | null; first: string | null; last: string | null; error?: string };
 
-const C_REAL = '#1566b8', C_QT = '#e07d00', C_BAND = '#15803d', C_IN = '#1566b8', C_RUN = '#e07d00', C_SPILL = '#d92d20';
+const C_REAL = '#1566b8', C_QT = '#e07d00', C_IN = '#1566b8', C_RUN = '#e07d00', C_SPILL = '#d92d20';
 // Cách MIN/MAX dưới mức này (m) thì cảnh báo vàng
 const NEAR_M = 0.3;
 const f = (v: number | null | undefined, d = 2) => (v == null ? '–' : v.toLocaleString('vi-VN', { maximumFractionDigits: d }));
@@ -93,15 +93,20 @@ export function HydrologyDashboard() {
           cua: Math.max(0, ...rs.map((r) => r.cua || 0)), label: `${+d.slice(8, 10)}/${+d.slice(5, 7)}` };
       });
     })();
-    // Dải MIN–MAX vẽ bằng 2 vùng chồng: phần dưới trong suốt (đến MIN), phần trên = MAX − MIN
-    return out.map((r) => ({ ...r, bandBase: r.mnMin, band: r.mnMax != null && r.mnMin != null ? r.mnMax - r.mnMin : null }));
+    return out;
   }, [rows, hourly]);
 
-  // Trục mực nước: ôm sát số liệu thực tế + quy trình, không kéo xuống tận MIN rất thấp (vd 490 m)
-  const lvVals = series.flatMap((r) => [r.mntl, r.mnqt]).filter((v): v is number => v != null);
-  const lvMax = Math.max(...series.map((r) => r.mnMax ?? -Infinity), ...lvVals);
-  const yMin = lvVals.length ? Math.floor((Math.min(...lvVals) - 1) * 2) / 2 : 'auto';
-  const yMax = lvVals.length ? Math.ceil((Math.min(lvMax, Math.max(...lvVals) + 2) + 0.3) * 2) / 2 : 'auto';
+  // Trục mực nước ôm sát mực nước thực tế (như nhìn mặt hồ): chênh vài cm cũng thấy lên xuống.
+  // Đường quy trình nằm ngoài khoảng này thì không vẽ, chỉ ghi số ở chú thích.
+  const lvVals = series.map((r) => r.mntl).filter((v): v is number => v != null);
+  const lvLo = lvVals.length ? Math.min(...lvVals) : 0, lvHi = lvVals.length ? Math.max(...lvVals) : 0;
+  const pad = Math.max((lvHi - lvLo) * 0.25, 0.05);
+  const step = lvHi - lvLo + 2 * pad > 1 ? 0.5 : 0.05;
+  const yMin = lvVals.length ? Math.floor((lvLo - pad) / step) * step : 'auto';
+  const yMax = lvVals.length ? Math.ceil((lvHi + pad) / step) * step : 'auto';
+  const qtVals = series.map((r) => r.mnqt).filter((v): v is number => v != null);
+  const qtInView = typeof yMin === 'number' && typeof yMax === 'number' && qtVals.some((v) => v >= yMin && v <= yMax);
+  const qtLast = qtVals[qtVals.length - 1];
 
   const L = data?.latest || null;
   const P = data?.prevDay || null;
@@ -184,20 +189,25 @@ export function HydrologyDashboard() {
           </div>
           <div className="flex flex-wrap gap-x-4 gap-y-1 text-[12px] font-semibold text-slate-600 mb-1">
             <span className="flex items-center gap-1.5"><i className="w-4 h-0.5" style={{ background: C_REAL }} />Thực tế</span>
-            <span className="flex items-center gap-1.5"><i className="w-4 border-t-2 border-dashed" style={{ borderColor: C_QT }} />Theo quy trình</span>
-            <span className="flex items-center gap-1.5"><i className="w-3 h-2.5 rounded-sm" style={{ background: C_BAND, opacity: 0.15 }} />Dải MIN–MAX cho phép</span>
+            <span className="flex items-center gap-1.5"><i className="w-4 border-t-2 border-dashed" style={{ borderColor: C_QT }} />Theo quy trình{qtLast != null && !qtInView && <span className="font-medium text-slate-500">: {f(qtLast)} m (ngoài khung biểu đồ, {lvLo > qtLast ? 'thấp' : 'cao'} hơn {f(Math.abs((lvLo > qtLast ? lvLo : lvHi) - qtLast))} m)</span>}
+            </span>
           </div>
           <div className="h-[280px]">
             <ResponsiveContainer width="100%" height="100%">
               <ComposedChart data={series} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
                 <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e3e9f1" />
                 <XAxis dataKey="label" tick={tick10} tickLine={false} axisLine={false} interval="preserveStartEnd" minTickGap={16} />
-                <YAxis domain={[yMin, yMax]} allowDataOverflow tick={tick10} tickLine={false} axisLine={false} width={46} tickFormatter={(v) => f(Number(v), 1)} />
+                <defs>
+                  <linearGradient id="hydro-water" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stopColor={C_REAL} stopOpacity={0.35} />
+                    <stop offset="100%" stopColor={C_REAL} stopOpacity={0.05} />
+                  </linearGradient>
+                </defs>
+                <YAxis domain={[yMin, yMax]} allowDataOverflow tick={tick10} tickLine={false} axisLine={false} width={52} tickFormatter={(v) => f(Number(v), 2)} />
                 <Tooltip content={<LevelTip />} />
-                <Area dataKey="bandBase" stackId="b" stroke="none" fill="transparent" isAnimationActive={false} type="stepAfter" />
-                <Area dataKey="band" stackId="b" stroke={C_BAND} strokeOpacity={0.35} fill={C_BAND} fillOpacity={0.12} isAnimationActive={false} type="stepAfter" />
-                <Line dataKey="mnqt" stroke={C_QT} strokeWidth={2} strokeDasharray="6 4" dot={false} type="stepAfter" isAnimationActive={false} />
-                <Line dataKey="mntl" stroke={C_REAL} strokeWidth={2.2} dot={false} activeDot={{ r: 4 }} type="monotone" />
+                {qtInView && <Line dataKey="mnqt" stroke={C_QT} strokeWidth={2} strokeDasharray="6 4" dot={false} type="stepAfter" isAnimationActive={false} />}
+                {/* Mặt nước hồ: vùng tô từ đáy khung lên tới mực nước thực tế */}
+                <Area dataKey="mntl" baseValue={typeof yMin === 'number' ? yMin : 'dataMin'} stroke={C_REAL} strokeWidth={2.2} fill="url(#hydro-water)" dot={false} activeDot={{ r: 4 }} type="monotone" />
               </ComposedChart>
             </ResponsiveContainer>
           </div>
