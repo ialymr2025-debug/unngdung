@@ -21,6 +21,8 @@ const daysOf = (ym: string) => new Date(+ym.slice(0, 4), +ym.slice(5, 7), 0).get
 const totalOf = (r: { n575: number | null; ialy: number | null; total: number | null }) =>
   r.n575 == null && r.ialy == null ? r.total : (r.n575 || 0) + (r.ialy || 0);
 const axisK = (v: number) => (v ? `${(v / 1000).toLocaleString('vi-VN', { maximumFractionDigits: 1 })}k` : '0');
+const AXIS_W = 44, RIGHT = 8;
+const MONTH_GRID = 'grid-cols-[44px_minmax(0,1fr)] @2xl:grid-cols-[44px_minmax(0,1fr)_130px_120px_170px]';
 const div = (a: number, n: number) => (n ? a / n : null);
 
 function Tip({ active, payload, title }: { active?: boolean; payload?: { payload: any }[]; title: (p: any) => string }) {
@@ -46,19 +48,19 @@ function Panel({ name, k, color, rows, sum, avg, avgLabel, height, showDays, tit
   name: string; k: 'ialy' | 'n575'; color: string; rows: Row[]; sum: number | null; avg: number | null; avgLabel: string;
   height: number; showDays?: boolean; title: (d: Row) => string;
 }) {
-  const have = rows.map((r) => r[k]).filter((v): v is number => v != null && v > 0);
-  const hi = Math.max(...have), lo = Math.min(...have);
-  const iHi = rows.findIndex((r) => r[k] === hi), iLo = rows.findIndex((r) => r[k] === lo);
-  // Chỉ ghi số ngày cao nhất và thấp nhất. Gắn nhãn vào từng dòng dữ liệu, không dựa vào thứ tự cột
-  // (recharts bỏ qua cột bằng 0 nên thứ tự bị lệch).
-  const data = rows.map((r, i) => ({ ...r, mark: i === iHi || i === iLo ? r[k] : null }));
+  const [w, setW] = useState(0);
+  const hi = Math.max(0, ...rows.map((r) => r[k] || 0));
+  // Ghi số trên từng cột: đủ chỗ thì viết ngang, chật (điện thoại, khoảng dài) thì xoay dọc, quá dày thì chỉ ghi ngày cao nhất
+  const slot = rows.length ? (w - AXIS_W - RIGHT) / rows.length : 0;
+  const mode = slot >= Math.min(6, fmt(hi).length) * 5.4 + 2 ? 'ngang' : slot >= 7.5 ? 'doc' : 'cao-nhat';
   const Mark = (p: { x?: number | string; y?: number | string; width?: number | string; value?: number | string | null }) => {
     if (p.value == null) return null;
-    const v = Number(p.value), w = Number(p.width);
-    if (v !== hi && w < 12) return null; // cột hẹp (điện thoại): chỉ ghi ngày cao nhất
-    const i = v === hi ? iHi : iLo;
-    return <text x={Number(p.x) + w / 2} y={Number(p.y) - 5} textAnchor={i === 0 ? 'start' : i === rows.length - 1 ? 'end' : 'middle'} fontSize={11} fontWeight={700}
-      fill="#131a26" stroke="#fff" strokeWidth={3} paintOrder="stroke">{fmt(v)}</text>;
+    const v = Number(p.value), x = Number(p.x) + Number(p.width) / 2, y = Number(p.y) - 5;
+    if (mode === 'cao-nhat' && v !== hi) return null;
+    const pos = mode === 'doc'
+      ? { x, y, transform: `rotate(-90 ${x} ${y})`, dominantBaseline: 'central' as const, textAnchor: 'start' as const, fontSize: Math.min(9.5, slot) }
+      : { x, y, textAnchor: 'middle' as const, fontSize: fmt(v).length > 6 ? 9.5 : 10 };
+    return <text {...pos} fontWeight={700} fill="#131a26" stroke="#fff" strokeWidth={3} paintOrder="stroke">{fmt(v)}</text>;
   };
   return (
     <div>
@@ -69,15 +71,15 @@ function Panel({ name, k, color, rows, sum, avg, avgLabel, height, showDays, tit
         </p>
         {avg != null && <p className="text-xs font-medium text-slate-500 flex items-center gap-1.5 tabular-nums"><i className="w-4 border-t-2 border-dashed border-slate-500" />{avgLabel}: {fmt(avg)} kWh/ngày</p>}
       </div>
-      <div style={{ height }}>
-        <ResponsiveContainer width="100%" height="100%">
-          <BarChart data={data} margin={{ top: 18, right: 8, bottom: showDays ? 0 : 8, left: 0 }}>
+      <div style={{ height: height + (mode === 'doc' ? 24 : 0) }}>
+        <ResponsiveContainer width="100%" height="100%" onResize={(cw) => setW(cw)}>
+          <BarChart data={rows} margin={{ top: mode === 'doc' ? 42 : 18, right: RIGHT, bottom: showDays ? 0 : 8, left: 0 }}>
             <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e3e9f1" />
             <XAxis dataKey="day" hide={!showDays} tickLine={false} axisLine={false} interval="preserveStartEnd" tick={{ fontSize: 10, fill: '#586476' }} />
-            <YAxis tickLine={false} axisLine={false} width={44} tickCount={4} interval={0} tick={{ fontSize: 11, fill: '#586476' }} tickFormatter={axisK} />
+            <YAxis tickLine={false} axisLine={false} width={AXIS_W} tickCount={4} interval={0} tick={{ fontSize: 11, fill: '#586476' }} tickFormatter={axisK} />
             <Tooltip cursor={{ fill: '#f3f6fa' }} wrapperStyle={{ zIndex: 5 }} content={<Tip title={title} />} />
             <Bar dataKey={k} fill={color} maxBarSize={22} radius={[3, 3, 0, 0]} isAnimationActive={false}>
-              <LabelList dataKey="mark" content={<Mark />} />
+              <LabelList dataKey={k} content={<Mark />} />
             </Bar>
             {avg != null && <ReferenceLine y={avg} ifOverflow="extendDomain" stroke="#586476" strokeWidth={1.5} strokeDasharray="6 4" />}
           </BarChart>
@@ -192,25 +194,37 @@ export function GridImportChart() {
             <Panel name="SL Ialy MR" k="n575" color={C_575} rows={rows} sum={range ? rSum.n575 : curM?.n575 ?? null} avg={avg575} avgLabel={avgLabel} height={150} showDays title={dayTitle} />
           </div>
 
-          <div className="flex flex-wrap items-baseline justify-between gap-x-4 mt-7 mb-2">
-            <p className="text-sm font-bold text-slate-900">So các tháng</p>
-            <p className="text-xs font-medium text-slate-500">Trung bình mỗi ngày, Ialy và Ialy MR cộng lại</p>
-          </div>
-          <div className="space-y-2">
-            {monthly.map((m) => (
-              <div key={m.month} className="grid grid-cols-[44px_minmax(0,1fr)] @2xl:grid-cols-[44px_minmax(0,1fr)_230px] items-center gap-x-0 text-[13px]"
-                title={`Tháng ${label(m.month)}: SL Ialy ${fmt(m.ialy)} kWh, SL Ialy MR ${fmt(m.n575)} kWh`}>
-                <span className={m.month === cur ? 'font-bold text-slate-900' : 'text-slate-500'}>T{+m.month.slice(5, 7)}</span>
-                <div className="flex items-center gap-2.5 min-w-0">
-                  <div className="h-5 flex gap-0.5 rounded overflow-hidden" style={{ width: `${(m.avg / maxAvg) * 62}%`, opacity: range || m.month === cur ? 1 : 0.5 }}>
+          {/* So các tháng: thanh dài theo trung bình ngày, số xếp thành cột thẳng hàng; khung hẹp thì số xuống dòng dưới thanh */}
+          <p className="text-sm font-bold text-slate-900 mt-7 mb-2">So các tháng</p>
+          <div className="text-[13px] tabular-nums">
+            <div className={`hidden @2xl:grid ${MONTH_GRID} px-2 pb-1.5 text-xs font-medium text-slate-500`}>
+              <span>Tháng</span><span />
+              <span className="text-right">Trung bình ngày</span><span className="text-right">So tháng trước</span><span className="text-right">Tổng (kWh)</span>
+            </div>
+            {monthly.map((m, i) => {
+              const p = monthly[i - 1];
+              const d = p?.avg ? Math.round((m.avg / p.avg - 1) * 100) : null;
+              const diff = d == null ? '–' : d > 0 ? `▲ ${d}%` : d < 0 ? `▼ ${-d}%` : '0%';
+              const part = m.days < daysOf(m.month) ? `${m.days} ngày` : '';
+              const now = !range && m.month === cur;
+              return (
+                <div key={m.month} className={`grid ${MONTH_GRID} items-center px-2 py-2 border-t border-ink-100 ${now ? 'bg-slate-50' : ''}`}
+                  title={`Tháng ${label(m.month)}: SL Ialy ${fmt(m.ialy)} kWh, SL Ialy MR ${fmt(m.n575)} kWh`}>
+                  <span className={now ? 'font-bold text-slate-900' : 'font-medium text-slate-600'}>T{+m.month.slice(5, 7)}</span>
+                  <div className="h-4 flex gap-0.5 rounded overflow-hidden" style={{ width: `${(m.avg / maxAvg) * 100}%` }}>
                     <i className="h-full" style={{ flexGrow: m.ialy, background: C_IALY }} />
                     <i className="h-full" style={{ flexGrow: m.n575, background: C_575 }} />
                   </div>
-                  <span className="font-bold text-slate-900 tabular-nums whitespace-nowrap">{fmt(m.avg)} kWh</span>
+                  <span className="hidden @2xl:block text-right font-bold text-slate-900">{fmt(m.avg)}</span>
+                  <span className="hidden @2xl:block text-right text-slate-600">{diff}</span>
+                  <span className="hidden @2xl:block text-right text-slate-600">{part && <span className="text-xs text-slate-500">{part}: </span>}{fmt(m.sum)}</span>
+                  <p className="@2xl:hidden col-start-2 mt-1 text-slate-600">
+                    <b className="text-slate-900">{fmt(m.avg)} kWh/ngày</b>{d != null && <span className="ml-2">{diff}</span>}
+                    <span className="block text-xs text-slate-500">Tổng {part && `${part}: `}{fmt(m.sum)} kWh</span>
+                  </p>
                 </div>
-                <span className="col-start-2 @2xl:col-start-3 @2xl:text-right text-xs text-slate-500 tabular-nums">{m.days >= daysOf(m.month) ? 'cả tháng' : `${m.days} ngày`}: {fmt(m.sum)} kWh</span>
-              </div>
-            ))}
+              );
+            })}
           </div>
         </>
       )}
