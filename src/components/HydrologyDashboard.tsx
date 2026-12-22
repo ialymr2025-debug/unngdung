@@ -1,7 +1,8 @@
 // Thủy văn hồ Ialy — đọc /api/hydrology (file Thủy văn.xlsx, thư mục "thông số tự động" trên OneDrive EVN).
-// Ô số lần đo mới nhất; mực nước thượng lưu (vùng mặt nước, trục ôm sát mực nước); lưu lượng về / ra; bảng từng lần đo.
+// Ô số lần đo mới nhất; mực nước thượng lưu (vùng mặt nước, trục ôm sát mực nước) và cột tích / rút
+// (về hồ trừ tổng xả) chung một trục giờ; bảng từng lần đo.
 import { useEffect, useMemo, useState } from 'react';
-import { ComposedChart, Area, Line, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
+import { ComposedChart, Area, Line, Bar, Cell, LabelList, ReferenceLine, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
 import { Waves, RefreshCw, ArrowUp, ArrowDown, Minus } from 'lucide-react';
 import { cn } from '../lib/utils';
 
@@ -12,13 +13,22 @@ type Row = {
 };
 type Data = { from: string; to: string; rows: Row[]; latest: Row | null; prevDay: Row | null; first: string | null; last: string | null; error?: string };
 
-const C_REAL = '#1566b8', C_QT = '#e07d00', C_IN = '#1566b8', C_RUN = '#e07d00', C_SPILL = '#d92d20';
+const C_REAL = '#1566b8', C_QT = '#e07d00', C_FILL = '#1566b8', C_DRAW = '#e07d00', C_SPILL = '#d92d20';
 // Cách MIN/MAX dưới mức này (m) thì cảnh báo vàng
 const NEAR_M = 0.3;
 const f = (v: number | null | undefined, d = 2) => (v == null ? '–' : v.toLocaleString('vi-VN', { maximumFractionDigits: d }));
 const vnDate = (iso: string) => `${+iso.slice(8, 10)}/${+iso.slice(5, 7)}/${iso.slice(0, 4)}`;
 const isoAdd = (iso: string, days: number) => { const d = new Date(`${iso}T00:00:00Z`); d.setUTCDate(d.getUTCDate() + days); return d.toISOString().slice(0, 10); };
 const avg = (xs: (number | null)[]) => { const v = xs.filter((x): x is number => x != null); return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null; };
+
+// Chênh lệch về hồ − tổng xả (chạy máy + xả tràn): dương là hồ tích, âm là hồ rút
+const netOf = (r: Pick<Row, 'qve' | 'qmay' | 'qxa'> | null) =>
+  !r || r.qve == null || (r.qmay == null && r.qxa == null) ? null : r.qve - (r.qmay || 0) - (r.qxa || 0);
+const signed = (v: number) => { const n = Math.round(v); return n > 0 ? `+${f(n, 0)}` : n < 0 ? `−${f(-n, 0)}` : '0'; };
+// Lề trái (bề rộng trục số) và lề phải chung cho hai biểu đồ, để các giờ thẳng hàng nhau
+const AXIS_W = 52, RIGHT = 8;
+// Tối đa ngần này cột thì ghi số trên cột
+const MAX_NUM_COLS = 13;
 
 type Level = 'ok' | 'near' | 'out';
 function levelOf(r: Row | null): Level {
@@ -93,8 +103,9 @@ export function HydrologyDashboard() {
           cua: Math.max(0, ...rs.map((r) => r.cua || 0)), label: `${+d.slice(8, 10)}/${+d.slice(5, 7)}` };
       });
     })();
-    return out;
+    return out.map((r) => ({ ...r, net: netOf(r) }));
   }, [rows, hourly]);
+  const showNums = series.length > 0 && series.length <= MAX_NUM_COLS;
 
   // Trục mực nước ôm sát mực nước thực tế (như nhìn mặt hồ): chênh vài cm cũng thấy lên xuống.
   // Đường quy trình nằm ngoài khoảng này thì không vẽ, chỉ ghi số ở chú thích.
@@ -104,6 +115,12 @@ export function HydrologyDashboard() {
   const step = lvHi - lvLo + 2 * pad > 1 ? 0.5 : 0.05;
   const yMin = lvVals.length ? Math.floor((lvLo - pad) / step) * step : 'auto';
   const yMax = lvVals.length ? Math.ceil((lvHi + pad) / step) * step : 'auto';
+  // Vạch chia đều theo bội của step, tối đa khoảng 6 vạch
+  const lvTicks: number[] = [];
+  if (typeof yMin === 'number' && typeof yMax === 'number') {
+    const n = Math.round((yMax - yMin) / step), every = Math.max(1, Math.ceil(n / 5));
+    for (let i = 0; i <= n; i += every) lvTicks.push(+(yMin + i * step).toFixed(2));
+  }
   const qtVals = series.map((r) => r.mnqt).filter((v): v is number => v != null);
   const qtInView = typeof yMin === 'number' && typeof yMax === 'number' && qtVals.some((v) => v >= yMin && v <= yMax);
   const qtLast = qtVals[qtVals.length - 1];
@@ -113,7 +130,7 @@ export function HydrologyDashboard() {
   const lv = levelOf(L);
   const dMntl = L?.mntl != null && P?.mntl != null ? L.mntl - P.mntl : null;
   const dev = L?.mntl != null && L?.mnqt != null ? L.mntl - L.mnqt : null;
-  const filling = L?.qve != null && L?.qra != null ? L.qve - L.qra : null;
+  const filling = netOf(L);
   const spillRows = rows.filter((r) => (r.qxa || 0) > 0).length;
 
   const tableRows = [...rows].reverse().slice(0, 300);
@@ -181,59 +198,66 @@ export function HydrologyDashboard() {
           {spillRows > 0 && <span className="ml-auto px-2.5 py-1 rounded-full bg-rose-50 text-rose-700 text-[12px] font-bold">⚠ {spillRows} lần đo có xả tràn</span>}
         </div>
 
-        {/* Mực nước thượng lưu so với quy trình */}
+        {/* Mực nước và lưu lượng chung một trục giờ */}
         <div className={cn('bg-white rounded-lg border border-ink-200 p-4 sm:p-5 transition-opacity', loading && 'opacity-60')}>
-          <div className="flex flex-wrap items-baseline justify-between gap-2 mb-2">
+          <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 pb-3 mb-4 border-b border-ink-100">
+            <p className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5">
+              <span className="text-lg font-black text-slate-900 tabular-nums">
+                {filling == null ? 'Chưa đủ số liệu lưu lượng' : Math.round(filling) === 0 ? 'Về hồ bằng xả'
+                  : <><span style={{ color: filling > 0 ? C_FILL : C_DRAW }}>{filling > 0 ? '▲' : '▼'}</span> Hồ đang {filling > 0 ? 'tích' : 'rút'} {f(Math.abs(filling), 0)} m³/s</>}
+              </span>
+              {L && <span className="text-[13px] text-slate-500">lúc {L.t.slice(11, 16)} ngày {vnDate(L.t)}</span>}
+            </p>
+            <p className="text-[12px] text-slate-500">{hourly ? 'Từng lần đo' : 'Mỗi ngày: mực nước lần đo cuối, lưu lượng trung bình'}</p>
+          </div>
+
+          <div className="flex flex-wrap items-baseline gap-x-5 gap-y-1 mb-1">
             <h3 className="text-[16px] font-bold text-slate-900">Mực nước thượng lưu so với quy trình (m)</h3>
-            <p className="text-[12px] text-slate-500">{hourly ? 'Từng lần đo' : 'Mỗi ngày lấy lần đo cuối ngày'}</p>
+            <div className="flex flex-wrap gap-x-4 gap-y-1 text-[12px] font-semibold text-slate-600">
+              <span className="flex items-center gap-1.5"><i className="w-4 h-0.5" style={{ background: C_REAL }} />Thực tế</span>
+              <span className="flex items-center gap-1.5"><i className="w-4 border-t-2 border-dashed" style={{ borderColor: C_QT }} />Theo quy trình{qtLast != null && !qtInView && <span className="font-medium text-slate-500">: {f(qtLast)} m</span>}
+              </span>
+            </div>
           </div>
-          <div className="flex flex-wrap gap-x-4 gap-y-1 text-[12px] font-semibold text-slate-600 mb-1">
-            <span className="flex items-center gap-1.5"><i className="w-4 h-0.5" style={{ background: C_REAL }} />Thực tế</span>
-            <span className="flex items-center gap-1.5"><i className="w-4 border-t-2 border-dashed" style={{ borderColor: C_QT }} />Theo quy trình{qtLast != null && !qtInView && <span className="font-medium text-slate-500">: {f(qtLast)} m</span>}
-            </span>
-          </div>
-          <div className="h-[280px]">
+          <div className="h-[210px]">
             <ResponsiveContainer width="100%" height="100%">
-              <ComposedChart data={series} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
+              <ComposedChart data={series} syncId="hydro" margin={{ top: 8, right: RIGHT, left: 0, bottom: 8 }}>
                 <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e3e9f1" />
-                <XAxis dataKey="label" tick={tick10} tickLine={false} axisLine={false} interval="preserveStartEnd" minTickGap={16} />
+                <XAxis dataKey="label" scale="band" hide />
                 <defs>
                   <linearGradient id="hydro-water" x1="0" y1="0" x2="0" y2="1">
                     <stop offset="0%" stopColor={C_REAL} stopOpacity={0.35} />
                     <stop offset="100%" stopColor={C_REAL} stopOpacity={0.05} />
                   </linearGradient>
                 </defs>
-                <YAxis domain={[yMin, yMax]} allowDataOverflow tick={tick10} tickLine={false} axisLine={false} width={52} tickFormatter={(v) => f(Number(v), 2)} />
+                <YAxis domain={[yMin, yMax]} ticks={lvTicks.length ? lvTicks : undefined} interval={0} allowDataOverflow tick={tick10} tickLine={false} axisLine={false} width={AXIS_W} tickFormatter={(v) => Number(v).toFixed(2).replace('.', ',')} />
                 <Tooltip content={<LevelTip />} />
                 {qtInView && <Line dataKey="mnqt" stroke={C_QT} strokeWidth={2} strokeDasharray="6 4" dot={false} type="stepAfter" isAnimationActive={false} />}
                 {/* Mặt nước hồ: vùng tô từ đáy khung lên tới mực nước thực tế */}
-                <Area dataKey="mntl" baseValue={typeof yMin === 'number' ? yMin : 'dataMin'} stroke={C_REAL} strokeWidth={2.2} fill="url(#hydro-water)" dot={false} activeDot={{ r: 4 }} type="monotone" />
+                <Area dataKey="mntl" baseValue={typeof yMin === 'number' ? yMin : 'dataMin'} stroke={C_REAL} strokeWidth={2.2} fill="url(#hydro-water)"
+                  dot={showNums ? { r: 3, fill: C_REAL, fillOpacity: 1, strokeWidth: 0 } : false} activeDot={{ r: 4 }} type="monotone" isAnimationActive={false} />
               </ComposedChart>
             </ResponsiveContainer>
           </div>
-        </div>
 
-        {/* Lưu lượng */}
-        <div className={cn('bg-white rounded-lg border border-ink-200 p-4 sm:p-5 transition-opacity', loading && 'opacity-60')}>
-          <div className="flex flex-wrap items-baseline justify-between gap-2 mb-2">
+          <div className="flex flex-wrap items-baseline gap-x-5 gap-y-1 mt-4 mb-1">
             <h3 className="text-[16px] font-bold text-slate-900">Lưu lượng về hồ và xả (m³/s)</h3>
-            <p className="text-[12px] text-slate-500">{hourly ? 'Từng lần đo' : 'Trung bình ngày'}</p>
+            <div className="flex flex-wrap gap-x-4 gap-y-1 text-[12px] font-semibold text-slate-600">
+              {spillRows > 0 && <span className="flex items-center gap-1.5"><i className="w-3 h-3 rounded-sm" style={{ background: C_SPILL }} />Có xả tràn</span>}
+            </div>
           </div>
-          <div className="flex flex-wrap gap-x-4 gap-y-1 text-[12px] font-semibold text-slate-600 mb-1">
-            <span className="flex items-center gap-1.5"><i className="w-3 h-3 rounded-sm" style={{ background: C_IN }} />Về hồ</span>
-            <span className="flex items-center gap-1.5"><i className="w-3 h-3 rounded-sm" style={{ background: C_RUN }} />Chạy máy</span>
-            <span className="flex items-center gap-1.5"><i className="w-3 h-3 rounded-sm" style={{ background: C_SPILL }} />Xả tràn</span>
-          </div>
-          <div className="h-[230px]">
+          <div className="h-[220px]">
             <ResponsiveContainer width="100%" height="100%">
-              <ComposedChart data={series} margin={{ top: 8, right: 8, left: 0, bottom: 0 }} barGap={1} barCategoryGap="18%">
+              <ComposedChart data={series} syncId="hydro" margin={{ top: 4, right: RIGHT, left: 0, bottom: 0 }} barCategoryGap="20%">
                 <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e3e9f1" />
-                <XAxis dataKey="label" tick={tick10} tickLine={false} axisLine={false} interval="preserveStartEnd" minTickGap={16} />
-                <YAxis tick={tick10} tickLine={false} axisLine={false} width={46} tickFormatter={(v) => f(Number(v), 0)} />
+                <XAxis dataKey="label" scale="band" tick={tick10} tickLine={false} axisLine={false} interval="preserveStartEnd" minTickGap={12} />
+                <YAxis tick={tick10} tickLine={false} axisLine={false} width={AXIS_W} padding={showNums ? { top: 16, bottom: 16 } : undefined} tickFormatter={(v) => signed(Number(v))} />
                 <Tooltip content={<FlowTip />} cursor={{ fill: '#f3f6fa' }} />
-                <Bar dataKey="qve" stackId="ve" fill={C_IN} radius={[3, 3, 0, 0]} maxBarSize={16} />
-                <Bar dataKey="qmay" stackId="ra" fill={C_RUN} maxBarSize={16} />
-                <Bar dataKey="qxa" stackId="ra" fill={C_SPILL} radius={[3, 3, 0, 0]} maxBarSize={16} />
+                <Bar dataKey="net" maxBarSize={30} minPointSize={1} radius={[3, 3, 0, 0]} isAnimationActive={false}>
+                  {series.map((r) => <Cell key={r.t} fill={(r.qxa || 0) > 0 ? C_SPILL : (r.net || 0) < 0 ? C_DRAW : C_FILL} />)}
+                  {showNums && <LabelList dataKey="net" content={<NetLabel />} />}
+                </Bar>
+                <ReferenceLine y={0} stroke="#8a97a8" />
               </ComposedChart>
             </ResponsiveContainer>
           </div>
@@ -295,9 +319,17 @@ function LevelTip({ active, payload }: TipP) {
     </div>
   );
 }
+// Số tích / rút đặt trên đầu cột dương, dưới đáy cột âm
+function NetLabel(p: { x?: number | string; y?: number | string; width?: number | string; height?: number | string; value?: number | string | null }) {
+  if (p.value == null) return null;
+  const v = Number(p.value), y = Number(p.y), h = Number(p.height);
+  const top = Math.min(y, y + h), bottom = Math.max(y, y + h);
+  return <text x={Number(p.x) + Number(p.width) / 2} y={v < 0 ? bottom + 13 : top - 5} textAnchor="middle" fontSize={Number(p.width) < 18 ? 9 : 11.5} fontWeight={700} fill="#334155">{signed(v)}</text>;
+}
 function FlowTip({ active, payload }: TipP) {
   const r = active && payload?.[0]?.payload;
   if (!r) return null;
+  const net = netOf(r);
   return (
     <div className="rounded-xl border border-ink-200 bg-white px-3 py-2 text-[13px] shadow-lg">
       <p className="font-bold text-slate-900">{r.label}</p>
@@ -305,6 +337,7 @@ function FlowTip({ active, payload }: TipP) {
       <p className="text-slate-600">Chạy máy: <b className="text-slate-900">{f(r.qmay, 0)} m³/s</b></p>
       <p className="text-slate-600">Xả tràn: <b className={(r.qxa || 0) > 0 ? 'text-rose-700' : 'text-slate-900'}>{f(r.qxa, 0)} m³/s</b>{(r.qxa || 0) > 0 && (r.cua || 0) > 0 ? ` · ${f(r.cua, 0)} cửa` : ''}</p>
       <p className="text-slate-900 font-bold border-t border-ink-200 mt-1 pt-1">Tổng xả: {f((r.qmay || 0) + (r.qxa || 0), 0)} m³/s</p>
+      {net != null && <p className="text-slate-900 font-bold">{Math.round(net) === 0 ? 'Về hồ bằng xả' : `${net > 0 ? 'Hồ tích' : 'Hồ rút'}: ${f(Math.abs(net), 0)} m³/s`}</p>}
     </div>
   );
 }
