@@ -159,7 +159,9 @@ export function registerSelfUseRoutes(app: Express) {
           .map((d) => ({ day: +d.date.slice(8, 10), n575: d.recv575, ialy: d.recvIaly, total: d.recvTotal })),
         monthly: months.slice(-13).map((m) => {
           const ds = days.filter((d) => d.date.startsWith(m));
-          return { month: m, n575: sum(ds, 'recv575'), ialy: sum(ds, 'recvIaly'), total: sum(ds, 'recvTotal'), days: ds.length };
+          return { month: m, n575: sum(ds, 'recv575'), ialy: sum(ds, 'recvIaly'), total: sum(ds, 'recvTotal'), days: ds.length,
+            // Số ngày có số liệu của từng bên, để chia trung bình ngày cho đúng
+            daysIaly: ds.filter((d) => d.recvIaly != null).length, days575: ds.filter((d) => d.recv575 != null).length };
         }),
         // Tuỳ chọn (?from&to): từng ngày trong khoảng
         range: (() => {
