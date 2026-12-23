@@ -44,6 +44,7 @@ import { supabase } from '../lib/supabase';
 import { cn } from '../lib/utils';
 import { FEEDBACK_FILE_TTL_DAYS, FORUM_MEDIA_TTL_DAYS } from '../constants';
 import { SurveyBoard } from './SurveyBoard';
+import type { FeedbackNew } from '../hooks/useForumNotifications';
 
 interface ForumNotif {
   forumUnread: number;
@@ -53,6 +54,9 @@ interface ForumNotif {
   markForumSeen: () => void;
   markFeedbackSeen: () => void;
   markSurveySeen: () => void;
+  feedbackNew: Map<string, FeedbackNew>;
+  feedbackLast: Map<string, number>;
+  markThreadRead: (id: string) => void;
 }
 interface ForumChatProps {
   user: any;
@@ -101,17 +105,14 @@ function TabBadge({ count }: { count: number }) {
 
 export function ForumChat({ user, isAdmin, logActivity, notif }: ForumChatProps) {
   const [tab, setTab] = useState<'forum' | 'feedback' | 'survey'>('forum');
-  const { forumUnread, feedbackCount, surveyCount, markForumSeen, markFeedbackSeen, markSurveySeen } = notif;
+  const { forumUnread, feedbackCount, surveyCount, markForumSeen, markSurveySeen } = notif;
 
   // Khi đang xem tab Thông báo → coi như đã đọc hết (badge tin nhắn về 0).
   useEffect(() => {
     if (tab === 'forum' && forumUnread > 0) markForumSeen();
   }, [tab, forumUnread, markForumSeen]);
 
-  // Tương tự cho tab Góp ý.
-  useEffect(() => {
-    if (tab === 'feedback' && feedbackCount > 0) markFeedbackSeen();
-  }, [tab, feedbackCount, markFeedbackSeen]);
+  // Tab Góp ý: không tắt cả loạt khi mở tab — mở góp ý nào thì góp ý đó mới tính là đã đọc (xem Feedback).
 
   // Tab Khảo sát: mở ra xem là tắt badge. Khảo sát chưa trả lời vẫn nằm trong
   // danh sách để trả lời sau, chỉ không còn đếm trên badge nữa.
@@ -161,7 +162,7 @@ export function ForumChat({ user, isAdmin, logActivity, notif }: ForumChatProps)
         {tab === 'forum' ? (
           <Forum user={user} isAdmin={isAdmin} />
         ) : tab === 'feedback' ? (
-          <Feedback user={user} isAdmin={isAdmin} logActivity={logActivity} />
+          <Feedback user={user} isAdmin={isAdmin} logActivity={logActivity} notif={notif} />
         ) : (
           <SurveyBoard user={user} isAdmin={isAdmin} logActivity={logActivity} />
         )}
@@ -664,11 +665,13 @@ function Feedback({
   user,
   isAdmin,
   logActivity,
+  notif,
   onAttentionChange,
 }: {
   user: any;
   isAdmin: boolean;
   logActivity?: (action: string, details: string) => void;
+  notif: ForumNotif;
   onAttentionChange?: (count: number) => void;
 }) {
   const [threads, setThreads] = useState<any[]>([]);
@@ -694,6 +697,18 @@ function Feedback({
     onAttentionChange(count);
   }, [threads, isAdmin, onAttentionChange]);
 
+  const { feedbackCount, feedbackNew, feedbackLast, markThreadRead, markFeedbackSeen } = notif;
+  // Đang mở góp ý nào thì góp ý đó là đã đọc (kể cả phản hồi vừa tới lúc đang xem).
+  const openUnread = !creating && !!selectedId && feedbackNew.has(selectedId);
+  useEffect(() => {
+    if (openUnread && selectedId) markThreadRead(selectedId);
+  }, [openUnread, selectedId, markThreadRead]);
+
+  // Góp ý có nội dung mới nhất nằm trên cùng, để phản hồi mới ở góp ý cũ không bị chìm.
+  const createdMs = (t: any) => tsToDate(t.createdAt)?.getTime() || 0;
+  const lastMs = (t: any) => Math.max(createdMs(t), feedbackLast.get(t.id) || 0);
+  const sorted = [...threads].sort((a, b) => lastMs(b) - lastMs(a));
+
   const selected = threads.find((t) => t.id === selectedId) || null;
   // Trên điện thoại chỉ hiện MỘT khung: danh sách, hoặc chi tiết (kèm nút quay lại).
   const showDetail = creating || !!selected;
@@ -714,6 +729,12 @@ function Feedback({
             <Plus size={16} /> Tạo
           </button>
         </div>
+        {feedbackCount > 0 && (
+          <div className="px-5 py-2 border-b border-hairline bg-red-50 flex items-center justify-between gap-3 text-[12px]">
+            <span className="font-semibold text-red-700">{feedbackCount} góp ý chưa đọc</span>
+            <button onClick={markFeedbackSeen} className="font-semibold text-ink-600 hover:text-brand-700 hover:underline">Đánh dấu đã đọc hết</button>
+          </div>
+        )}
         <div className="flex-1 overflow-y-auto custom-scrollbar">
           {threads.length === 0 ? (
             <div className="p-8 text-center">
@@ -721,7 +742,8 @@ function Feedback({
               <p className="text-body-sm text-ink-500">Chưa có góp ý nào.</p>
             </div>
           ) : (
-            threads.map((t) => {
+            sorted.map((t) => {
+              const fresh = feedbackCount > 0 ? feedbackNew.get(t.id) : undefined;
               const meta = STATUS_META[(t.status as FeedbackStatus) || 'open'];
               return (
                 <button
@@ -737,9 +759,17 @@ function Feedback({
                     <span className={cn('inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold', meta.cls)}>
                       {meta.icon} {meta.label}
                     </span>
-                    <span className="text-[11px] text-ink-400">{fmtTime(t.createdAt)}</span>
+                    <span className="flex items-center gap-1.5 shrink-0">
+                      {fresh && (
+                        <span className="px-1.5 py-0.5 rounded-full bg-red-600 text-white text-[10.5px] font-bold whitespace-nowrap">
+                          {fresh.isNew ? 'Mới' : `${fresh.replies} phản hồi mới`}
+                        </span>
+                      )}
+                      <span className={cn('text-[11px]', fresh ? 'text-red-700 font-semibold' : 'text-ink-400')}
+                        title={`Tạo lúc ${tsToDate(t.createdAt)?.toLocaleString('vi-VN') || ''}`}>{lastMs(t) ? fmtTime(Timestamp.fromDate(new Date(lastMs(t)))) : ''}</span>
+                    </span>
                   </div>
-                  <div className="text-body-sm font-medium text-ink-800 truncate">{t.title}</div>
+                  <div className={cn('text-body-sm truncate', fresh ? 'font-bold text-ink-900' : 'font-medium text-ink-800')}>{t.title}</div>
                   <div className="text-caption text-ink-400 truncate mt-0.5">
                     {t.category} · {t.authorId === user.uid ? 'Bạn' : t.authorName}
                   </div>

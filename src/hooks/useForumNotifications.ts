@@ -10,13 +10,14 @@ import {
 } from '../lib/fireshim';
 import { db } from '../lib/fireshim';
 import { supabase } from '../lib/supabase';
+import { useFeedbackReads } from './useFeedbackReads';
 
 /**
  * Đếm số "mới / cần chú ý" cho khu Diễn đàn, chạy ở cấp ứng dụng nên badge trên
  * nav chính luôn cập nhật kể cả khi người dùng đang ở màn hình khác.
  *
  *  - forumUnread   : tin nhắn của người khác kể từ lần cuối xem tab Thông báo.
- *  - feedbackCount : góp ý có hoạt động mới của người khác kể từ lần cuối xem tab Góp ý.
+ *  - feedbackCount : số góp ý chưa đọc (góp ý mới hoặc có phản hồi mới của người khác); mở góp ý nào thì tính đã đọc góp ý đó.
  *  - surveyCount   : khảo sát đang mở, chưa trả lời, mở ra sau lần cuối xem tab Khảo sát.
  *  - total         : tổng của cả ba (dùng cho badge nav chính).
  *
@@ -31,6 +32,11 @@ function tsMillis(v: any): number {
   if (typeof v === 'string') return new Date(v).getTime();
   return 0;
 }
+
+/** Trạng thái chưa đọc của một góp ý. */
+export type FeedbackNew = { isNew: boolean; replies: number };
+/** Người chưa từng xem Góp ý: chỉ tính là mới trong ngần này ngày gần đây, để khỏi báo mới toàn bộ góp ý cũ. */
+const FIRST_VISIT_DAYS = 14;
 
 type SeenKind = 'forum' | 'feedback' | 'survey';
 type SeenMap = Record<SeenKind, number | null>;
@@ -113,8 +119,9 @@ export function useForumNotifications(user: any, isAdmin: boolean) {
     const m = (k: SeenKind) => maxOrNull(localSeen[k], serverSeen[k]);
     return {
       forum: m('forum') ?? firstOpenAt.current,
-      // Góp ý và khảo sát: chưa xem lần nào thì hiện hết một lần, xem xong tự tắt.
-      feedback: m('feedback') ?? 0,
+      // Mốc chung của Góp ý: trước mốc này coi như đã đọc hết; sau mốc thì xét từng góp ý.
+      feedback: m('feedback') ?? firstOpenAt.current - FIRST_VISIT_DAYS * 86400_000,
+      // Khảo sát: chưa xem lần nào thì hiện hết một lần, xem xong tự tắt.
       survey: m('survey') ?? 0,
     };
   }, [localSeen, serverSeen]);
@@ -156,19 +163,31 @@ export function useForumNotifications(user: any, isAdmin: boolean) {
     () => forumMsgs.filter((m) => m.userId !== uid && tsMillis(m.createdAt) > seen.forum).length,
     [forumMsgs, uid, seen.forum]
   );
-  // Số góp ý có hoạt động mới của NGƯỜI KHÁC kể từ lần cuối mở tab Góp ý
-  // (góp ý mới, hoặc có người trả lời). Tính theo góp ý nên một góp ý được
-  // trả lời nhiều lần vẫn chỉ đếm là 1.
-  const feedbackCount = useMemo(() => {
-    const ids = new Set<string>();
+  // Góp ý chưa đọc, xét TỪNG góp ý: góp ý mới hoặc phản hồi mới của NGƯỜI KHÁC sau lần cuối mình mở góp ý đó.
+  const { ready: readsReady, readAt, markRead } = useFeedbackReads(uid);
+  const { feedbackNew, feedbackLast } = useMemo(() => {
+    const news = new Map<string, FeedbackNew>();
+    const last = new Map<string, number>(); // thời điểm có nội dung mới nhất của góp ý (kể cả của mình)
     fbThreads.forEach((t) => {
-      if (t.authorId !== uid && tsMillis(t.createdAt) > seen.feedback) ids.add(t.id);
+      const at = tsMillis(t.createdAt);
+      last.set(t.id, at);
+      if (t.authorId !== uid && at > Math.max(seen.feedback, readAt(t.id))) news.set(t.id, { isNew: true, replies: 0 });
     });
     fbReplies.forEach((r) => {
-      if (r.authorId !== uid && tsMillis(r.createdAt) > seen.feedback) ids.add(r.thread_id);
+      if (!last.has(r.thread_id)) return; // góp ý đã xoá hoặc quá cũ, không có trong danh sách
+      const at = tsMillis(r.createdAt);
+      last.set(r.thread_id, Math.max(last.get(r.thread_id)!, at));
+      if (r.authorId === uid || at <= Math.max(seen.feedback, readAt(r.thread_id))) return;
+      const n = news.get(r.thread_id) || { isNew: false, replies: 0 };
+      news.set(r.thread_id, { ...n, replies: n.replies + 1 });
     });
-    return ids.size;
-  }, [fbThreads, fbReplies, uid, seen.feedback]);
+    return { feedbackNew: news, feedbackLast: last };
+  }, [fbThreads, fbReplies, uid, seen.feedback, readAt]);
+  // Chờ tải xong mốc đã đọc rồi mới hiện số, tránh nháy số cũ lúc mở ứng dụng
+  const feedbackCount = readsReady ? feedbackNew.size : 0;
+  const markThreadRead = useCallback((id: string) => {
+    markRead(id, Math.max(Date.now(), feedbackLast.get(id) || 0));
+  }, [markRead, feedbackLast]);
   const surveyCount = useMemo(
     () => surveys.filter((s) =>
       (s.status || 'open') === 'open'
@@ -216,5 +235,8 @@ export function useForumNotifications(user: any, isAdmin: boolean) {
     markForumSeen,
     markFeedbackSeen,
     markSurveySeen,
+    feedbackNew,
+    feedbackLast,
+    markThreadRead,
   };
 }
