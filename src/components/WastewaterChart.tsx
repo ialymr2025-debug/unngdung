@@ -372,6 +372,12 @@ export function WastewaterChart() {
         </div>
       </div>
 
+      {!loading && !error && (data?.ialySource === 'google' || data?.mrSource === 'google') && (
+        <p className="mb-3 px-3 py-2 rounded-lg bg-amber-50 border border-amber-200 text-[12.5px] font-semibold text-amber-800">
+          Chưa mở được sổ {[data.ialySource === 'google' && 'Ialy', data.mrSource === 'google' && 'Ialy MR'].filter(Boolean).join(' và ')} trên OneDrive, đang hiện số từ Google Sheet cũ.
+        </p>
+      )}
+
       {filterType === 'range' ? (
         <RangeView latest={data?.latestDate} limits={limits} />
       ) : loading ? (

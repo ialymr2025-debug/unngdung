@@ -3,6 +3,9 @@ export type WastewaterLimits = Record<WastewaterKey, number>;
 
 export interface WastewaterData {
   latestDate?: string;
+  // Nguồn đang đọc: 'google' = không mở được sổ trên OneDrive nên dùng Google Sheet cũ
+  ialySource?: 'onedrive' | 'google';
+  mrSource?: 'onedrive' | 'google';
   /** Giới hạn xả thải cho phép (m³/ngày). */
   limits?: WastewaterLimits;
   /** null = ngày đó chưa ghi số liệu (hoặc chưa tới); 0 = có ghi, lưu lượng bằng 0. */

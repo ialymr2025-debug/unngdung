@@ -1,4 +1,4 @@
-// Hệ thống xử lý nước thải: số liệu ngày/tháng từ Google Sheets.
+// Hệ thống xử lý nước thải: số liệu ngày/tháng từ sổ theo dõi trên OneDrive EVN (Ialy và Ialy MR).
 import type { Express } from 'express';
 import * as XLSX from 'xlsx';
 import { cachedJson, fetchWithTimeout } from '../http.js';
@@ -14,6 +14,29 @@ const IALY_ONEDRIVE_FILE = {
   // Link chia sẻ: dùng khi file bị đổi tên / chuyển thư mục mà đọc theo đường dẫn và dò tìm đều không thấy
   shareUrl: 'https://cmsihn-my.sharepoint.com/:x:/r/personal/phongdt_ialy_evn_com_vn/_layouts/15/Doc.aspx?sourcedoc=%7B9D81933C-5E8B-4CB9-9449-DCF312C31E97%7D&file=0.%20S%E1%BB%95%20theo%20d%C3%B5i%20h%E1%BB%87%20th%E1%BB%91ng%20x%E1%BB%AD%20l%C3%BD%20n%C6%B0%E1%BB%9Bc%20th%E1%BA%A3i%20NMT%C4%90%20IALY.xlsx&action=default&mobileredirect=true&share=cQo8k4Gdi165TJRJ3PMSwx6XEgUDxhTaLWtA-gO3DgSY8luK-w',
 };
+
+// Sổ nước thải Ialy MR (sheet "NT SẢN XUẤT", "NT SINH HOẠT") trên OneDrive, đọc theo link chia sẻ.
+// Lỗi/không có quyền thì dùng lại Google Sheet cũ.
+const IMR_ONEDRIVE_FILE = {
+  name: 'Sổ theo dõi hệ thống xử lý nước thải IMR.xlsx',
+  sourceDocId: 'E6DAEE53-C820-4CDE-8D7A-BD424EEA015E',
+  shareUrl: 'https://cmsihn-my.sharepoint.com/:x:/r/personal/phongdt_ialy_evn_com_vn/_layouts/15/Doc.aspx?sourcedoc=%7BE6DAEE53-C820-4CDE-8D7A-BD424EEA015E%7D&file=S%E1%BB%95%20theo%20d%C3%B5i%20h%E1%BB%87%20th%E1%BB%91ng%20x%E1%BB%AD%20l%C3%BD%20n%C6%B0%E1%BB%9Bc%20th%E1%BA%A3i%20IMR.xlsx&action=default&mobileredirect=true&share=cQpT7trmIMjeTI16vUJO6gFeEgUDjC4wGUKYyT_AK8nuSguc0g',
+};
+
+type Book = { wb: XLSX.WorkBook; source: 'onedrive' | 'google'; error?: string };
+/** Đọc sổ trên OneDrive; không được thì đọc Google Sheet cũ và ghi lại lý do. */
+async function readBook(label: string, fromOneDrive: () => Promise<ArrayBuffer>, googleId: string): Promise<Book> {
+  const parse = (buf: ArrayBuffer) => XLSX.read(new Uint8Array(buf), { type: 'array', cellDates: true });
+  try {
+    return { wb: parse(await fromOneDrive()), source: 'onedrive' };
+  } catch (e) {
+    const error = (e instanceof Error ? e.message : String(e)).slice(0, 300);
+    console.warn(`[wastewater] không đọc được sổ ${label} trên OneDrive, dùng Google Sheet:`, error);
+    const r = await fetchWithTimeout(`https://docs.google.com/spreadsheets/d/${googleId}/export?format=xlsx&v=${Math.floor(Date.now() / 60000)}`);
+    if (!r.ok) throw new Error(`Không đọc được sổ nước thải ${label} (OneDrive: ${error}; Google Sheet: lỗi ${r.status})`);
+    return { wb: parse(await r.arrayBuffer()), source: 'google', error };
+  }
+}
 
 // Giới hạn lưu lượng xả thải cho phép (m³/ngày); vượt thì cảnh báo trên biểu đồ.
 export const WASTEWATER_LIMITS = { production: 600, productionMR: 270, domestic: 3 };
@@ -47,41 +70,16 @@ export function registerWastewaterRoutes(app: Express) {
 
     const wwSheetId1 = '1TDCIf3RMXERyxdcaeKkngl6VuaWpKZo9'; // Ialy
     const wwSheetId2 = '1M85wpg9MAFtqdOZWGXJCcKpEIBi0bZ_p'; // MR & SH
-    const wwLink1 = `https://docs.google.com/spreadsheets/d/${wwSheetId1}/export?format=xlsx&v=${Math.floor(Date.now() / 60000)}`;
-    const wwLink2 = `https://docs.google.com/spreadsheets/d/${wwSheetId2}/export?format=xlsx&v=${Math.floor(Date.now() / 60000)}`;
 
     try {
-      let workbook1: XLSX.WorkBook;
-      let ialySource: 'onedrive' | 'google' = 'onedrive';
-      let ialyError: string | undefined;
-      try {
-        const buf = await downloadOneDriveFile(IALY_ONEDRIVE_FILE.name, IALY_ONEDRIVE_FILE.sourceDocId, IALY_ONEDRIVE_FILE.folderPath)
-          .catch((e) => downloadSharedFile(IALY_ONEDRIVE_FILE.shareUrl).catch(() => { throw e; }));
-        workbook1 = XLSX.read(new Uint8Array(buf), { type: 'array', cellDates: true });
-      } catch (e) {
-        console.warn('[wastewater] không đọc được sổ Ialy trên OneDrive, dùng Google Sheet:', e instanceof Error ? e.message : e);
-        ialySource = 'google';
-        ialyError = (e instanceof Error ? e.message : String(e)).slice(0, 300);
-        const resp1 = await fetchWithTimeout(wwLink1);
-        if (!resp1.ok) {
-          if (resp1.status === 403 || resp1.status === 401) {
-            throw new Error(`Google Sheets từ chối truy cập (403). ID: ${wwSheetId1}`);
-          }
-          throw new Error(`Lỗi export Wastewater 1 (${resp1.status})`);
-        }
-        workbook1 = XLSX.read(new Uint8Array(await resp1.arrayBuffer()), { type: 'array', cellDates: true });
-      }
-
-      console.log(`Fetching Wastewater Sheet 2: ${wwSheetId2}...`);
-      const resp2 = await fetchWithTimeout(wwLink2);
-      if (!resp2.ok) {
-        if (resp2.status === 403 || resp2.status === 401) {
-          throw new Error(`Google Sheets từ chối truy cập (403). ID: ${wwSheetId2}`);
-        }
-        throw new Error(`Lỗi export Wastewater 2 (${resp2.status})`);
-      }
-      const data2 = new Uint8Array(await resp2.arrayBuffer());
-      const workbook2 = XLSX.read(data2, { type: 'array', cellDates: true });
+      const [ialyBook, mrBook] = await Promise.all([
+        readBook('Ialy', () => downloadOneDriveFile(IALY_ONEDRIVE_FILE.name, IALY_ONEDRIVE_FILE.sourceDocId, IALY_ONEDRIVE_FILE.folderPath)
+          .catch((e) => downloadSharedFile(IALY_ONEDRIVE_FILE.shareUrl).catch(() => { throw e; })), wwSheetId1),
+        // Không biết thư mục nên đọc theo link chia sẻ trước, không được mới dò tìm theo tên
+        readBook('Ialy MR', () => downloadSharedFile(IMR_ONEDRIVE_FILE.shareUrl)
+          .catch((e) => downloadOneDriveFile(IMR_ONEDRIVE_FILE.name, IMR_ONEDRIVE_FILE.sourceDocId).catch(() => { throw e; })), wwSheetId2),
+      ]);
+      const workbook1 = ialyBook.wb, workbook2 = mrBook.wb;
 
       const queryYearStr = queryYear.toString();
 
@@ -250,8 +248,8 @@ export function registerWastewaterRoutes(app: Express) {
 
       const tnmtSheet = (wb: XLSX.WorkBook, name: string | undefined) => (name ? wb.Sheets[name] : undefined);
       const dataSX = combine(sheetSX_Ialy ? extractData(sheetSX_Ialy, 5) : [], tnmtSheet(workbook1, tnmtNameIaly), 5); // Ialy: cột F cả sổ cũ lẫn sổ GM
-      const dataSXMR = combine(extractOld(sheetSX_MR, 5), tnmtSheet(workbook2, tnmtNameSX), 4); // Ialy MR sản xuất: cột E
-      const dataSH = combine(extractOld(sheetSH, 4), tnmtSheet(workbook2, tnmtNameSH), 4); // Ialy MR sinh hoạt: cột E
+      const dataSXMR = combine(extractOld(sheetSX_MR, 5), tnmtSheet(workbook2, tnmtNameSX), 5); // Ialy MR sản xuất: cột F (đầu ra)
+      const dataSH = combine(extractOld(sheetSH, 4), tnmtSheet(workbook2, tnmtNameSH), 5); // Ialy MR sinh hoạt: cột F (đầu ra)
 
       const today = vnToday(); // ngày theo giờ Việt Nam, không phải giờ UTC của Vercel
 
@@ -356,7 +354,7 @@ export function registerWastewaterRoutes(app: Express) {
         range = { daily: rows };
       }
 
-      res.json({ daily, monthly, yearlyTotal, selectedDateData, limits: LIMITS, domesticZero, range, latestDate: finalTargetDate.toISOString().split('T')[0], ialySource, ...(ialyError ? { ialyError } : {}) });
+      res.json({ daily, monthly, yearlyTotal, selectedDateData, limits: LIMITS, domesticZero, range, latestDate: finalTargetDate.toISOString().split('T')[0], ialySource: ialyBook.source, mrSource: mrBook.source, ...(ialyBook.error ? { ialyError: ialyBook.error } : {}), ...(mrBook.error ? { mrError: mrBook.error } : {}) });
     } catch (error) {
       console.error('Wastewater API Error:', error);
       res.status(500).json({ error: error instanceof Error ? error.message : "Lỗi dữ liệu nước thải" });
